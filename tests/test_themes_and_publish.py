@@ -2,7 +2,7 @@
 import re
 import unittest
 
-import publish
+import check_public as publish
 from dashboard import themes
 
 HEX = re.compile(r"^#[0-9a-f]{6}$")
@@ -97,6 +97,14 @@ class PublishCheckTests(unittest.TestCase):
         self.assertEqual(found["SEC_CONTACT (its email)"], "made.up@example.com")
         self.assertNotIn("ALERTS", found)   # on/off switches aren't secrets
 
+
+class StaysPrivateTests(unittest.TestCase):
+    def test_check_public_never_sends_anything(self):
+        # the owner keeps the dashboard private: this script builds and checks, nothing more
+        from pathlib import Path
+        code = (Path(__file__).resolve().parent.parent / "check_public.py").read_text()
+        for word in ('"git"', "gh-pages", "--push", "vercel", "requests.", "urlopen"):
+            self.assertNotIn(word, code)
 
 if __name__ == "__main__":
     unittest.main()

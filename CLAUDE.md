@@ -45,6 +45,8 @@ The plan and what was checked about each API are in `docs/plan-next-stages.md`.
   by `server.py` when the page is viewed, kept in memory only. Keep FRED's notice on the page; the key never reaches it.
 - Insider history is the SEC data sets' last 12 quarters plus every Form 4 since; saved Form 4s (tape, charts) are
   fewer before that. Never describe either as a complete history.
+- The dashboard is private: nothing goes online (no GitHub Pages, no hosting) unless the owner asks, and then only
+  visible to the owner.
 - Secrets live in `.env` only (git-ignored). Never put the owner's email or keys in code, commands or commits.
 
 ## Commands
@@ -52,7 +54,7 @@ The plan and what was checked about each API are in `docs/plan-next-stages.md`.
   `python3 sec_crawler.py --serve` (dashboard at http://127.0.0.1:8000 with fresh FRED numbers; add `--loop` to keep checking)
 - `python3 -m findings` (print findings from saved data, no internet)
 - `python3 sec_crawler.py --public` (public/index.html for a website: no FINRA, no FRED; it refuses to save if FINRA gets in)
-- `python3 publish.py [--push]` (public page onto the gh-pages branch for GitHub Pages; stops if anything private is in it)
+- `python3 check_public.py` (builds the public copy and checks it for anything private; never uploads)
 - `python3 readme_numbers.py` (refresh the README's "What it found" counts; counts only, never FINRA/FRED values)
 - `python3 -m unittest discover tests -v` (tests use made-up data only)
 

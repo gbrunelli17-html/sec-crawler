@@ -331,8 +331,8 @@ python3 sec_crawler.py --public   # a copy for a public website, without FINRA o
 python3 schedule.py install       # on a Mac: run one check every day at 7:00 by itself (status / remove too)
 python3 -m findings               # print the findings from saved data, no internet needed
 python3 readme_numbers.py         # update the numbers in "What it found" from saved data
-python3 publish.py --push         # put the public copy on GitHub Pages (docs/public-site.md)
-python3 -m unittest discover tests -v   # run the tests (367 of them, all on made-up data)
+python3 check_public.py           # build the public copy and check it for anything private (never uploads)
+python3 -m unittest discover tests -v   # run the tests (368 of them, all on made-up data)
 ```
 
 **`--serve`** runs a small server that only this computer can reach. It hands out the dashboard, the economy
@@ -348,10 +348,9 @@ the economy box then just says to use `--serve`. Settings (pins, hidden sections
 without FINRA data, FRED numbers or auto-refresh. Before saving, it checks for anything FINRA-specific and stops if
 it finds any.
 
-**`publish.py`** puts that public copy online for free with GitHub Pages: it builds it, checks it again for
-anything private (a `.env` value, a personal email, a `/Users/` path, FINRA, FRED, the Run panel), and saves it
-on a separate `gh-pages` branch that holds only the page. `--push` sends it to GitHub.
-[docs/public-site.md](docs/public-site.md) has the one-time Pages switch, and Vercel as another option.
+**`check_public.py`** builds that copy and checks it again for anything private (a `.env` value, a personal
+email, a `/Users/` path, FINRA, FRED, the Run panel). It never uploads anything: the dashboard isn't hosted
+anywhere, on purpose. [docs/public-site.md](docs/public-site.md) says what the copy leaves out.
 
 **`readme_numbers.py`** rewrites only the counts at the top of "What it found" (between two hidden markers in this
 README), from the saved data. The example tables are picked by hand.
@@ -388,7 +387,7 @@ sec-crawler/
 ├── schedule.py                # run one check every day by itself (Mac)
 ├── notes.py                   # exports the Markdown notes
 ├── readme_numbers.py          # updates the counts in this README's "What it found"
-├── publish.py                 # puts the public copy on GitHub Pages (gh-pages branch)
+├── check_public.py            # builds the public copy and checks it for anything private (never uploads)
 ├── envfile.py                 # loads private settings from .env
 ├── findings/                  # what stands out
 │   ├── rules.py               # insider and filing rules, how rare each finding is, the findings list
