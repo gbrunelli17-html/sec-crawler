@@ -141,7 +141,8 @@ JS = r"""
     const btn = document.getElementById("ctlBtn"); if (!btn) return;
     const panel = document.getElementById("runPanel"), log = document.getElementById("runLog");
     const status = document.getElementById("runStatus"), loopBox = document.getElementById("runLoop");
-    const served = location.protocol === "http:" && /^(127\.0\.0\.1|localhost)$/.test(location.hostname);
+    // from the local server (or your phone through Tailscale, docs/phone.md); a page opened as a file can't run anything
+    const served = /^https?:$/.test(location.protocol);
     let st = null, timer = null, wasRunning = null, seenEnd = null;
     const ago = s => { s = Math.max(0, Math.round(s)); return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`; };
     const clock = t => new Date(t * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });

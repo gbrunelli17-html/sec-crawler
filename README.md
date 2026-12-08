@@ -336,7 +336,7 @@ python3 schedule.py install       # on a Mac: run one check every day at 7:00 by
 python3 -m findings               # print the findings from saved data, no internet needed
 python3 readme_numbers.py         # update the numbers in "What it found" from saved data
 python3 check_public.py           # build the public copy and check it for anything private (never uploads)
-python3 -m unittest discover tests -v   # run the tests (380 of them, all on made-up data)
+python3 -m unittest discover tests -v   # run the tests (383 of them, all on made-up data)
 ```
 
 **`--serve`** runs a small server that only this computer can reach. It hands out the dashboard, the economy
@@ -368,6 +368,9 @@ same time: if one is already running, the other skips.
 **Alerts (Mac).** When a check finds a high-strength finding that wasn't there the check before, a notification
 pops up with the company and what happened. The first check ever sends none. Turn them off with `ALERTS=off` in
 `.env`. If none appear, allow notifications for "Script Editor" in System Settings → Notifications.
+
+**On your phone, privately.** [docs/phone.md](docs/phone.md): Tailscale's `serve` passes the dashboard to your
+own devices only (never `funnel`, which is public), plus one `PHONE_HOST` line in `.env`.
 
 **Changing the companies.** Use **Companies watched** in the Run panel, or edit `watchlist.txt`. A `[Sector]` line starts a group, then one ticker per line.
 For a company the news search doesn't know yet, add its name: `ABNB = Airbnb`. Only companies that file 10-Qs and

@@ -21,6 +21,7 @@ Started by: python3 sec_crawler.py --serve
 """
 
 import collections
+import re
 import json
 import os
 import secrets
@@ -166,9 +167,25 @@ def edit_watchlist(action, body, runner):
     return True, done
 
 
+# Your phone, privately (docs/phone.md): Tailscale's "serve" passes the page on to your own devices only, under a
+# name like my-mac.tail1234.ts.net. Put that name in .env as PHONE_HOST to let the server answer to it. Only a
+# .ts.net name is accepted, so this can't be pointed at an ordinary website address by mistake.
+TS_NAME = re.compile(r"[a-z0-9-]+(\.[a-z0-9-]+)*\.ts\.net")
+
+
+def phone_host():
+    name = os.environ.get("PHONE_HOST", "").strip().lower()
+    return name if TS_NAME.fullmatch(name) else None
+
+
 def make_handler(dashboard, port, runner=None):
     """The code that answers each request. dashboard: the path of dashboard.html."""
     allowed_hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
+    allowed_origins = {f"http://{h}" for h in allowed_hosts}
+    phone = phone_host()
+    if phone:   # Tailscale serves it over https, on the usual port
+        allowed_hosts.add(phone)
+        allowed_origins.add(f"https://{phone}")
 
     class Handler(BaseHTTPRequestHandler):
         def send(self, code, body, kind):
@@ -201,7 +218,7 @@ def make_handler(dashboard, port, runner=None):
             # the Run buttons: same address, this page's own origin, and the token from /api/run
             if self.headers.get("Host") not in allowed_hosts or runner is None:
                 return self.send(403, b"Forbidden", "text/plain")
-            if self.headers.get("Origin") not in {f"http://{h}" for h in allowed_hosts}:
+            if self.headers.get("Origin") not in allowed_origins:
                 return self.send(403, b"Forbidden", "text/plain")
             if not secrets.compare_digest(self.headers.get("X-Run-Token", ""), runner.token):
                 return self.send(403, b"Forbidden", "text/plain")
