@@ -1384,7 +1384,9 @@ def write_dashboard(filings, companies, updating=False, public=False):
         print(f"Couldn't draw the insider tape: {ex}")
         tape_html = f'<p class="muted">Couldn\'t draw the insider tape: {e(str(ex))}</p>'
     try:   # the Big picture tab: a summary of everything above (dashboard/big_picture.py)
-        big_html = big_picture.render(found, fstats, filings, sector_of, list(SECTORS))
+        # the findings log stays off the public copy (it holds FINRA-based findings too)
+        big_html = big_picture.render(found, fstats, filings, sector_of, list(SECTORS),
+                                      None if public else findings_log.read_log(FINDINGS_LOG_FILE))
     except Exception as ex:
         print(f"Couldn't draw the Big picture: {ex}")
         big_html = f'<div class="sec-h" id="bigPicture"><h2>Big picture</h2><p class="muted">Couldn\'t draw it: {e(str(ex))}</p></div>'

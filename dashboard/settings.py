@@ -39,7 +39,7 @@ HEAD_JS = r"""<script>
     motion: true,              // small animations (tab change, hovers); off = none at all
     bpTop: 6,                  // Big picture: companies in "Where to look first"
     bpSince: true,             // Big picture: "new since you last looked"
-    bpPinned: true, bpNewest: true, bpGrowth: true, bpPlace: true, bpInsiders: true, bpKinds: true,   // its panels
+    bpPinned: true, bpNewest: true, bpGrowth: true, bpPlace: true, bpInsiders: true, bpKinds: true, bpRecent: true,   // its panels
     runEvery: 5,               // Run panel: minutes between checks when "Keep checking" is on
     runNotify: false,          // Run panel: a notification when a run finishes
     theme: "microfiche",       // colour theme (dashboard/themes.py)
@@ -61,7 +61,7 @@ HEAD_JS = r"""<script>
   document.documentElement.dataset.motion = SETTINGS.motion ? "on" : "off";
   document.documentElement.dataset.tabcounts = SETTINGS.tabCounts ? "on" : "off";
   // Big picture panels you switched off, as one list the CSS can match ("growth insiders")
-  document.documentElement.dataset.bphide = ["Since", "Pinned", "Newest", "Growth", "Place", "Insiders", "Kinds"]
+  document.documentElement.dataset.bphide = ["Since", "Pinned", "Newest", "Growth", "Place", "Insiders", "Kinds", "Recent"]
     .filter(k => !SETTINGS["bp" + k]).map(k => k.toLowerCase()).join(" ");
 __THEMES_HEAD__
 </script>"""
@@ -115,6 +115,7 @@ __THEMES_SETTINGS__
     {toggle("bpPlace", "Next to every large company")}
     {toggle("bpInsiders", "Insider buying and selling")}
     {toggle("bpKinds", "Kinds of finding coming up")}
+    {toggle("bpRecent", "Recent checks")}
   </section>
 
   <section class="set-grp"><h3>Run panel</h3>

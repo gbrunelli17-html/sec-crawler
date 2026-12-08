@@ -217,7 +217,43 @@ def page_data(found, stats, sector_of):
     return json.dumps({"findings": finds, "companies": cos}).replace("</", "<\\/")
 
 
-def render(found, stats, filings, sector_of, sector_order):
+DAYS = 7   # how many check days "Recent checks" shows
+
+
+def recent_checks(log_rows, sector_of, days=DAYS):
+    """What each of the last few days' checks turned up, from the findings log (findings/log.py).
+    Counts only what the log recorded that day: findings seen for the first time, and ones that changed strength.
+    Ones logged because a rule was changed are counted apart, so they aren't mistaken for company news."""
+    from findings import log as flog
+    check_days = sorted({r["date"] for r in log_rows if r.get("type") == "check"}, reverse=True)[:days]
+    if not check_days:
+        return '<p class="muted">No checks logged yet. Each check adds a line here.</p>'
+    checks_on = {d: sum(1 for r in log_rows if r.get("type") == "check" and r["date"] == d) for d in check_days}
+    rows = ""
+    for d in check_days:
+        evs = [r for r in log_rows if r.get("type") == "finding" and r.get("first_seen") == d and r.get("ticker") in sector_of]
+        new = [r for r in evs if r.get("why_logged") == flog.NEW]
+        stronger = [r for r in evs if r.get("why_logged") == flog.STRENGTH_CHANGED]
+        by_rule = sum(1 for r in evs if r.get("why_logged") == flog.RULE_CHANGED)
+        n = {s: sum(1 for r in new if r["strength"] == s) for s in STRENGTHS}
+        high = list(dict.fromkeys(r["ticker"] for r in new + stronger if r["strength"] == "high"))
+        counts = (" ".join(f'<span class="bp-str {s}">{n[s]} {s}</span>' for s in STRENGTHS if n[s])
+                  or '<span class="muted">none</span>')
+        extra = []
+        if stronger:
+            extra.append(f"{len(stronger)} changed strength")
+        if by_rule:
+            extra.append(f"{by_rule} from a rule change")
+        tks = "".join(f'<button class="bp-tk" data-deep data-t="{e(t)}">{e(t)}</button>' for t in high[:8])
+        more = f'<span class="muted">+{len(high) - 8}</span>' if len(high) > 8 else ""
+        rows += (f'<tr><th scope="row">{e(nice(d))}<small>{checks_on[d]} check{"s" if checks_on[d] != 1 else ""}</small></th>'
+                 f'<td>{len(new)}</td><td>{counts}</td><td>{e(", ".join(extra)) or "—"}</td><td>{tks}{more}</td></tr>')
+    return f'''<table class="bp-recent"><thead><tr><th scope="col">Day</th><th scope="col">New findings</th>
+      <th scope="col">By strength</th><th scope="col">Also logged</th><th scope="col">High ones at</th></tr></thead>
+      <tbody>{rows}</tbody></table>'''
+
+
+def render(found, stats, filings, sector_of, sector_order, log_rows=None):
     """The whole Big picture section (a .blk is put around it by the page template)."""
     n = {s: sum(1 for f in found if f["strength"] == s) for s in STRENGTHS}
     cos = len({f["ticker"] for f in found})
@@ -226,6 +262,11 @@ def render(found, stats, filings, sector_of, sector_order):
     summary = (f'{len(found)} findings at {cos} of {len(sector_of)} watched companies: {n["high"]} high, {n["medium"]} medium, {n["low"]} low. '
                f'At {lined} {"company" if lined == 1 else "companies"}, two or more independent kinds of source lined up in the same 30 days.'
                + (f' Newest finding: {nice(newest)}.' if newest else ""))
+    recent_html = "" if log_rows is None else f'''<section class="bp-part bp-p-recent" aria-labelledby="bpRecent">
+      <div class="bp-h"><h3 id="bpRecent">Recent checks</h3><p>What each day's checks turned up for the first time, from the
+        findings log. Findings that only appeared because a rule was changed are counted apart.</p></div>
+      {recent_checks(log_rows, sector_of)}
+    </section>'''
     return f'''
   <div class="sec-h" id="bigPicture"><h2>Big picture</h2><p>{e(summary)}</p></div>
   <script type="application/json" class="bp-data">{page_data(found, stats, sector_of)}</script>
@@ -241,6 +282,7 @@ def render(found, stats, filings, sector_of, sector_order):
       <div class="bp-h"><h3 id="bpPins">My pinned companies</h3><p>Star a company (☆) on the Companies tab to keep it here. Saved in this browser.</p></div>
       <div class="bp-pins"></div>
     </section>
+    {recent_html}
     <section class="bp-part bp-p-newest" aria-labelledby="bpNew">
       <div class="bp-h"><h3 id="bpNew">Newest high findings</h3></div>
       {newest_high(found)}
@@ -327,6 +369,14 @@ CSS = r"""
   .bp-dim { color:var(--faint); }
   .bp-foot { margin:0; padding:14px 16px; border:1px dashed var(--line2); border-radius:var(--r-sm); color:var(--faint); font-size:12.5px; max-width:none; }
   /* new since you last looked: a lit strip, the one place on the tab that asks for attention */
+  .bp-recent { width:100%; border-collapse:collapse; font-size:13.5px; }
+  .bp-recent th, .bp-recent td { text-align:left; padding:7px 10px 7px 0; border-bottom:1px solid var(--line); vertical-align:baseline; }
+  .bp-recent thead th { color:var(--faint); font-size:12px; font-weight:600; }
+  .bp-recent tbody th { font-weight:600; white-space:nowrap; } .bp-recent tbody th small { display:block; color:var(--faint); font-weight:400; font-size:11.5px; }
+  .bp-recent td:nth-child(2) { font-variant-numeric:tabular-nums; font-weight:700; }
+  .bp-recent .bp-str { margin-right:8px; font-size:12px; font-weight:600; color:var(--dim); } .bp-recent .bp-str.high { color:var(--amber); }
+  .bp-recent .bp-tk { margin:0 4px 2px 0; }
+  @media (max-width:760px) { .bp-recent thead th:nth-child(4), .bp-recent td:nth-child(4) { display:none; } }
   .bp-since { position:relative; border:1px solid color-mix(in srgb, var(--lit) 45%, var(--line)); border-radius:var(--r);
               background:linear-gradient(90deg, color-mix(in srgb, var(--lit) 9%, var(--card)), var(--card) 60%); padding:14px 16px; }
   .bp-since-h { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:8px; }

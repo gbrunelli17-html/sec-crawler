@@ -126,6 +126,9 @@ on one scrolling page instead. The tabs, in order:
    - **Where to look first**: the companies where the most stands out. They're ordered by how many independent
      kinds of source lined up, then by high findings, then by medium. Each card shows its strongest finding and a
      source link. With a sector picked, it shows that sector's top six.
+   - **Recent checks**: for each of the last 7 days with a check, how many findings turned up for the first time
+     (by strength), how many changed strength, and which companies had high ones. Findings that only appeared
+     because a rule was changed are counted apart. From the findings log, so it's left off the public copy.
    - **Newest high findings**, newest first.
    - **Across the market**: four panels covering all the watched companies.
      - Each sector's middle revenue growth (teal up, orange down).
@@ -333,7 +336,7 @@ python3 schedule.py install       # on a Mac: run one check every day at 7:00 by
 python3 -m findings               # print the findings from saved data, no internet needed
 python3 readme_numbers.py         # update the numbers in "What it found" from saved data
 python3 check_public.py           # build the public copy and check it for anything private (never uploads)
-python3 -m unittest discover tests -v   # run the tests (377 of them, all on made-up data)
+python3 -m unittest discover tests -v   # run the tests (380 of them, all on made-up data)
 ```
 
 **`--serve`** runs a small server that only this computer can reach. It hands out the dashboard, the economy
