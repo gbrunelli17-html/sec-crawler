@@ -44,6 +44,8 @@ class CheckNumberTests(unittest.TestCase):
         self.assertEqual(sd.check_number("$(432)", -432_000_000, "USD", M)[0], "match")
         # a row labelled "loss" shows the loss as a plain number; that is a loss, not a profit
         self.assertEqual(sd.check_number("432", -432_000_000, "USD", M, line="Net loss 432 300")[0], "match")
+        # "Net income (loss)" names both, so the label says nothing about the sign
+        self.assertEqual(sd.check_number("3,320", 3_320_000_000, "USD", M, line="Net income (loss) 3,320 4,063")[0], "match")
         # and a reported profit printed in brackets is not a match either
         self.assertEqual(sd.check_number("(432)", 432_000_000, "USD", M)[0], "double-check")
 
@@ -83,6 +85,24 @@ class StatedScaleTests(unittest.TestCase):
     def test_nearest_heading_wins(self):
         lines = self.lines("(in thousands)", "Other table 1", "(in millions)", "Revenue 100")
         self.assertEqual(sd.stated_scale(lines, 3, "100"), M)
+
+    def test_heading_shapes_seen_in_real_filings(self):
+        for heading in ("(Millions of dollars, except per-share amounts)", "Millions of Dollars",
+                        "(MILLIONS, EXCEPT PER SHARE DATA) September 27,", "(Tabular dollars in millions, except per share)",
+                        "($ in millions)"):
+            self.assertEqual(sd.stated_scale(self.lines(heading, "Revenue 100"), 1, "100"), M, heading)
+
+    def test_units_that_are_not_money_scales(self):
+        lines = self.lines("million barrels of oil equivalent", "Revenue 100")
+        self.assertIsNone(sd.stated_scale(lines, 1, "100"))
+
+    def test_one_scale_for_the_whole_document_is_used_when_the_heading_is_far_away(self):
+        lines = self.lines("(in millions)", *["Some text"] * (sd.SCALE_LOOKBACK + 5), "Revenue 100")
+        self.assertEqual(sd.stated_scale(lines, len(lines) - 1, "100"), M)
+
+    def test_two_different_scales_far_away_stay_unknown(self):
+        lines = self.lines("(in millions)", "(in thousands)", *["Some text"] * (sd.SCALE_LOOKBACK + 5), "Revenue 100")
+        self.assertIsNone(sd.stated_scale(lines, len(lines) - 1, "100"))
 
     def test_nothing_stated(self):
         self.assertIsNone(sd.stated_scale(self.lines("Revenue 100"), 0, "100"))

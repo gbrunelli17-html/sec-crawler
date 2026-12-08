@@ -48,8 +48,9 @@ BLOCK_TAGS = {"p", "div", "tr", "br", "li", "h1", "h2", "h3", "h4", "h5", "h6", 
 VOID_TAGS = {"br", "hr", "img", "meta", "link", "input", "col", "area", "base", "wbr"}
 
 
-NUMBER_CHECK_V = 3   # 2: the document's stated scale and real rounding (was: any of 3 scales, 0.5%, sign ignored).
+NUMBER_CHECK_V = 4   # 2: the document's stated scale and real rounding (was: any of 3 scales, 0.5%, sign ignored).
                      # 3: also finds the evidence lines (inventory, receivables, gross profit, diluted shares, debt).
+                     # 4: more heading shapes ("Millions of dollars"), a document-wide scale, "income (loss)" rows.
                      # Bump to re-read saved 10-Q/10-K documents with a new number check.
 DOC_VERSION = 3   # bump to re-read filings whose text couldn't be read before (3: Form 4s and older filings too)
 F4_RETRY = 1   # bump to give Form 4s that couldn't be read another try with an improved reader
@@ -144,18 +145,33 @@ SCALE_NAMES = {1: "units", 1e3: "thousands", 1e6: "millions", 1e9: "billions"}
 SCALE_LOOKBACK = 200   # how many lines above a number to look for its table's "(in millions)" heading
 
 
+# a heading that says what a table's money is counted in. Seen in real filings: "(In millions, except per share)",
+# "(Tabular dollars in millions...)", "($ in millions)", "(Millions of dollars...)", "Millions of Dollars",
+# "(MILLIONS, EXCEPT PER SHARE DATA)". Not a scale: "million barrels of oil equivalent", "thousand cubic feet".
+HEADING_RE = re.compile(r"\bin\s+(thousand|million|billion)s\b"
+                        r"|^\(?\s*\$?\s*(thousand|million|billion)s\b(?!\s+of\s+(?!(?:u\.?s\.?\s+)?dollars))", re.I)
+
+
+def heading_scale(text):
+    """1e3 / 1e6 / 1e9 if this line is a scale heading, else None."""
+    m = HEADING_RE.search(text)
+    return SCALES[(m.group(1) or m.group(2)).lower()] if m else None
+
+
 def stated_scale(lines, li, token):
     """What the document says its number `token` on line `li` is counted in: 1e3, 1e6, 1e9, or None if it doesn't say.
-    "$65.3 billion" on the line itself wins; otherwise the nearest "(in millions)"-style heading above it."""
+    "$65.3 billion" on the line itself wins; then the nearest scale heading above it; and if there's none close by,
+    the document's one scale, if every heading in it says the same thing."""
     text = lines[li][0]
     m = re.search(re.escape(token.strip()) + r"\s*(thousand|million|billion)s?\b", text, re.I)
     if m:
         return SCALES[m.group(1).lower()]
     for j in range(li, max(-1, li - SCALE_LOOKBACK), -1):
-        m = re.search(r"\bin\s+(thousand|million|billion)s\b", lines[j][0], re.I)
-        if m:
-            return SCALES[m.group(1).lower()]
-    return None
+        scale = heading_scale(lines[j][0])
+        if scale:
+            return scale
+    everywhere = {heading_scale(t) for t, _ in lines} - {None}
+    return everywhere.pop() if len(everywhere) == 1 else None
 
 
 def shown_number(doc_s):
@@ -180,8 +196,8 @@ def check_number(doc_s, value, unit, scale, line=""):
     if shown is None or value is None:
         return "no", ""
     size, decimals, negative = shown
-    if not negative and re.search(r"\bloss", line, re.I):
-        negative = True   # a "Net loss 432" row shows a loss without brackets
+    if not negative and re.search(r"\bloss", line, re.I) and not re.search(r"\b(income|earnings|profit)\b", line, re.I):
+        negative = True   # a "Net loss 432" row shows a loss without brackets ("Net income (loss)" could be either)
     if unit == "USD/shares":
         scales, stated = [1], True
     elif scale:
