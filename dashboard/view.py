@@ -755,6 +755,182 @@ def strength_badge(s):
     return f'<span class="str {s}" title="Strength: {s}">{"<i></i>" * n}{"<i class=off></i>" * (3 - n)}{s.capitalize()}</span>'
 
 
+CAL_WEEKS = 52
+CAL_STEPS = (100_000, 1_000_000, 10_000_000)   # net $ per week: under $100K, $100K-1M, $1-10M, $10M+
+
+
+def overview_calendar(filings, sector_of, sector_order, today=None):
+    """Insider-trade calendar: one row per sector, one column per week for a year. Each cell is that week's open-market
+    buys minus sales in the saved Form 4s: teal = more bought, orange = more sold, darker = more money, blank = none."""
+    today = today or date.today()
+    start = today - timedelta(days=today.weekday()) - timedelta(weeks=CAL_WEEKS - 1)   # the Monday 51 weeks back
+    cells = {}
+    for tr in fd.insider_trades(filings, {"P", "S"}):
+        s = sector_of.get(tr["ticker"])
+        wk = (tr["date"] - start).days // 7
+        if s is None or not 0 <= wk < CAL_WEEKS or not tr["value"]:
+            continue
+        c = cells.setdefault((s, wk), {"buy": 0.0, "sale": 0.0, "n": 0, "tickers": set()})
+        c["buy" if tr["code"] == "P" else "sale"] += tr["value"]
+        c["n"] += 1
+        c["tickers"].add(tr["ticker"])
+    if not cells:
+        return "", ""
+    rows = [s for s in sector_order if any(k[0] == s for k in cells)]
+    L, top, row, R = 150, 26, 17, WIDE - 8
+    cw = (R - L) / CAL_WEEKS
+    h = top + row * len(rows) + 30
+    out = []
+    month, last = None, -9
+    for wk in range(CAL_WEEKS):   # a month label where a new month starts (skipped if it would crowd the one before)
+        d = start + timedelta(weeks=wk)
+        if d.month != month:
+            month = d.month
+            if wk < CAL_WEEKS - 2 and wk - last >= 3:
+                last = wk
+                out.append(text(L + wk * cw, top - 9, d.strftime("%b"), "", "start"))
+    for i, s in enumerate(rows):
+        y = top + i * row
+        out.append(f'<g class="frow" data-s="{e(s)}">')
+        out.append(text(L - 10, y + row / 2 + 4, s, "lbl", "end"))
+        for wk in range(CAL_WEEKS):
+            x = L + wk * cw
+            c = cells.get((s, wk))
+            if not c:
+                out.append(f'<rect x="{x + 1:.1f}" y="{y + 1:.1f}" width="{cw - 2:.1f}" height="{row - 2:.1f}" rx="2" class="cal0"/>')
+                continue
+            net = c["buy"] - c["sale"]
+            step = sum(1 for v in CAL_STEPS if abs(net) >= v)   # 0..3
+            color = BUY if net > 0 else SALE if net < 0 else OTHER
+            week = start + timedelta(weeks=wk)
+            tip = (f"{s}, week of {nice(week)}: " + ", ".join(p for p in (
+                f"bought {fd.money(c['buy'])}" if c["buy"] else "", f"sold {fd.money(c['sale'])}" if c["sale"] else "") if p)
+                + f" ({c['n']} trade line{'s' if c['n'] != 1 else ''}: {', '.join(sorted(c['tickers']))})")
+            out.append(mark(f'<rect x="{x + 1:.1f}" y="{y + 1:.1f}" width="{cw - 2:.1f}" height="{row - 2:.1f}" rx="2" '
+                            f'fill="{color}" opacity="{0.3 + 0.7 * step / 3:.2f}"/>', tip))
+        out.append("</g>")
+    # legend: the four steps for each side, in the text color, swatches carry the color
+    ly = h - 12
+    lx = L
+    for label, color in (("more sold", SALE), ("more bought", BUY)):
+        out.append(text(lx, ly + 4, label, "", "start"))
+        lx += 70
+        for step in range(4):
+            out.append(f'<rect x="{lx:.1f}" y="{ly - 6:.1f}" width="10" height="10" rx="2" fill="{color}" opacity="{0.3 + 0.7 * step / 3:.2f}"/>')
+            lx += 13
+        lx += 24
+    out.append(text(lx, ly + 4, "darker = more money", "", "start"))
+    table = "".join(
+        f'<tr data-s="{e(s)}"><td>{e(nice(start + timedelta(weeks=wk)))}</td><td>{e(s)}</td><td>{fd.money(c["buy"]) if c["buy"] else "—"}</td>'
+        f'<td>{fd.money(c["sale"]) if c["sale"] else "—"}</td><td>{e(", ".join(sorted(c["tickers"])))}</td></tr>'
+        for (s, wk), c in sorted(cells.items(), key=lambda kv: (-kv[0][1], kv[0][0])))
+    return (svg(WIDE, h, "Insider buys and sales by sector and week, last 12 months", out),
+            f'<table class="vtable"><thead><tr><th>Week of</th><th>Sector</th><th>Bought</th><th>Sold</th><th>Companies</th></tr></thead><tbody>{table}</tbody></table>')
+
+
+def overview_margins(market, medians, found, sector_of, sector_order):
+    """Sector side-by-sides: every company's operating margin, one small panel per sector on the same scale,
+    with the middle of all large companies as a dashed line."""
+    if not market:
+        return "", ""
+    # amber only where the operating margin itself is in the top or bottom 2% (the same cut the findings use)
+    flagged = {t for t, p in market.items() if (m := p["measures"].get("op_margin")) and not 2 < m["pct"] < 98}
+    rows = {}
+    for t, p in market.items():
+        m = p["measures"].get("op_margin")
+        if m and sector_of.get(t):
+            rows.setdefault(sector_of[t], []).append((t, m["value"], p["period"]))
+    if not rows:
+        return "", ""
+    periods = sorted({p for r in rows.values() for _, _, p in r}, reverse=True)
+    med = medians.get(f"{periods[0]}|op_margin")
+    vals = [v for r in rows.values() for _, v, _ in r] + [0, med or 0]
+    lo, hi = min(-10, math.floor(min(vals) / 10) * 10), max(60, math.ceil(max(vals) / 10) * 10)
+    PW, L, rh, top = 250, 46, 15, 22
+    X = lambda v: scale(clamp(v, lo, hi), lo, hi, L, PW - 34)
+    panels = []
+    for s in [s for s in sector_order if s in rows]:
+        items = sorted(rows[s], key=lambda r: -r[1])
+        h = top + rh * len(items) + 6
+        out = [text(4, 13, s, "lbl strong", "start")]
+        for v in (0, med) if med is not None else (0,):
+            out.append(f'<line x1="{X(v):.1f}" x2="{X(v):.1f}" y1="{top - 4}" y2="{h - 2:.1f}" class="{"ref0" if v == 0 else "ref"}"'
+                       + (' stroke-dasharray="3 3"' if v else "") + "/>")
+        for i, (t, v, period) in enumerate(items):
+            y = top + i * rh
+            hot = t in flagged
+            out.append(text(L - 6, y + 9, t, "lbl" + (" strong" if hot else ""), "end"))
+            out.append(hbar(X(0), X(v), y + 2, rh - 5, HL if hot else OTHER,
+                            f"{t}: operating margin {v:.1f}% ({period}); all large companies' middle: {med:.1f}%" if med is not None
+                            else f"{t}: operating margin {v:.1f}% ({period})"))
+            out.append(text(PW - 2, y + 9, f"{v:.0f}%", "", "end"))
+        panels.append(f'<div class="smpanel">{svg(PW, h, f"Operating margin, {s}", out)}</div>')
+    table = "".join(f'<tr data-s="{e(s)}"><td>{e(s)}</td><td>{e(t)}</td><td>{v:.1f}%</td><td>{e(p)}</td></tr>'
+                    for s in sector_order if s in rows for t, v, p in sorted(rows[s], key=lambda r: -r[1]))
+    return ('<div class="smgrid">' + "".join(panels) + "</div>",
+            f'<table class="vtable"><thead><tr><th>Sector</th><th>Company</th><th>Operating margin</th><th>Quarter</th></tr></thead><tbody>{table}</tbody></table>')
+
+
+def owners_block(t, filings):
+    """5%+ owners from the saved 13G / 13D filings: each owner's latest share, and the one before if saved."""
+    rows = [r for r in fd.stake_filings(filings) if r["f"]["ticker"] == t]
+    if not rows:
+        return ('<div class="dd-b"><h4>5%+ owners</h4><p class="muted small">No 13G or 13D filings in the SEC\'s newer format saved '
+                "for this company.</p></div>")
+    latest = {}
+    for r in rows:   # oldest first, so the last one per owner wins and the one before becomes "before"
+        prev = latest.get(r["key"])
+        latest[r["key"]] = {**r, "before": prev["owner"]["pct"] if prev else None}
+    items = sorted(latest.values(), key=lambda r: -r["owner"]["pct"])[:8]
+    hi = max(10, max(r["owner"]["pct"] for r in items))
+    L, R, rh, top = 170, W - 60, 20, 6
+    X = lambda v: scale(v, 0, hi, L, R)
+    out = [f'<line x1="{X(5):.1f}" x2="{X(5):.1f}" y1="0" y2="{top + rh * len(items):.0f}" class="ref" stroke-dasharray="3 3"/>']
+    for i, r in enumerate(items):
+        y = top + i * rh
+        name, pct, before = fd.plain_name(r["owner"]["name"]), r["owner"]["pct"], r["before"]
+        out.append(text(L - 8, y + 12, trunc(name, 26), "lbl", "end"))
+        tip = f"{name}: {pct:g}% as of {nice(r['day'])}" + (f", {before:g}% in the filing before" if before is not None else "")
+        out.append(hbar(X(0), X(pct), y + 4, rh - 8, SALE if before is not None and pct < before else BUY if before is not None and pct > before else OTHER, tip))
+        if before is not None and before != pct:   # a tick where the stake was before
+            out.append(f'<line x1="{X(before):.1f}" x2="{X(before):.1f}" y1="{y + 1}" y2="{y + rh - 1}" stroke="var(--ink)" stroke-width="2"/>')
+        out.append(text(R + 6, y + 12, f"{pct:g}%", "", "start"))
+    out.append(text(X(5), top + rh * len(items) + 12, "5%", "", "middle"))
+    h = top + rh * len(items) + 18
+    return ('<div class="dd-b"><h4>5%+ owners <small>latest 13G / 13D per owner; tick = the filing before; '
+            f'<i class="sw" style="background:{BUY}"></i>up <i class="sw" style="background:{SALE}"></i>down</small></h4>'
+            + svg(W, h, f"Owners of 5% or more of {t}", out) + "</div>")
+
+
+SHORT_MEASURES = {"growth": "Revenue growth (1 yr)", "op_margin": "Operating margin", "net_margin": "Profit margin"}
+
+
+def market_block(t, market, medians):
+    """Where the company sits among all large companies on each measure (from SEC frames)."""
+    p = (market or {}).get(t)
+    if not p or not p["measures"]:
+        return ('<div class="dd-b"><h4>Among all large companies</h4><p class="muted small">Not placed: the SEC\'s frames data '
+                "doesn't have this company's quarterly revenue in a comparable form (common for banks).</p></div>")
+    from sources import frames as fr
+    L, R, rh, top = 170, W - 60, 26, 10
+    out = []
+    for i, (key, m) in enumerate(p["measures"].items()):
+        y = top + i * rh
+        out.append(text(L - 8, y + 12, SHORT_MEASURES[key], "lbl", "end"))
+        out.append(f'<rect x="{L}" y="{y + 5}" width="{R - L}" height="6" rx="3" class="cal0"/>')
+        x = scale(m["pct"], 0, 100, L, R)
+        out.append(f'<line x1="{scale(50, 0, 100, L, R):.1f}" x2="{scale(50, 0, 100, L, R):.1f}" y1="{y}" y2="{y + 16}" class="ref"/>')
+        val = f"{m['value']:+.1f}%" if key == "growth" else f"{m['value']:.1f}%"
+        out.append(dot(x, y + 8, 6, HL if m["pct"] >= 98 or m["pct"] <= 2 else OTHER,
+                       f"{t} {fr.MEASURES[key].lower()}: {val}, above {m['pct']:.0f}% of {m['of']} large companies"))
+        out.append(text(R + 8, y + 12, val, "", "start"))
+    y = top + rh * len(p["measures"])
+    out += [text(L, y + 8, "lowest", "", "start"), text(scale(50, 0, 100, L, R), y + 8, "middle", "", "middle"), text(R, y + 8, "highest", "", "end")]
+    return (f'<div class="dd-b"><h4>Among all large companies <small>{e(fr.quarter_words(p["period"]))}, '
+            f'companies with $1B+ revenue (SEC frames)</small></h4>' + svg(W, y + 14, f"{t} among all large companies", out) + "</div>")
+
+
+
 def finding_card(f, watchable):
     try:   # one chart that can't be drawn shouldn't take the whole findings list down with it
         chart = CHARTS[f["chart"]["type"]](f["chart"]) if f["chart"]["type"] in CHARTS else ""
@@ -809,8 +985,17 @@ def render(found, stats, filings, sector_of, sector_order, watchable):
     nw_svg, nw_table, nw_missing = overview_news(stats.get("news", {}), found, sector_of)
     sh_svg, sh_table = overview_shorts(stats.get("shorts", {}), found, sector_of)
     cv_svg, cv_table = overview_convergence(stats.get("convergence", {}), found, sector_of)
+    cal_svg, cal_table = overview_calendar(filings, sector_of, sector_order)
+    mg_html, mg_table = overview_margins(stats.get("market"), stats.get("market_medians", {}), found, sector_of, sector_order)
+    calcard = (f'''<figure class="vcard vwide"><figcaption><b>Insider trades by week</b><span>Open-market buys minus sales in the saved
+          Form 4s, by sector, for the last 12 months. Saved Form 4s are capped per company, so this is not every trade.</span></figcaption>{cal_svg}
+          <details><summary>Show as a table</summary>{cal_table}</details></figure>''' if cal_svg else "")
+    mgcard = (f'''<figure class="vcard vwide"><figcaption><b>Operating margin, sector by sector</b><span>Each company's latest quarter in the
+          SEC's frames data, all panels on the same scale. Dashed line: the middle of all companies with $1B+ revenue; amber: in the top or
+          bottom 2% of them. Most banks aren't shown: they don't report revenue in a comparable form.</span></figcaption>{mg_html}
+          <details><summary>Show as a table</summary>{mg_table}</details></figure>''' if mg_html else "")
     convcard = (f'''<figure class="vcard vwide"><figcaption><b>Where several sources line up</b><span>Each company's busiest 30 days: how many
-          independent kinds of source (insider trades, filing text, financials, 8-K, news, short volume) had findings. Kinds from the same filing count once.
+          independent kinds of source (insider trades, 5%+ owners, filing text, financials, 8-K, news, short volume) had findings. Kinds from the same filing count once.
           Amber = 2+ in the last four months. Lined up in time only; not a cause, not a prediction.</span></figcaption>{cv_svg}
           <details><summary>Show as a table</summary>{cv_table}</details></figure>''' if cv_svg else "")
     shortcard = (f'''<figure class="vcard"><figcaption><b>Off-exchange short volume vs normal</b><span>Latest trading day's short share of the volume
@@ -844,6 +1029,8 @@ def render(found, stats, filings, sector_of, sector_order, watchable):
   {economy_strip(stats.get("macro"))}
   <div class="vgrid">
     {convcard}
+    {calcard}
+    {mgcard}
     <figure class="vcard"><figcaption><b>Revenue growth by sector</b><span>Latest 10-Q or 10-K vs a year earlier. Each dot is a company,
       the white tick is the sector median, amber dots are findings. Periods can differ by company.</span></figcaption>{sec_svg}
       <details><summary>Show as a table</summary>{sec_table}</details></figure>
@@ -920,6 +1107,9 @@ def deep_dive(t, company, found, stats, filings, news, sector_of):
     if not trends:
         blocks.append('<div class="dd-b"><h4>Quarterly trends</h4><p class="muted small">'
                       + ("Not reported: this company doesn't tag revenue, operating income or share count in a usable way." if h else "No quarterly history saved yet.") + "</p></div>")
+    # 2b. ownership and where it sits among all large companies (13G / 13D filings, SEC frames)
+    blocks.append(owners_block(t, filings))
+    blocks.append(market_block(t, stats.get("market"), stats.get("market_medians", {})))
     # 3. insider history
     ev = insider_events(filings, t)
     if ev:
@@ -1013,7 +1203,10 @@ CSS = r"""
   .vz { width:100%; height:auto; display:block; overflow:visible; }
   .vz text { fill:var(--dim); font:11px var(--sans); font-variant-numeric:tabular-nums; }
   .vz text.lbl { fill:var(--text); } .vz text.strong { font-weight:700; } .vz text.dimtxt { fill:var(--faint); }
-  .vz .grid { stroke:var(--line); stroke-width:1; } .vz .ref0 { stroke:var(--line2); stroke-width:1; }
+  .vz .cal0 { fill: color-mix(in srgb, var(--ink, #e6e6e6) 6%, transparent); }
+.smgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 18px; }
+.smpanel svg { width: 100%; height: auto; }
+.vz .grid { stroke:var(--line); stroke-width:1; } .vz .ref0 { stroke:var(--line2); stroke-width:1; }
   .vz .ref, .vz .med { stroke:var(--text); stroke-width:1.5; }
   .vz .mk { cursor:default; outline:none; } .vz .mk:focus-visible circle:last-child, .vz .mk:focus-visible polygon { stroke:var(--text); }
   .vz .frow.dim, .vz .mk.dim { opacity:.18; } .vtable tr.dim { display:none; }
