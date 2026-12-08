@@ -39,6 +39,18 @@ class ReadmeNumbersTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             rn.replace_block("no markers here", "new")
 
+    def test_test_counts_are_kept_current(self):
+        text = ("python3 -m unittest discover tests -v   # run the tests (229 of them, all on made-up data)\n"
+                "├── tests/                     # 230 tests, all on made-up data\n")
+        new = rn.replace_test_counts(text, 241)
+        self.assertIn("(241 of them, all on made-up data)", new)
+        self.assertIn("# 241 tests, all on made-up data", new)
+        self.assertNotIn("229", new)
+        self.assertNotIn("230", new)
+
+    def test_counting_tests_finds_this_one(self):
+        self.assertGreater(rn.count_tests(), 3)
+
 
 if __name__ == "__main__":
     unittest.main()

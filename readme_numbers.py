@@ -3,7 +3,8 @@ readme_numbers.py: updates the numbers at the top of the README's "What it found
 
     python3 readme_numbers.py
 
-It only changes the text between <!-- numbers:start --> and <!-- numbers:end --> in README.md. It uses no
+It only changes the text between <!-- numbers:start --> and <!-- numbers:end --> in README.md, plus the
+number of tests the README mentions (counted from tests/). It uses no
 internet: it reads data/filings.json and data/findings.json as the last check saved them.
 
 Only counts go in (how many filings, findings, companies). On purpose, no values from FINRA (its terms don't allow
@@ -78,6 +79,19 @@ def replace_block(text, block):
     return pattern.sub(lambda m: f"{START}\n{block}\n{END}", text)
 
 
+def count_tests():
+    """How many tests are in tests/: every "def test_..." in a test file. (Counted from the text, so counting
+    never runs the tests themselves; it matches what `python3 -m unittest discover tests` reports.)"""
+    return sum(len(re.findall(r"^\s+def test_", f.read_text(encoding="utf-8"), re.M))
+               for f in (ROOT / "tests").glob("test_*.py"))
+
+
+def replace_test_counts(text, n):
+    """The README mentions the number of tests in two places; put the real count in both, so it can't go stale."""
+    text = re.sub(r"\(\d+ of them, all on made-up data\)", f"({n} of them, all on made-up data)", text)
+    return re.sub(r"# \d+ tests, all on made-up data", f"# {n} tests, all on made-up data", text)
+
+
 def main():
     if not FILINGS.exists() or not FINDINGS.exists():
         sys.exit("No saved data yet: run python3 sec_crawler.py first.")
@@ -86,7 +100,7 @@ def main():
     day = date.fromtimestamp(FINDINGS.stat().st_mtime)   # when the last check saved its findings
     block = numbers_block(filings, found, day)
     old = README.read_text()
-    new = replace_block(old, block)
+    new = replace_test_counts(replace_block(old, block), count_tests())
     if new == old:
         print("README numbers are already up to date.")
     else:

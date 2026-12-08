@@ -279,7 +279,7 @@ python3 sec_crawler.py --public   # a copy for a public website, without FINRA o
 python3 schedule.py install       # on a Mac: run one check every day at 7:00 by itself (status / remove too)
 python3 -m findings               # print the findings from saved data, no internet needed
 python3 readme_numbers.py         # update the numbers in "What it found" from saved data
-python3 -m unittest discover tests -v   # run the tests (229 of them, all on made-up data)
+python3 -m unittest discover tests -v   # run the tests (242 of them, all on made-up data)
 ```
 
 **`--serve`** runs a small server that only this computer can reach. It hands out the dashboard and the economy
@@ -332,6 +332,7 @@ sec-crawler/
 │   ├── accounting.py          # checks on quarterly numbers
 │   ├── convergence.py         # spotting independent sources lining up (runs last)
 │   ├── alerts.py              # a Mac notification for new high-strength findings
+│   ├── log.py                 # an append-only log of when each finding first appeared (local only)
 │   └── __main__.py            # python3 -m findings: print the findings
 ├── dashboard/                 # the page you look at
 │   ├── template.py            # the page itself: layout, styles, the spider and the live crawl
@@ -350,7 +351,7 @@ sec-crawler/
 │   ├── short_interest.py      # short interest from FINRA (twice a month)
 │   ├── macro.py               # economy numbers from FRED (in memory only)
 │   └── frames.py              # one number for every company: where the watched ones sit among all large ones
-├── tests/                     # 230 tests, all on made-up data
+├── tests/                     # 242 tests, all on made-up data
 ├── docs/
 │   ├── how-it-works.md        # a plain-words tour of one check through the code
 │   ├── public-site.md         # putting the dashboard online (Vercel): what's left out and why
