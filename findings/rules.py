@@ -182,9 +182,11 @@ def planned_sales(filings, sector_of, today=None):
              ["Times the median", f"{times:.1f}x" if times is not None else "—"],
              ["Trading plan", ", ".join(plan["plan_dates"]) or "none listed"]],
             p["link"], level, why,
-            {"type": "sales", "this": plan["value"], "median": med or 0,
+            # the same chart as a large sale: this notice against the company's other saved sales (none without a median)
+            {"type": "sales", "this": plan["value"], "median": med, "label": "planned",
              "others": [{"date": a, "value": v, "owner": ""} for a, v in sorted(
-                 ((f["date"], totals[(ticker, f["accession"])]) for f in filings if (ticker, f["accession"]) in totals))]},
+                 ((f["date"], totals[(ticker, f["accession"])]) for f in filings if (ticker, f["accession"]) in totals))]}
+            if med else {"type": "none"},
             "A Form 144 is filed before a sale and says what the seller expects; the sale may be smaller, later, or not "
             "happen. Saved Form 4s are capped per company, so a matching sale could be missing for that reason.",
             docs=[p["accession"]]))

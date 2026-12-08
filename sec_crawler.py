@@ -473,6 +473,8 @@ def check(ciks):
     for f in known.values():
         f["new"] = False
     upgrade_form4s(known, ciks)
+    # a form type the crawler only just started saving: its filings aren't "new", they're just newly collected
+    known_forms = {f["form"] for f in known.values()}
 
     new = []
     for n, (ticker, cik) in enumerate(ciks.items(), 1):
@@ -493,7 +495,7 @@ def check(ciks):
                     old_f = known[f["accession"]]
                     fetch_document(old_f)   # older saved filings may not have their text read yet
                     continue
-                f["new"] = not first_run and f["accession"] not in known
+                f["new"] = not first_run and f["accession"] not in known and f["form"] in known_forms
                 try:
                     if f["form"] in ("10-Q", "10-K"):
                         if facts is None:

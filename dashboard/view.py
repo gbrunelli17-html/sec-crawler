@@ -188,7 +188,7 @@ def chart_sales(c):
     out.append(text(xm, 10, f"median {fd.money(c['median'])}", "lbl", anchor(xm, W)))
     xt = X(c["this"])
     out.append(dot(xt, mid, 7, HL, f"This sale: {fd.money(c['this'])}"))
-    out.append(text(xt, mid - 14, f"this sale {fd.money(c['this'])}", "lbl strong", anchor(xt, W)))
+    out.append(text(xt, mid - 14, f"{c.get('label', 'this sale')} {fd.money(c['this'])}", "lbl strong", anchor(xt, W)))
     return svg(W, h, "This sale compared with the company's other saved sales, log scale", out)
 
 
@@ -720,7 +720,11 @@ def strength_badge(s):
 
 
 def finding_card(f, watchable):
-    chart = CHARTS[f["chart"]["type"]](f["chart"]) if f["chart"]["type"] in CHARTS else ""
+    try:   # one chart that can't be drawn shouldn't take the whole findings list down with it
+        chart = CHARTS[f["chart"]["type"]](f["chart"]) if f["chart"]["type"] in CHARTS else ""
+    except Exception as err:
+        print(f"  couldn't draw the chart for {f['ticker']} {f['rule']}: {err}")
+        chart = ""
     nums = "".join(f'<div><dt>{e(a)}</dt><dd>{e(b)}</dd></div>' for a, b in f["numbers"])
     docs = [a for a in f["docs"] if a in watchable][:4]
     watch = (f'<button class="fd-watch" data-docs="{e(json.dumps(docs))}">Watch the crawler read '
