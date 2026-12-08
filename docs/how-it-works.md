@@ -19,6 +19,7 @@ python3 sec_crawler.py
    │         ├─ fetch the outside data: news, short volume, short interest, frames   (sources/)
    │         ├─ run the rules that find what stands out                          (findings/)
    │         ├─ send a Mac alert for new high-strength findings                  (findings/alerts.py)
+   │         ├─ add new or changed findings to the findings log                  (findings/log.py)
    │         ├─ draw dashboard.html                                              (dashboard/)
    │         └─ update the Markdown notes                                        (notes.py)
    └─ open the dashboard in your browser
@@ -150,6 +151,22 @@ findings of one kind count once, so one busy insider can't make a company look l
 Before the new findings are saved over the old ones, `alert_new(old, found)` compares the two lists. A finding
 is "the same" if it has the same rule, company and source link (not date: some findings are re-dated every day).
 If any high-strength finding is new, it shows one Mac notification. The very first check sends nothing.
+
+### The findings log
+
+**File:** `findings/log.py`.
+
+`data/findings.json` is rewritten on every check, so on its own it can't tell you when something first appeared.
+`update_log()` adds lines to `data/findings_log.jsonl` (git-ignored, never published): one line per check, and one
+line for each finding that is new or whose strength changed. A finding keeps the same ID (`stable_id()`, from its
+rule, company and link) even when its sentence is re-worded, so it isn't logged twice. Old lines are never changed.
+
+Each line says why it was logged: "already there when logging started" (the first check), "new", "strength
+changed", or "rule changed (not company news)". The last one is for findings that only appear because a rule was
+changed: whoever changes a rule raises its number in `RULE_VERSIONS`.
+
+> **Python idea: opening a file with `"a"`.** `open(path, "a")` appends: whatever you write goes after what is
+> already there. That's what makes the log safe to keep: there's no step that rewrites old lines.
 
 ## 8. Drawing the dashboard
 

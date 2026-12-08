@@ -45,6 +45,7 @@ import watchlist  # reads watchlist.txt, the companies to watch
 sys.modules.setdefault("sec_crawler", sys.modules[__name__])   # see notes.py: one copy of this file, not two
 from findings import rules as findings   # the rules that spot what stands out (findings/rules.py)
 from findings import alerts as finding_alerts   # a Mac notification for new high-strength findings
+from findings import log as findings_log   # an append-only record of when findings first appeared
 from dashboard import view as findings_view   # draws them on the dashboard (dashboard/view.py)
 from dashboard import settings as dashboard_settings   # the Settings drawer and pop-out windows (dashboard/settings.py)
 from dashboard import tape as tape_view, heatmap as heatmap_view, coverage as coverage_view, command_bar
@@ -87,6 +88,7 @@ DATA = HERE / "data"                    # everything the crawler saves and rebui
 DATA.mkdir(exist_ok=True)
 DATA_FILE = DATA / "filings.json"       # every saved filing and company record
 FINDINGS_FILE = DATA / "findings.json"
+FINDINGS_LOG_FILE = DATA / "findings_log.jsonl"   # append-only: when each finding was first seen (findings/log.py)
 SHORTS_FILE = DATA / "shorts.json"      # FINRA off-exchange short volume, watched tickers only
 SHORT_INTEREST_FILE = DATA / "short_interest.json"   # FINRA short interest, watched tickers only (personal use)
 FRAMES_FILE = DATA / "frames.json"      # SEC frames: every large company's revenue and profit, last two quarters
@@ -652,6 +654,12 @@ def run_check(ciks):
         # before saving over the old findings: alert about high-strength ones that weren't there last time
         old = json.loads(FINDINGS_FILE.read_text())["findings"] if FINDINGS_FILE.exists() else None
         finding_alerts.alert_new(old, found)
+        try:   # the log is a record for you; if it breaks, the check carries on
+            logged = findings_log.update_log(found, FINDINGS_LOG_FILE, today=date.today().isoformat())
+            print(f"Findings log: {logged['logged']} new line(s)" +
+                  (" (" + ", ".join(f"{n} {why}" for why, n in logged["kinds"].items()) + ")" if logged["kinds"] else "") + ".")
+        except Exception as e:
+            print(f"Couldn't update the findings log: {e}")
         FINDINGS_FILE.write_text(json.dumps({"findings": found, "sector_stats": stats}, indent=1))
         counts = {s: sum(1 for x in found if x["strength"] == s) for s in ("high", "medium", "low")}
         print(f"Findings: {len(found)} ({counts['high']} high, {counts['medium']} medium, {counts['low']} low). "
