@@ -1558,6 +1558,26 @@ if __name__ == "__main__" and "--rebuild" in sys.argv:
     print(f"Rebuilt {DASHBOARD.name} from saved data: {len(saved['filings'])} filings.")
     sys.exit()
 
+def news_all():
+    """--news-all: news rounds until every watched company has counts (up to 6 hours, pausing when GDELT refuses)."""
+    news = load_news()
+    save = lambda: NEWS_FILE.write_text(json.dumps(news, indent=1))
+    print("Filling in news for every company. GDELT often refuses bursts, so this pauses and tries again.")
+    try:
+        left = news_source.fill_all(news, TICKERS, save=save)
+    except KeyboardInterrupt:
+        print("\nStopped; saving what was fetched.")
+        left = len(news_source.missing(news, TICKERS))
+    save()
+    print(f"{len(TICKERS) - left} of {len(TICKERS)} companies have news now. Rebuilding the page...")
+    saved = json.loads(DATA_FILE.read_text())
+    write_dashboard(saved["filings"], {t: saved["companies"][t] for t in TICKERS if t in saved["companies"]})
+
+
+if __name__ == "__main__" and "--news-all" in sys.argv:
+    news_all()
+    sys.exit()
+
 if __name__ == "__main__" and "--news" in sys.argv:
     news_only()
     sys.exit()

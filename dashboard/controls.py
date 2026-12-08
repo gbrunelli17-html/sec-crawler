@@ -23,6 +23,7 @@ PANEL_HTML = """
       <span class="day-ctl"><input type="time" id="dayAt" value="07:00" step="900" aria-label="Time of the daily check">
       <label class="day-sw"><input type="checkbox" id="dayOn" aria-label="Check every day"><i aria-hidden="true"></i></label></span></div>
     <button type="button" class="run-act" data-job="news"><b>Fill in news</b><span>Asks GDELT for news counts, one company every 10 seconds, for up to an hour. No SEC requests.</span></button>
+    <button type="button" class="run-act" data-job="newsall"><b>Fill in all news</b><span>Keeps going until every company has news counts: rounds of the above, waiting 20 minutes whenever GDELT refuses. Up to 6 hours; Stop keeps what it has.</span></button>
     <button type="button" class="run-act" data-job="rebuild"><b>Rebuild the page</b><span>Works out the findings again from saved data. No internet, a few seconds.</span></button>
   </div>
 
@@ -162,7 +163,7 @@ JS = r"""
     let st = null, timer = null, wasRunning = null, seenEnd = null;
     const ago = s => { s = Math.max(0, Math.round(s)); return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`; };
     const clock = t => new Date(t * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-    const NAMES = { check: "check", news: "news fill-in", rebuild: "rebuild" };
+    const NAMES = { check: "check", news: "news fill-in", newsall: "news fill-in", rebuild: "rebuild" };
 
     let draw = function () {
       const off = !st;
@@ -207,7 +208,7 @@ JS = r"""
     // Settings → "Notify me when a run finishes"
     function notifyDone(last) {
       if (!(window.SETTINGS || {}).runNotify || !("Notification" in window) || Notification.permission !== "granted") return;
-      const what = { check: "Check", news: "News fill-in", rebuild: "Rebuild" }[last.job] || "Run";
+      const what = { check: "Check", news: "News fill-in", newsall: "News fill-in", rebuild: "Rebuild" }[last.job] || "Run";
       new Notification(`${what} ${last.ok ? "finished" : "stopped"}`, { body: (st.lines.slice(-1)[0] || "").slice(0, 140), tag: "crawler-run" });
     }
 

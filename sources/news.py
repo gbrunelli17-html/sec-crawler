@@ -206,6 +206,34 @@ def fetch(ticker, say=print):
     return []
 
 
+def missing(news, tickers):
+    """Watched companies (that have a news search) with no counts saved yet."""
+    return [t for t in tickers if t in TERMS and news.get(t, {}).get("status") != "ok"]
+
+
+def fill_all(news, tickers, max_hours=6, pause_minutes=20, say=print, save=None, sleep=time.sleep, clock=time.time):
+    """Rounds of refresh() until every company has counts, pausing between rounds because GDELT refuses
+    bursts of requests (HTTP 429). Stops after max_hours in all. Returns how many still have none."""
+    start = clock()
+    for n in range(1, 1000):
+        left = missing(news, tickers)
+        if not left:
+            say("  news: every watched company has news counts now")
+            return 0
+        say(f"  news: round {n}, {len(left)} compan{'y' if len(left) == 1 else 'ies'} without counts")
+        remaining = max_hours * 60 - (clock() - start) / 60
+        refresh(news, left, budget_minutes=max(1, min(60, remaining)), say=say, save=save)
+        left = missing(news, tickers)
+        if not left:
+            continue   # the next pass says so and stops
+        if (clock() - start) / 60 + pause_minutes >= max_hours * 60:
+            say(f"  news: {max_hours} hours used; {len(left)} still without counts. Try again later.")
+            return len(left)
+        say(f"  news: waiting {pause_minutes} minutes before the next round (GDELT limits bursts of requests)")
+        sleep(pause_minutes * 60)
+    return len(missing(news, tickers))
+
+
 def refresh(news, tickers, budget_minutes=15, say=print, save=None):
     """Update stale companies (oldest first) until the time budget runs out; the rest wait for the next run.
     news is the saved dict (ticker -> result) and is changed in place. Never raises.

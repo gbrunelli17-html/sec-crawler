@@ -63,6 +63,7 @@ HERE = Path(__file__).resolve().parent
 JOBS = {
     "check": (["--daily"], "Checking the SEC for new filings"),
     "news": (["--news"], "Filling in news from GDELT (up to an hour)"),
+    "newsall": (["--news-all"], "Filling in news for every company (up to 6 hours)"),
     "rebuild": (["--rebuild"], "Rebuilding the page from saved data"),
 }
 
