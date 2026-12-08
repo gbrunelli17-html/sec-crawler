@@ -154,7 +154,7 @@ RETRY_WAITS = [2, 6, 20]  # seconds to wait before the 2nd, 3rd and 4th try (gro
 RETRY_STATUS = {429, 500, 502, 503, 504}   # "too many requests" and temporary server trouble: worth another try
 MAX_RETRY_AFTER = 120     # if the SEC says "come back in N seconds", wait at most this long
 SEC_PAUSE_MINUTES = 30    # after a 403 (or 429s on every try), no SEC requests at all for this long
-STATS = {"requests": 0, "retries": 0, "failures": 0}   # counted for the summary at the end of each check
+STATS = {"requests": 0, "retries": 0, "failures": 0, "documents": 0}   # counted for the summary at the end of each check
 SEC_PAUSED = {"until": 0.0}   # time.time() until which SEC requests are paused (a dict, so get() can change it)
 pause = time.sleep        # a name of its own, so the tests can skip the real waiting
 
@@ -456,29 +456,55 @@ def next_deadline(last_report, category, fye):
 
 # ---------------- main check ----------------
 
+DOC_MAX_TRIES = 3   # a document that failed to download is tried again in later checks, at most this many times in all
+
+
+def doc_due(f):
+    """Should this filing's actual document be read (again) in this check? Kept apart from fetch_document so the
+    tests can ask it directly. "failed" (the download broke) and "nothing found" (read fine, nothing to point to)
+    are different: only a failure is tried again, a limited number of times."""
+    if f["form"] not in ("10-Q", "10-K", "8-K", "4"):
+        return False
+    if f["date"] < (date.today() - timedelta(days=READ_DAYS)).isoformat():
+        return False
+    if f["form"] == "4" and not (f.get("insider") or {}).get("txs"):
+        return False   # nothing traded, nothing to point to
+    if f.get("doc_status") == "failed":
+        return f.get("doc_fails", 0) < DOC_MAX_TRIES
+    if f.get("doc_read_v") != DOC_VERSION:
+        return True    # never read, or read by an older reader
+    if "doc_status" not in f and not f.get("doc_read"):
+        return True    # saved before statuses existed: an empty reading may have been a failed download, so one more try
+    if f["form"] == "4" and not f.get("doc_read") and f.get("f4_retry") != F4_RETRY:
+        return True    # a newer Form 4 reader (F4_RETRY) may manage what the old one couldn't
+    return False
+
+
 def fetch_document(f):
     """Read the real filing document (once; the result is saved): reports, 8-Ks, and Form 4s with trades.
     Only the matched lines and a few around them are kept, never the whole document."""
-    if f["form"] not in ("10-Q", "10-K", "8-K", "4"):
+    if not doc_due(f):
         return
-    # read once per DOC_VERSION; a Form 4 that couldn't be read gets one more try with the newer Form 4 reader
-    # (F4_RETRY), which handles the older X05 layout
-    if f.get("doc_read_v") == DOC_VERSION and (f["form"] != "4" or f.get("doc_read") or f.get("f4_retry") == F4_RETRY):
+    try:
+        result = read_form4_document(f) if f["form"] == "4" else read_document(f)
+    except Exception as e:
+        # not marked as read, so a later check tries again (up to DOC_MAX_TRIES); an earlier reading, if any, is kept
+        f["doc_status"] = "failed"
+        f["doc_fails"] = f.get("doc_fails", 0) + 1
+        f["doc_error"] = str(e)[:200]
+        again = "will try again next check" if f["doc_fails"] < DOC_MAX_TRIES else f"gave up after {f['doc_fails']} tries"
+        print(f"  couldn't read the text of {f['ticker']} {f['form']} {f['accession']} ({again}): {e}")
         return
-    if f["date"] < (date.today() - timedelta(days=READ_DAYS)).isoformat():
-        return
-    if f["form"] == "4" and not (f.get("insider") or {}).get("txs"):
-        return   # nothing traded, nothing to point to
+    STATS["documents"] += 1
+    f["doc_read"] = result
     f["doc_read_v"] = DOC_VERSION
     if f["form"] == "4":
         f["f4_retry"] = F4_RETRY
-    try:
-        f["doc_read"] = read_form4_document(f) if f["form"] == "4" else read_document(f)
-        if not f["doc_read"]:
-            print(f"  read {f['ticker']} {f['form']} {f['accession']} but found nothing to point to")
-    except Exception as e:
-        print(f"  couldn't read the text of {f['ticker']} {f['form']} {f['accession']}: {e}")
-        f["doc_read"] = None
+    f["doc_status"] = "read" if result else "nothing found"
+    f.pop("doc_fails", None)
+    f.pop("doc_error", None)
+    if not result:
+        print(f"  read {f['ticker']} {f['form']} {f['accession']} but found nothing to point to")
 
 
 def recent(f):
