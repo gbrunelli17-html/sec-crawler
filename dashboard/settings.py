@@ -9,7 +9,7 @@ sec_crawler.py pastes these strings into the page template.
 # don't visibly jump after the page loads.
 HEAD_JS = r"""<script>
   window.SETTING_DEFAULTS = {
-    order: ["big", "findings", "tape", "crawl", "read", "companies", "filings", "coverage"],   // section order, top to bottom
+    order: ["big", "findings", "tape", "crawl", "read", "companies", "compare", "filings", "coverage"],   // section order, top to bottom
     hidden: [],                // sections switched off
     textSize: "m",             // s / m / l
     density: "roomy",          // roomy / compact
@@ -167,7 +167,7 @@ __THEMES_SETTINGS__
 
   <section class="set-grp" id="setKeys"><h3>Keyboard shortcuts</h3>
     <dl class="set-keys">
-      <dt><kbd>1</kbd>–<kbd>8</kbd></dt><dd>Open a tab (or jump to a section), in the order shown</dd>
+      <dt><kbd>1</kbd>–<kbd>9</kbd></dt><dd>Open a tab (or jump to a section), in the order shown</dd>
       <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Next or previous tab, when a tab has focus</dd>
       <dt><kbd>R</kbd></dt><dd>Open the Run panel</dd>
       <dt><kbd>T</kbd></dt><dd>Open Colors</dd>
@@ -367,8 +367,8 @@ CSS = r"""
 JS = r"""
   // ---- settings: apply the saved choices and keep them in step with the drawer ----
   const S = window.SETTINGS;
-  const BLOCKS = { big: "Big picture", findings: "Findings", tape: "Tape", crawl: "Live crawl", read: "Read a document", companies: "Companies", filings: "Filings", coverage: "Coverage" };
-  const ANCHOR = { big: "#bigPicture", findings: "#findings", tape: "#tapeSec", crawl: "#stageWrap", read: "#readDoc", companies: "#companies", filings: "#filingsSec", coverage: "#coverageSec" };
+  const BLOCKS = { big: "Big picture", findings: "Findings", tape: "Tape", crawl: "Live crawl", read: "Read a document", companies: "Companies", compare: "Compare", filings: "Filings", coverage: "Coverage" };
+  const ANCHOR = { big: "#bigPicture", findings: "#findings", tape: "#tapeSec", crawl: "#stageWrap", read: "#readDoc", companies: "#companies", compare: "#compareSec", filings: "#filingsSec", coverage: "#coverageSec" };
   const saveSettings = () => { try { localStorage.setItem("crawler.settings", JSON.stringify(S)); } catch (e) {} };
   // tidy what was saved: only sections this page has, each once, and every section somewhere in the order;
   // and only pins for companies still on the watch list (the list in sec_crawler.py can change)

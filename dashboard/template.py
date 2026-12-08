@@ -352,6 +352,10 @@ __SETTINGS_CSS__
   <div class="cos" id="cos">__CARDS__</div>
   </div>
 
+  <div class="blk" data-blk="compare">
+  __COMPARE__
+  </div>
+
   <div class="blk" data-blk="filings">
   <div class="sec-h" id="filingsSec"><h2>Filings</h2><p>Everything the crawler saved, newest first. Open one to see what it said.</p></div>
   <div class="ftools"><input type="search" id="fq" placeholder="Search filings by ticker, company or words" aria-label="Search filings"><span id="fCount" aria-live="polite"></span>

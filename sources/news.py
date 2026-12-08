@@ -272,7 +272,8 @@ def refresh(news, tickers, budget_minutes=15, say=print, save=None):
             news[t] = {**old, "status": old.get("status", "not fetched"), "error": str(e)[:200],
                        "tried": now.isoformat()}
             say(f"  [{i + 1}/{len(stale)}] {t}: not fetched ({str(e)[:120]})")
-            if isinstance(e, Refused):   # refused after every backoff: GDELT is turning us away for now
+            # refused after every backoff, or the connection dropped: GDELT is turning requests away for now
+            if isinstance(e, (Refused, requests.ConnectionError)):
                 say("  news: GDELT is refusing requests right now; stopping news for this run. "
                     "This is GDELT's limit, not a bug: try again in an hour or so.")
                 break

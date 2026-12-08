@@ -49,6 +49,7 @@ from findings import log as findings_log   # an append-only record of when findi
 from dashboard import view as findings_view   # draws them on the dashboard (dashboard/view.py)
 from dashboard import controls                     # the Run button and panel (dashboard/controls.py)
 from dashboard import big_picture                  # the Big picture tab (dashboard/big_picture.py)
+from dashboard import compare as compare_view     # the Compare tab (dashboard/compare.py)
 from dashboard import themes                       # colour themes and spider colours (dashboard/themes.py)
 from dashboard import settings as dashboard_settings   # the Settings drawer and pop-out windows (dashboard/settings.py)
 from dashboard import tape as tape_view, heatmap as heatmap_view, coverage as coverage_view, command_bar
@@ -1383,6 +1384,13 @@ def write_dashboard(filings, companies, updating=False, public=False):
     except Exception as ex:
         print(f"Couldn't draw the insider tape: {ex}")
         tape_html = f'<p class="muted">Couldn\'t draw the insider tape: {e(str(ex))}</p>'
+    try:   # the Compare tab: two companies side by side, from what's already saved (dashboard/compare.py)
+        conv = fstats.get("convergence") or {}
+        first_two = [p["ticker"] for p in big_picture.ranked_companies(found, conv)][:2]
+        compare_html = compare_view.render(found, filings, companies, sector_of, conv, money, timeline_svg, first_two)
+    except Exception as ex:
+        print(f"Couldn't draw the Compare tab: {ex}")
+        compare_html = f'<div class="sec-h" id="compareSec"><h2>Compare</h2><p class="muted">Couldn\'t draw it: {e(str(ex))}</p></div>'
     try:   # the Big picture tab: a summary of everything above (dashboard/big_picture.py)
         # the findings log stays off the public copy (it holds FINRA-based findings too)
         big_html = big_picture.render(found, fstats, filings, sector_of, list(SECTORS),
@@ -1475,7 +1483,7 @@ def write_dashboard(filings, companies, updating=False, public=False):
             .replace("__FORMCHIPS__", form_chips)
             .replace("__STAGE__", json.dumps(stage).replace("</", "<\\/"))
             .replace("__FINDINGS_CSS__", findings_view.CSS)
-            .replace("__PANELS_CSS__", tape_view.CSS + big_picture.CSS + ("" if public else controls.CSS) + heatmap_view.CSS + coverage_view.CSS + command_bar.CSS)
+            .replace("__PANELS_CSS__", tape_view.CSS + big_picture.CSS + compare_view.CSS + ("" if public else controls.CSS) + heatmap_view.CSS + coverage_view.CSS + command_bar.CSS)
             .replace("__RUN_BTN__", "" if public else controls.BUTTON_HTML)    # the public page can't run anything
             .replace("__RUN_PANEL__", "" if public else controls.PANEL_HTML)
             .replace("__CMD_BTN__", command_bar.CMD_BTN)
@@ -1484,6 +1492,7 @@ def write_dashboard(filings, companies, updating=False, public=False):
             .replace("__SPIDER_COLORS__", themes.SPIDERS_JSON)   # the live crawl's colours (dashboard/themes.py)
             .replace("__SPIDER_BAR__", themes.SPIDER_BAR)
             .replace("__BIG_PICTURE__", big_html)
+            .replace("__COMPARE__", compare_html)
             .replace("__COVERAGE__", coverage_html)
             .replace("__SETTINGS_HEAD__", dashboard_settings.HEAD_JS)
             .replace("__SETTINGS_BTN__", dashboard_settings.BUTTON_HTML)
@@ -1491,7 +1500,7 @@ def write_dashboard(filings, companies, updating=False, public=False):
             .replace("__SETTINGS_JS__", dashboard_settings.JS)
             .replace("__SETTINGS_PANEL__", dashboard_settings.PANEL_HTML)
             .replace("__FINDINGS__", findings_html)
-            .replace("__FINDINGS_JS__", findings_view.JS.replace("__FDOCS__", json.dumps(fdocs).replace("</", "<\\/")) + tape_view.JS + command_bar.JS + ("" if public else controls.JS))
+            .replace("__FINDINGS_JS__", findings_view.JS.replace("__FDOCS__", json.dumps(fdocs).replace("</", "<\\/")) + tape_view.JS + compare_view.JS + command_bar.JS + ("" if public else controls.JS))
             .replace("__ROWS__", "".join(rows) or '<div class="empty">No filings yet.</div>'))
     if public:
         page = page.replace("Data from SEC EDGAR, FINRA and GDELT.", 'Data from <a href="https://www.sec.gov/search-filings/edgar-application-programming-interfaces">SEC EDGAR</a> and '

@@ -159,8 +159,11 @@ on one scrolling page instead. The tabs, in order:
 4. **Read a document**. Drop in your own filing and watch the spider read it, right in your browser.
 5. **Companies**. A card per company with its insider buys and sales over the last year, and when its next
    report is due. Click a card to filter.
-6. **Filings**. Everything saved, newest first, with search and paging.
-7. **Data coverage**. What each source has saved, as bars on one time axis, with counts and limits (like the cap
+6. **Compare**. Pick two companies and see them side by side: the latest report's revenue, net income, operating
+   income and margin, and cash (each with its period, and a warning when one covers a year and the other a
+   quarter), saved insider trades, findings by strength, and their strongest findings. Nothing new is fetched.
+7. **Filings**. Everything saved, newest first, with search and paging.
+8. **Data coverage**. What each source has saved, as bars on one time axis, with counts and limits (like the cap
    on saved Form 4s).
 
 <p align="center"><img src="docs/images/big-picture.jpg" alt="Big picture, across the market: revenue growth by sector, how the watched companies place among all large companies, insider buying and selling, and kinds of finding lately" width="900"></p>
@@ -342,7 +345,7 @@ python3 schedule.py install       # on a Mac: run one check every day at 7:00 by
 python3 -m findings               # print the findings from saved data, no internet needed
 python3 readme_numbers.py         # update the numbers in "What it found" from saved data
 python3 check_public.py           # build the public copy and check it for anything private (never uploads)
-python3 -m unittest discover tests -v   # run the tests (391 of them, all on made-up data)
+python3 -m unittest discover tests -v   # run the tests (396 of them, all on made-up data)
 ```
 
 **`--serve`** runs a small server that only this computer can reach. It hands out the dashboard, the economy
@@ -415,6 +418,7 @@ sec-crawler/
 │   ├── settings.py            # settings drawer, pop-out windows, pins, filings search
 │   ├── tabs.py                # one section on screen at a time, the tab strip and its counts
 │   ├── big_picture.py         # the Big picture tab: where to look first, and across the market
+│   ├── compare.py             # the Compare tab: two companies side by side
 │   ├── controls.py            # the Run button and panel (asks server.py to run a check)
 │   ├── themes.py              # every colour choice: themes, highlights, spider colours
 │   ├── tape.py                # the insider tape

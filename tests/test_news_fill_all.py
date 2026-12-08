@@ -42,5 +42,17 @@ class FillAllTests(unittest.TestCase):
             self.assertEqual(news.fill_all(done, TICKERS, say=lambda *_: None), 0)
 
 
+class DroppedConnectionTests(unittest.TestCase):
+    def test_a_dropped_connection_ends_the_round(self):
+        import requests
+        asked = []
+        def fake_fetch(ticker, say=print):
+            asked.append(ticker)
+            raise requests.ConnectionError("made-up: connection reset by peer")
+        with mock.patch.object(news, "fetch", fake_fetch), mock.patch.object(news.time, "sleep", lambda s: None):
+            done, failed = news.refresh({}, TICKERS, say=lambda *_: None)
+        self.assertEqual(asked, TICKERS[:1])   # stops after the first instead of trying every company
+        self.assertEqual((done, failed), (0, 1))
+
 if __name__ == "__main__":
     unittest.main()

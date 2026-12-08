@@ -1397,6 +1397,9 @@ JS = r"""
   })();
   // ---- findings: filters, "show all", tooltips, and sending the crawler to a finding's filings ----
   const FDOCS = __FDOCS__;
+  // the deep-dive overlay is written inside the Findings section; move it to the page itself, so it still shows
+  // when it's opened from another tab (Big picture, Tape, Compare) while the Findings tab is hidden
+  { const ddp = document.getElementById("ddPanel"); if (ddp && ddp.parentNode !== document.body) document.body.appendChild(ddp); }
   // company deep-dive: copy the company's hidden panel into the overlay
   function openDeep(t) {
     const tpl = document.getElementById("dd-" + t), panel = document.getElementById("ddPanel");
