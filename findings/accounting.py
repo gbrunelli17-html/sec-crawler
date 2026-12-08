@@ -14,7 +14,7 @@ These say what the numbers did. They don't say why, and they aren't a verdict on
 Like rules.py, nothing here downloads anything, so the tests can use made-up histories.
 """
 
-from findings.rules import make, money, pct
+from findings.rules import explain, make, money, pct
 from sources.xbrl_series import year_ago, at
 
 # ---- thresholds ----
@@ -55,6 +55,14 @@ def last_common(a, b, n=8):
     return [(p, q) for p, q in out if q][-n:]
 
 
+def source_note(*points):
+    """Where the numbers came from, in words: earlier filings, and 4th quarters worked out by subtraction."""
+    notes = ["The year-earlier numbers come from the company's earlier filings (its tagged XBRL history), not from this report."]
+    if any(p and len(p) > 2 and p[2] for p in points):
+        notes.append("At least one quarter here is a 4th quarter worked out as the full year minus the first nine months.")
+    return notes
+
+
 def growth_vs_revenue(t, h, sector_of, label, rule, words):
     s = h["series"]
     rev, other = s.get("Revenue", []), s.get(label, [])
@@ -75,7 +83,10 @@ def growth_vs_revenue(t, h, sector_of, label, rule, words):
         return None, "checked"
     days_now, days_then = o_now[1] / r_now[1] * 91 if r_now[1] > 0 else None, o_then[1] / r_then[1] * 91
     base_r, base_o = pairs[0][0][1], pairs[0][1][1]
-    return make(rule, f"{words} grew at least {GROWTH_GAP[0]} points faster than revenue over a year (and at least {GROWTH_MIN}%)",
+    calc = [f"{label}: {money(o_now[1])} now vs {money(o_then[1])} a year earlier = {pct(go)}",
+            f"Quarterly revenue: {money(r_now[1])} now vs {money(r_then[1])} a year earlier = {pct(gr)}",
+            f"Gap: {go:.1f}% − ({gr:.1f}%) = {gap:.1f} points"] + source_note(r_now, r_then, o_now, o_then)
+    return explain(make(rule, f"{words} grew at least {GROWTH_GAP[0]} points faster than revenue over a year (and at least {GROWTH_MIN}%)",
                 t, sector_of, r_now[0],
                 f"{t}'s {words.lower()} {moved(go)} in the year to {r_now[0]}, while quarterly revenue {moved(gr)}.",
                 [[f"{label} now", money(o_now[1])], [f"{label} a year earlier", money(o_then[1])],
@@ -86,7 +97,7 @@ def growth_vs_revenue(t, h, sector_of, label, rule, words):
                 {"type": "lines", "unit": "index (first quarter = 100)",
                  "series": [{"name": label, "hl": True, "points": index_points([p[1] for p in pairs], base_o)},
                             {"name": "Revenue", "hl": False, "points": index_points([p[0] for p in pairs], base_r)}]},
-                NOTE), "flag"
+                NOTE), calc, [label, "Revenue"]), "flag"
 
 
 def share_count(t, h, sector_of):
@@ -102,7 +113,8 @@ def share_count(t, h, sector_of):
     if not lv:
         return None, "checked"
     what = "rose" if chg > 0 else "fell"
-    return make("share_count", f"diluted share count changed at least {SHARES[0]}% in a year",
+    calc = [f"Diluted shares: {now[1] / 1e6:,.1f}M now ÷ {then[1] / 1e6:,.1f}M a year earlier − 1 = {pct(chg)}"] + source_note(now, then)
+    return explain(make("share_count", f"diluted share count changed at least {SHARES[0]}% in a year",
                 t, sector_of, now[0],
                 f"{t}'s diluted share count {what} {abs(chg):.1f}% in a year, to {now[1] / 1e6:,.0f} million in the quarter ended {now[0]}"
                 + (" (more shares, so each one is a smaller slice)." if chg > 0 else " (fewer shares, as from buybacks)."),
@@ -110,7 +122,7 @@ def share_count(t, h, sector_of):
                 "", lv, f"{lv}: {abs(chg):.1f}% change ({SHARES[2]}%+ = high, {SHARES[1]}%+ = medium, {SHARES[0]}%+ = low)",
                 {"type": "lines", "unit": "million shares",
                  "series": [{"name": "Diluted shares", "hl": True, "points": [[e, round(v / 1e6, 1), d] for e, v, d in sh[-8:]]}]},
-                "Average diluted shares over each quarter, as the company tagged it."), "flag"
+                "Average diluted shares over each quarter, as the company tagged it."), calc, ["Diluted shares"]), "flag"
 
 
 def debt_vs_cash(t, h, sector_of):
@@ -130,7 +142,10 @@ def debt_vs_cash(t, h, sector_of):
     lv = level(min(gd, -gc), DEBT_CASH)
     if not lv:
         return None, "checked"
-    return make("debt_vs_cash", f"long-term debt up and cash down, each by at least {DEBT_CASH[0]}% in a year",
+    calc = [f"Long-term debt: {money(d_now[1])} now vs {money(d_then[1])} a year earlier = {pct(gd)}",
+            f"Cash: {money(c_now[1])} now vs {money(c_then[1])} a year earlier = {pct(gc)}",
+            f"The smaller of the two moves (debt up {gd:.1f}%, cash down {-gc:.1f}%) = {min(gd, -gc):.1f}%"] + source_note(d_then, c_then)
+    return explain(make("debt_vs_cash", f"long-term debt up and cash down, each by at least {DEBT_CASH[0]}% in a year",
                 t, sector_of, d_now[0],
                 f"{t}'s long-term debt rose {gd:.1f}% in the year to {d_now[0]} while its cash fell {abs(gc):.1f}%.",
                 [["Long-term debt now", money(d_now[1])], ["A year earlier", money(d_then[1])],
@@ -139,7 +154,7 @@ def debt_vs_cash(t, h, sector_of):
                 {"type": "lines", "unit": "index (first quarter = 100)",
                  "series": [{"name": "Long-term debt", "hl": True, "points": index_points([p[0] for p in pairs], pairs[0][0][1])},
                             {"name": "Cash", "hl": False, "points": index_points([p[1] for p in pairs], pairs[0][1][1])}]},
-                "Cash here is cash and cash equivalents only; short-term investments aren't included."), "flag"
+                "Cash here is cash and cash equivalents only; short-term investments aren't included."), calc, ["Long-term debt", "Cash"]), "flag"
 
 
 def margin_series(rev, top):
@@ -172,6 +187,9 @@ def margins(t, h, sector_of):
         now, ago = m[-1], year_ago(m, m[-1][0])
         drop = ago[1] - now[1]
         lv = "high" if run >= MARGIN_HIGH_RUN and drop >= MARGIN_HIGH_DROP else "medium" if drop >= 1 else "low"
+        calc = [f"{name} = {label.lower()} ÷ revenue for the quarter: {now[1]:.1f}% now, {ago[1]:.1f}% a year earlier",
+                f"Change: {now[1]:.1f}% − {ago[1]:.1f}% = {-drop:.1f} points",
+                f"Quarters in a row below the year before: {run}"] + source_note(now, ago)
         f = make("margins", f"gross or operating margin below its year-earlier level {MARGIN_RUN}+ quarters in a row",
                  t, sector_of, now[0],
                  f"{t}'s {name.lower()} has been below its year-earlier level for {run} quarters in a row; "
@@ -181,6 +199,7 @@ def margins(t, h, sector_of):
                  f"({MARGIN_HIGH_RUN}+ quarters and {MARGIN_HIGH_DROP}+ points = high, 1+ point = medium, else low)",
                  {"type": "lines", "unit": "% of revenue", "run": run,
                   "series": [{"name": name, "hl": True, "points": m[-8:]}]}, NOTE)
+        explain(f, calc, [label, "Revenue"])
         status = "flag"
         if not best or ("high", "medium", "low").index(lv) < ("high", "medium", "low").index(best["strength"]):
             best = f
@@ -210,7 +229,9 @@ def impairment(t, h, sector_of):
     ago_share = ago / rev_ago * 100 if ago is not None and rev_ago and rev_ago > 0 else None
     then = (f" The same {months} months a year earlier: {money(ago)}" + (f" ({ago_share:.1f}% of revenue)." if ago_share is not None else ".")
             if ago is not None else " The report doesn't tag a figure for the same months a year earlier.")
-    return make("impairment", f"impairment charges of at least {IMPAIRMENT[0]}% of revenue in the fiscal year so far",
+    calc = [f"Impairment charges ÷ revenue over the same {months} months: {money(imp['value'])} ÷ {money(imp['revenue'])} = {share:.1f}%",
+            "Both numbers are from the latest report itself (its fiscal year to date)."]
+    return explain(make("impairment", f"impairment charges of at least {IMPAIRMENT[0]}% of revenue in the fiscal year so far",
                 t, sector_of, imp["end"],
                 f"{t} tagged impairment charges of {money(imp['value'])} in the {months} months to {imp['end']}, "
                 f"{share:.1f}% of its revenue over the same months.{then}",
@@ -224,7 +245,7 @@ def impairment(t, h, sector_of):
                        if ago_share is not None else [])},
                 "From the latest report's own XBRL numbers. Where several standard impairment tags cover the same months the "
                 "largest is used (a total often includes the parts); charges a company tags only under its own custom names "
-                "aren't counted. A write-down is an accounting charge, not cash spent in the period."), "flag"
+                "aren't counted. A write-down is an accounting charge, not cash spent in the period."), calc, ["Impairment", "Revenue"]), "flag"
 
 
 def days_between(a, b):

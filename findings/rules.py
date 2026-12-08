@@ -86,6 +86,15 @@ def make(rule, rule_text, ticker, sector_of, day, text, numbers, link, strength,
             "docs": list(dict.fromkeys(docs))}   # dict.fromkeys drops repeats but keeps the order
 
 
+def explain(f, calc, evidence=None):
+    """Add what the spider shows at the end of its reading: the calculation, step by step (calc), and which lines
+    of the filing the finding rests on (evidence, by the names the document reader uses; None = every line it found)."""
+    f["calc"] = calc
+    if evidence:
+        f["evidence"] = evidence
+    return f
+
+
 def insider_trades(filings, codes):
     """Every transaction line with one of these codes (P = open-market buy, S = sale) in the saved Form 4s."""
     out = []
@@ -176,7 +185,11 @@ def planned_sales(filings, sector_of, today=None):
         if plan["plan_dates"] and level != "low":
             level = LOWER[level]
             why += f"; lowered to {level} because the notice says it is under a trading plan"
-        found.append(make(
+        calc = [f"Planned sale: {plan['shares']:,.0f} shares, about {money(plan['value'])} (the seller's own estimate on the Form 144)"]
+        if med:
+            calc += [f"Median of {ticker}'s {len(others)} saved insider sales: {money(med)}, from other filings (Form 4s, "
+                     f"capped per company, so not a complete history)", f"{money(plan['value'])} ÷ {money(med)} = {times:.1f}x"]
+        found.append(explain(make(
             "planned_sale", "a notice of a planned insider sale (Form 144) with no matching Form 4 saved yet",
             ticker, sector_of, filed,
             f"{who} filed notice to sell {plan['shares']:,.0f} {ticker} shares, about {money(plan['value'])}{when}{size}; "
@@ -194,7 +207,7 @@ def planned_sales(filings, sector_of, today=None):
             if med else {"type": "none"},
             "A Form 144 is filed before a sale and says what the seller expects; the sale may be smaller, later, or not "
             "happen. Saved Form 4s are capped per company, so a matching sale could be missing for that reason.",
-            docs=[p["accession"]]))
+            docs=[p["accession"]]), calc))
     return found
 
 
@@ -301,7 +314,11 @@ def ownership_findings(filings, sector_of, today=None):
                 level, why = "low", "low: an update reporting under 5%"
                 text = (f"{name} reports {pct:g}% of {t}'s {cls}{as_of}"
                         + (f", down from {before:g}%" if before is not None else "") + ", under the 5% line.")
-        found.append(make(
+        calc = [f"Share of the class in this filing: {pct:g}% ({o['shares']:,.0f} shares)" if o["shares"]
+                else f"Share of the class in this filing: {pct:g}%"]
+        if before is not None:
+            calc.append(f"Previous saved filing by the same owner (another filing): {before:g}%; change = {pct - before:+.1f} points")
+        found.append(explain(make(
             rule, rule_text, t, sector_of, f["date"], text,
             [["Owner", name], ["Share of the class", f"{pct:g}%"],
              ["Previous saved filing", f"{before:g}%" if before is not None else "none saved"],
@@ -309,7 +326,7 @@ def ownership_findings(filings, sector_of, today=None):
              ["Form", f["form"] + (" (update)" if st["amend"] else "")], ["As of", ev["day"].isoformat()]],
             f["link"], level, why, {"type": "none"},
             "Only filings in the SEC's newer structured format (2025 on) are read, and up to 12 per company are saved, "
-            "so an owner's earlier filings can be missing.", docs=[f["accession"]]))
+            "so an owner's earlier filings can be missing.", docs=[f["accession"]]), calc))
     return found
 
 
@@ -422,7 +439,14 @@ def large_sales(filings, sector_of):
                 why += f"; lowered to {level} because it was a pre-planned 10b5-1 trade"
             place = 1 + sum(1 for o in others if o > e["value"])   # 1 = the biggest of the saved sales
             who = e["owner"] + (f" ({e['role']})" if e["role"] else "")
-            found.append(make(
+            calc = [f"This sale: {money(e['value'])} ({e['shares']:,.0f} shares), adding up every sale line on this Form 4",
+                    f"Median of the {len(others)} other saved sales by {ticker} insiders: {money(med)}. Those come from other "
+                    f"Form 4s, and the saved Form 4s are capped per company, so this is not a complete history",
+                    f"{money(e['value'])} ÷ {money(med)} = {times:.1f}x"]
+            if stake is not None:
+                calc.append(f"Share of direct holding: {e['direct_sold']:,.0f} sold ÷ ({e['direct_sold']:,.0f} sold + "
+                            f"{e['after']:,.0f} still held) = {stake:.1f}%")
+            found.append(explain(make(
                 "large_sale", f"an insider sale at least {SALE_MEDIUM_X}x the median of the company's other saved sales",
                 ticker, sector_of, e["date"],
                 f"{who} sold {money(e['value'])} of {ticker} stock, {times:.0f}x the median of the company's "
@@ -438,7 +462,7 @@ def large_sales(filings, sector_of):
                 {"type": "sales", "this": e["value"], "median": med,
                  "others": sorted(({"date": o["date"].isoformat(), "value": o["value"], "owner": o["owner"]}
                                    for o in mine if o is not e), key=lambda o: o["date"])},
-                INSIDER_NOTE, docs=[e["accession"]]))
+                INSIDER_NOTE, docs=[e["accession"]]), calc))
     return found
 
 
@@ -502,7 +526,11 @@ def revenue_profit_split(filings, sector_of):
         parts = " and ".join(f"{n['label'].lower()} {move_words(n)}" for n in split)
         shown = [n for n in (rev, nums.get("Net income"), nums.get("Operating income"))
                  if n and "pct" in n and n["now_end"] == rev["now_end"]]
-        found.append(make(
+        calc = [f"{n['label']}: {money(n['before'])} a year earlier → {money(n['now'])} now = {pct(n['pct'])}" for n in shown]
+        calc.append(f"Largest gap between revenue's move and a profit line's move: {gap:.0f} points")
+        if any(n.get("before_link") and n["before_link"] != f.get("folder") for n in shown):
+            calc.append(f"Some year-earlier figures come from an earlier {f['form']}, not this one (it didn't repeat them)")
+        found.append(explain(make(
             "revenue_profit_split", f"revenue and net or operating income moved in opposite directions, each by {SPLIT_MIN_MOVE}%+",
             ticker, sector_of, f["date"],
             f"In its {f['form']} for the {period_words(rev)}, {ticker}'s revenue {move_words(rev)} from a year "
@@ -511,7 +539,7 @@ def revenue_profit_split(filings, sector_of):
             f["link"], level,
             f"{level}: {gap:.0f} points between the moves ({SPLIT_HIGH_GAP}+ = high, {SPLIT_MEDIUM_GAP}+ = medium, less = low)",
             {"type": "bars", "items": [{"label": n["label"], "pct": n["pct"], "before": n["before"], "now": n["now"]}
-                                       for n in shown]}, docs=[f["accession"]]))
+                                       for n in shown]}, docs=[f["accession"]]), calc, [n["label"] for n in shown]))
     return found
 
 
@@ -543,7 +571,11 @@ def sector_outliers(filings, sector_of, stats=None):
             if abs(gap) < SECTOR_MEDIUM_GAP:
                 continue
             level = "high" if abs(gap) >= SECTOR_HIGH_GAP else "medium"
-            found.append(make(
+            calc = [f"Revenue: {money(rev['before'])} a year earlier → {money(rev['now'])} now = {pct(p)}",
+                    f"{sector} median: the middle of {len(members)} companies' revenue growth, each from its own latest "
+                    f"report (other filings) = {pct(med)}",
+                    f"Difference: {pct(p)} − ({pct(med)}) = {gap:+.0f} points"]
+            found.append(explain(make(
                 "sector_outlier", f"revenue growth {SECTOR_MEDIUM_GAP}+ points from the sector median",
                 t, sector_of, f["date"],
                 f"{t}'s revenue was {'up' if p >= 0 else 'down'} {abs(p):.1f}% from a year earlier in its latest report, "
@@ -556,7 +588,7 @@ def sector_outliers(filings, sector_of, stats=None):
                 {"type": "strip", "median": med, "this": t,
                  "points": [{"ticker": x, "pct": g[0]} for x, g in sorted(members.items(), key=lambda kv: kv[1][0])]},
                 f"Each company's latest report can cover a different period ({period_words(rev)} here)."
-                + (f" No revenue growth figure for: {', '.join(missing)}." if missing else ""), docs=[f["accession"]]))
+                + (f" No revenue growth figure for: {', '.join(missing)}." if missing else ""), docs=[f["accession"]]), calc, ["Revenue"]))
     return found
 
 
