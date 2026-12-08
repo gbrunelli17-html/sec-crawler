@@ -77,7 +77,22 @@ the development and the held-out years. Anything else is reported as "no clear r
 
 ## Results
 
-(Not computed yet.)
+### Development years (2011-2021), computed 2026-12-07
+
+- Company-quarters used: **553**, from **20 companies** (779 in all years). 41 of the 61 watched companies give no
+  usable quarter: banks and service companies have no inventory, and many large companies don't tag `GrossProfit`
+  (QCOM, WMT, LLY, PFE, CVX, DIS) or tag it only now and then (GM in 12 scattered quarters, COST in 3). They were
+  left out as the definitions above say, not filled in another way.
+- Flagged: **110** company-quarters from 16 companies; unflagged: **443**.
+- Gross margin 1+ point lower four quarters later: **flagged 36.4%**, **unflagged 28.9%**.
+- Difference: **+7.5 points**, 95% range (company-clustered bootstrap, 2,000 draws) **−7.4 to +22.0 points**.
+- Within sector and year: **+9.6 points**, 95% range **−7.2 to +21.4 points**.
+- Both ranges include 0, so the development years give **no clear result**: flagged quarters were followed by a
+  margin drop somewhat more often, but with 20 companies that could easily be chance.
+
+Nothing in the definitions was changed after seeing these numbers.
+
+![Share of company-quarters whose gross margin was 1+ point lower four quarters later](rule-test-chart.svg)
 
 ## Limits
 
