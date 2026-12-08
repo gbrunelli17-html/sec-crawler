@@ -52,7 +52,8 @@ RF_MIN_NEW = 3                               # fewer new sentences than this is 
 # -------------------------------------------------------------------------
 
 STRENGTH_RANK = {"high": 3, "medium": 2, "low": 1}
-INSIDER_NOTE = "Based on the Form 4s the crawler saved, which are capped per company, so not a complete trading history."
+INSIDER_NOTE = ("Based on the Form 4s in the SEC's insider data sets for the last 12 quarters plus every Form 4 filed "
+                "since; older trades aren't included, so not a complete trading history.")
 LOWER = {"high": "medium", "medium": "low", "low": "low"}
 HIGHER = {"low": "medium", "medium": "high", "high": "high"}
 # chief executive / chief financial officer: their trades carry more weight than other insiders'
@@ -723,27 +724,31 @@ def rank(found):
 
 
 def build_findings(filings, sector_of, flagged_items, companies=None, news=None, shorts=None, frames=None,
-                   short_interest=None):
+                   short_interest=None, insider_history=None):
     """Run every rule on the watched companies. Returns (ranked findings, stats).
     companies (saved company records, with their quarterly "history") adds the accounting checks;
     stats["accounting"] then says, per company and check, whether it flagged, passed, or couldn't run.
     A rule that breaks is printed and skipped, so the others still run."""
     filings = [f for f in filings if f["ticker"] in sector_of]   # ignore companies you stopped watching
+    # the insider rules also see older Form 4s from the SEC's data sets, as history to compare with (copies only)
+    from sources.insider_history import with_history
+    insiders = with_history(filings, {"filings": {a: r for a, r in (insider_history or {}).get("filings", {}).items()
+                                                  if r["ticker"] in sector_of}})
     stats, found = {}, []
-    rules = [("insider cluster", lambda: insider_clusters(filings, sector_of)),
-             ("large sale", lambda: large_sales(filings, sector_of)),
-             ("planned sale", lambda: planned_sales(filings, sector_of)),
+    rules = [("insider cluster", lambda: insider_clusters(insiders, sector_of)),
+             ("large sale", lambda: large_sales(insiders, sector_of)),
+             ("planned sale", lambda: planned_sales(insiders, sector_of)),
              ("5%+ owners", lambda: ownership_findings(filings, sector_of)),
              ("revenue vs profit", lambda: revenue_profit_split(filings, sector_of)),
              ("sector outlier", lambda: sector_outliers(filings, sector_of, stats)),
-             ("8-K near insider trades", lambda: insider_trades_near_8k(filings, sector_of, flagged_items)),
+             ("8-K near insider trades", lambda: insider_trades_near_8k(insiders, sector_of, flagged_items)),
              ("risk-factor changes", lambda: risk_factor_changes(filings, sector_of)),
              ("red flags", lambda: red_flag_findings(filings, sector_of))]
     if companies:
         from findings import accounting as findings_accounting   # imported here because it imports from this file
         coverage = stats.setdefault("accounting", {})
         rules.append(("accounting checks", lambda: findings_accounting.accounting_findings(companies, sector_of, coverage)))
-    rules.insert(2, ("first buy", lambda: first_buys(filings, sector_of)))
+    rules.insert(2, ("first buy", lambda: first_buys(insiders, sector_of)))
     if shorts:
         from sources import shorts as short_source
         rules.append(("short volume", lambda: short_source.short_findings(shorts, sector_of, make)))

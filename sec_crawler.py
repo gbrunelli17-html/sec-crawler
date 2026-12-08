@@ -59,6 +59,7 @@ from sources import news as news_source   # news volume from GDELT
 from sources import shorts as short_source   # off-exchange short volume from FINRA
 from sources import short_interest as short_interest_source   # FINRA short interest, twice a month
 from sources import frames as frames_source   # one number for every company, to place the watched ones among all
+from sources import insider_history   # the SEC's quarterly insider data sets: older trades to compare with
 
 # ---- settings you change ----
 # Companies to watch, by sector: they live in watchlist.txt (read by watchlist.py), so changing the list never
@@ -99,6 +100,7 @@ FINDINGS_LOG_FILE = DATA / "findings_log.jsonl"   # append-only: when each findi
 SHORTS_FILE = DATA / "shorts.json"      # FINRA off-exchange short volume, watched tickers only
 SHORT_INTEREST_FILE = DATA / "short_interest.json"   # FINRA short interest, watched tickers only (personal use)
 FRAMES_FILE = DATA / "frames.json"      # SEC frames: every large company's revenue and profit, last two quarters
+INSIDER_HISTORY_FILE = DATA / "insider_history.json"   # Form 4s from the SEC's quarterly data sets, watched companies only
 NEWS_FILE = DATA / "news.json"          # GDELT headline counts per company (sources/news.py)
 NEWS_BUDGET_MIN = 12                     # most minutes one check spends on news; the rest waits for the next check
 HEADERS = {"User-Agent": USER_AGENT}
@@ -643,10 +645,12 @@ def check_summary(stats, filings, checked, failed):
     return "\n".join(lines)
 
 
-def pick_filings(filings, since):
+def pick_filings(filings, since, form4_since=None):
     """Which of a company's filings (newest first, as the SEC lists them) this check reads.
     The latest few of each form, as always (the cap only trims the often huge pile of Form 4s), PLUS every watched
-    filing since `since`, the day of the company's last complete check, so a long break never leaves a gap."""
+    filing since `since`, the day of the company's last complete check, so a long break never leaves a gap,
+    PLUS every Form 4 since `form4_since`, the day after the newest SEC insider data set ends, so the history
+    (sources/insider_history.py) and the saved Form 4s join up without a hole between them."""
     keep = ([f for f in filings if f["form"] in ("10-Q", "10-K")][:2] + [f for f in filings if f["form"] == "8-K"][:6]
             + [f for f in filings if f["form"] == "4"][:KEEP_PER_COMPANY]
             + [f for f in filings if f["form"] == "144"][:KEEP_144]
@@ -655,6 +659,9 @@ def pick_filings(filings, since):
     if since:
         taken = {f["accession"] for f in keep}
         keep += [f for f in filings if f["form"] in FORMS and f["date"] >= since and f["accession"] not in taken]
+    if form4_since:
+        taken = {f["accession"] for f in keep}
+        keep += [f for f in filings if f["form"] == "4" and f["date"] >= form4_since and f["accession"] not in taken]
     keep.sort(key=lambda f: f["date"], reverse=True)
     return keep
 
@@ -732,9 +739,10 @@ def outside_data(public=False):
     """The saved outside sources, for the findings and the dashboard.
     public=True leaves out FINRA (short volume and short interest): its terms allow personal use only."""
     # FRED isn't here on purpose: its numbers are never saved (fetched fresh by --serve instead)
+    history = load_cache(INSIDER_HISTORY_FILE)   # SEC data, public
     return {"news": load_news(), "shorts": load_cache(SHORTS_FILE), "frames": load_cache(FRAMES_FILE),
-            "short_interest": load_cache(SHORT_INTEREST_FILE)} if not public else \
-        {"news": load_news(), "frames": load_cache(FRAMES_FILE)}
+            "short_interest": load_cache(SHORT_INTEREST_FILE), "insider_history": history} if not public else \
+        {"news": load_news(), "frames": load_cache(FRAMES_FILE), "insider_history": history}
 
 
 LOCK_FILE = DATA / "crawler.lock"
@@ -769,6 +777,18 @@ def run_check(ciks):
     new, companies_failed, checked = [], [], 0   # (the news step below has its own "failed" count)
     for key in STATS:   # count this check only (--loop runs many checks in one go)
         STATS[key] = 0
+    history = load_cache(INSIDER_HISTORY_FILE)
+    try:   # an SEC source, so through get(); each quarter's file is downloaded once
+        got = insider_history.refresh(history, get, {str(c).lstrip("0"): t for t, c in ciks.items()})
+        if got:
+            INSIDER_HISTORY_FILE.write_text(json.dumps(history))
+        print(f"Insider history (SEC data sets): " + (f"{got} quarter(s) saved, " if got else "up to date, ")
+              + f"{len(history.get('filings', {}))} Form 4s through {history.get('through')}.")
+    except Exception as e:
+        print(f"Couldn't get the SEC insider data sets: {e}")
+    # every Form 4 after the newest data set is read by this check, so the two join up
+    form4_since = ((date.fromisoformat(history["through"]) + timedelta(days=1)).isoformat()
+                   if history.get("through") else None)
     for n, (ticker, cik) in enumerate(ciks.items(), 1):
         print(f"  [{n}/{len(ciks)}] {ticker}", end="\r", flush=True)
         DOC_CACHE.clear()   # the previous company's documents aren't needed any more
@@ -779,7 +799,9 @@ def run_check(ciks):
             companies[ticker] = info
             facts = None
             since = last_ok.get(ticker)
-            keep = pick_filings(filings, since)
+            keep = pick_filings(filings, since, form4_since)
+            # Form 4s added only to fill the gap after the insider data sets are older news, not new filings
+            backfill = {f["accession"] for f in keep} - {f["accession"] for f in pick_filings(filings, since)}
             if list_misses_some(filings, since, info.get("more_files")):
                 print(f"  {ticker}: the SEC's recent list doesn't reach back to the last check ({since}); "
                       f"older filings from the gap aren't fetched")
@@ -796,7 +818,8 @@ def run_check(ciks):
                             print(f"  couldn't get {ticker}'s evidence numbers: {e}")
                     fetch_document(old_f)   # older saved filings may not have their text read yet
                     continue
-                f["new"] = not first_run and f["accession"] not in known and f["form"] in known_forms
+                f["new"] = (not first_run and f["accession"] not in known and f["form"] in known_forms
+                            and f["accession"] not in backfill)
                 try:
                     if f["form"] in ("10-Q", "10-K"):
                         if facts is None:
@@ -887,7 +910,7 @@ def run_check(ciks):
         print(f"Couldn't get SEC frames: {e}")
     try:   # findings are extra; if they break, the dashboard and notes still get made
         found, stats = findings.build_findings(filings, SECTOR_OF, FLAGGED_8K, companies, news=news, shorts=shorts, frames=frames,
-                                                       short_interest=short_interest)
+                                                       short_interest=short_interest, insider_history=history)
         # before saving over the old findings: alert about high-strength ones that weren't there last time
         old = json.loads(FINDINGS_FILE.read_text())["findings"] if FINDINGS_FILE.exists() else None
         finding_alerts.alert_new(old, found)
