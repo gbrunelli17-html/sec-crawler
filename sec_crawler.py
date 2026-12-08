@@ -678,6 +678,10 @@ def run_check(ciks):
                 known[f["accession"]] = f
                 if f["new"]:
                     new.append(f)
+            # saved filings no longer in the recent pile: a failed (or old, empty) document reading gets its retries too
+            kept = {f["accession"] for f in keep}
+            for old_f in [x for x in known.values() if x["ticker"] == ticker and x["accession"] not in kept and x.get("read")]:
+                fetch_document(old_f)   # does nothing unless doc_due() says so
             try:   # quarter-by-quarter history for the accounting checks; rebuilt when a new report came in
                 info["history"] = old_history
                 report = next((f for f in keep if f["form"] in ("10-Q", "10-K")), None)
