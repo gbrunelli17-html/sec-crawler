@@ -74,7 +74,7 @@ BUTTON_HTML = ('<button class="th-btn" id="thBtn" aria-haspopup="dialog" aria-co
 
 POP_HTML = f"""
 <div class="th-pop" id="thPop" hidden role="dialog" aria-labelledby="thTitle">
-  <div class="run-head"><h2 id="thTitle">Colors</h2><button class="set-x" id="thX" aria-label="Close">×</button></div>
+  <div class="th-head"><h2 id="thTitle">Colors</h2><button class="set-x" id="thX" aria-label="Close">×</button></div>
   <p class="th-sub">Hover to preview, click to keep. Buys stay teal, sales orange and high findings amber in every theme.</p>
   {PICKER}
   <div class="th-foot"><button type="button" class="th-rand" id="thRand">Surprise me</button>
@@ -103,6 +103,9 @@ CSS = r"""
   .th-pop { position:fixed; z-index:60; top:64px; right:max(16px, calc((100vw - 1180px) / 2)); width:min(480px, calc(100vw - 32px));
             max-height:calc(100vh - 88px); overflow:auto; background:var(--card); border:1px solid var(--line2); border-radius:var(--r);
             box-shadow:0 24px 48px -16px rgba(0,0,0,.7); padding:16px 18px 18px; }
+  /* its own header style: the public page has no Run panel to borrow one from */
+  .th-head { display:flex; align-items:center; justify-content:space-between; }
+  .th-head h2 { margin:0; font-size:17px; }
   .th-sub { margin:4px 0 14px; color:var(--dim); font-size:13px; }
   .th-grid { display:grid; grid-template-columns:repeat(5, 1fr); gap:8px; }
   .th-sw { display:flex; flex-direction:column; gap:5px; padding:0; background:none; border:0; cursor:pointer; color:var(--dim); font:600 11.5px var(--sans); }

@@ -12,7 +12,7 @@
   <a href="https://www.sec.gov/search-filings/edgar-application-programming-interfaces"><img src="https://img.shields.io/badge/data-SEC%20EDGAR-D7F542?style=for-the-badge" alt="data: SEC EDGAR"></a>
 </p>
 
-<p align="center"><img src="docs/images/dashboard.jpg" alt="The dashboard: 161 findings across 61 companies, and 18 where several sources line up" width="900"></p>
+<p align="center"><img src="docs/images/dashboard.jpg" alt="The dashboard opening on the Big picture tab: 193 findings across 61 companies, the tab strip with counts, and where to look first" width="900"></p>
 
 SEC Crawler is a Python tool that watches 61 big companies across 11 sectors. It reads their SEC filings and some
 free outside data, and flags what looks unusual. Each finding has a strength (low, medium or high), the numbers
@@ -156,6 +156,10 @@ on one scrolling page instead. The tabs, in order:
 6. **Filings**. Everything saved, newest first, with search and paging.
 7. **Data coverage**. What each source has saved, as bars on one time axis, with counts and limits (like the cap
    on saved Form 4s).
+
+<p align="center"><img src="docs/images/big-picture.jpg" alt="Big picture, across the market: revenue growth by sector, how the watched companies place among all large companies, insider buying and selling, and kinds of finding lately" width="900"></p>
+
+<p align="center"><img src="docs/images/colors.jpg" alt="The Colors picker: ten themes and seven highlight colours, here Ocean with a rose highlight" width="900"></p>
 
 <p align="center"><img src="docs/images/charts.jpg" alt="Insider trades by week for each sector, and each sector's operating margins against the middle of all large companies" width="900"></p>
 

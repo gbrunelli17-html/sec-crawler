@@ -132,7 +132,9 @@ def market_place(stats):
                      f'<span>watched companies {name} the middle large company'
                      + (f' ({fd.pct(med) if key == "growth" else f"{med:.1f}%"} in {e(latest)})' if med is not None else "") + "</span></li>")
     top = sorted(((t, p["measures"]["growth"]) for t, p in market.items() if p["measures"].get("growth")), key=lambda x: -x[1]["pct"])[:3]
-    rank = lambda m: f'the highest of {m["of"]}' if m["pct"] >= 99.95 else f'ahead of {m["pct"]:.0f}% of {m["of"]}'
+    # "ahead of 100%" would only be true for the very top one, so round down: 99.6 says "more than 99%"
+    rank = lambda m: (f'the highest of {m["of"]}' if m["pct"] >= 99.95 else
+                      f'ahead of more than 99% of {m["of"]}' if m["pct"] >= 99 else f'ahead of {int(m["pct"])}% of {m["of"]}')
     tops = ", ".join(f'{e(t)} ({fd.pct(m["value"])} in {e(market[t]["period"])}, {rank(m)})' for t, m in top)
     missing = len(stats.get("market_missing") or {})
     who = "company isn't" if missing == 1 else "companies aren't"
