@@ -86,8 +86,11 @@ the file closes.
 This is the main loop. It loads what was saved last time (`data/filings.json`), then for each company:
 
 1. `company_info()` fetches the company's filing list from the SEC.
-2. It keeps a limited number of each form: the latest 10-Q/10-K, a few 8-Ks, and capped numbers of Form 4s,
-   Form 144s and 13G/13Ds. (That's why the saved Form 4s are never a complete history.)
+2. `pick_filings()` keeps a limited number of each form: the latest 10-Q/10-K, a few 8-Ks, and capped numbers of
+   Form 4s, Form 144s and 13G/13Ds, **plus everything filed since that company's last complete check** (`last_ok`
+   in its record). So a long break doesn't leave a gap, but filings from before the first check are still capped,
+   which is why the saved Form 4s are never a complete history. `last_ok` only moves forward when every kept filing
+   was read; if one failed, the next check looks back that far again.
 3. For each filing it hasn't read yet, it calls the right reader:
 
 | Form | What it is | Reader |

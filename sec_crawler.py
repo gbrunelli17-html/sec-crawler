@@ -280,6 +280,7 @@ def company_info(ticker, cik):
         "ticker": ticker, "name": data["name"], "cik": cik,
         "category": data.get("category") or "", "fye": data.get("fiscalYearEnd") or "",
         "deadline": next_deadline(last_report, data.get("category") or "", data.get("fiscalYearEnd") or ""),
+        "more_files": bool(data["filings"].get("files")),   # older filings were moved to extra files (not fetched)
     }
     return info, filings
 
@@ -595,6 +596,28 @@ def scan_company_text(keep, all_filings, known):
                 print(f"  couldn't read {f['ticker']} 8-K press release {f['accession']}: {e}")
 
 
+def pick_filings(filings, since):
+    """Which of a company's filings (newest first, as the SEC lists them) this check reads.
+    The latest few of each form, as always (the cap only trims the often huge pile of Form 4s), PLUS every watched
+    filing since `since`, the day of the company's last complete check, so a long break never leaves a gap."""
+    keep = ([f for f in filings if f["form"] in ("10-Q", "10-K")][:2] + [f for f in filings if f["form"] == "8-K"][:6]
+            + [f for f in filings if f["form"] == "4"][:KEEP_PER_COMPANY]
+            + [f for f in filings if f["form"] == "144"][:KEEP_144]
+            + [f for f in filings if f["form"] in ("13G", "13D")][:KEEP_13]
+            + [f for f in filings if f["form"] in REPORT_AMENDMENTS][:KEEP_AMENDMENTS])
+    if since:
+        taken = {f["accession"] for f in keep}
+        keep += [f for f in filings if f["form"] in FORMS and f["date"] >= since and f["accession"] not in taken]
+    keep.sort(key=lambda f: f["date"], reverse=True)
+    return keep
+
+
+def list_misses_some(filings, since, full_list):
+    """True if the SEC's list of recent filings stops after `since`, so filings from the gap aren't in it.
+    The list holds about the last 1,000 filings; full_list says older ones were moved to extra files."""
+    return bool(since and full_list and filings and min(f["date"] for f in filings) > since)
+
+
 def link_amendments(filings):
     """Connect amendments to what they amend, in one company's saved filings, so nothing is counted twice.
     - A 4/A restates the whole Form 4: it replaces the original Form 4 filed on its "date of original submission" by
@@ -693,6 +716,8 @@ def run_check(ciks):
     upgrade_form4s(known, ciks)
     # a form type the crawler only just started saving: its filings aren't "new", they're just newly collected
     known_forms = {f["form"] for f in known.values()}
+    # the day each company's last check went through completely: everything filed since then is read this time
+    last_ok = {t: (c or {}).get("last_ok") for t, c in companies.items()}
 
     new = []
     for n, (ticker, cik) in enumerate(ciks.items(), 1):
@@ -701,15 +726,14 @@ def run_check(ciks):
         try:
             info, filings = company_info(ticker, cik)
             old_history = (companies.get(ticker) or {}).get("history")   # info replaces the old record, so carry it over
+            info["last_ok"] = last_ok.get(ticker)   # set to today only once this company's check has gone through
             companies[ticker] = info
             facts = None
-            # always keep the latest reports and 8-Ks; the limit only trims the (often huge) pile of Form 4s
-            keep = ([f for f in filings if f["form"] in ("10-Q", "10-K")][:2] + [f for f in filings if f["form"] == "8-K"][:6]
-                    + [f for f in filings if f["form"] == "4"][:KEEP_PER_COMPANY]
-                    + [f for f in filings if f["form"] == "144"][:KEEP_144]
-                    + [f for f in filings if f["form"] in ("13G", "13D")][:KEEP_13]
-                    + [f for f in filings if f["form"] in REPORT_AMENDMENTS][:KEEP_AMENDMENTS])
-            keep.sort(key=lambda f: f["date"], reverse=True)
+            since = last_ok.get(ticker)
+            keep = pick_filings(filings, since)
+            if list_misses_some(filings, since, info.get("more_files")):
+                print(f"  {ticker}: the SEC's recent list doesn't reach back to the last check ({since}); "
+                      f"older filings from the gap aren't fetched")
             for f in keep:
                 f["cik"] = cik
                 if f["accession"] in known and known[f["accession"]].get("read"):
@@ -758,6 +782,8 @@ def run_check(ciks):
                 scan_company_text(keep, filings, known)
             except Exception as e:   # text reading is extra; never let it stop the crawl
                 print(f"  couldn't scan the text of {ticker}'s filings: {e}")
+            if all(known[f["accession"]].get("read") for f in keep):
+                info["last_ok"] = date.today().isoformat()   # nothing left behind: next time, start from today
         except SecRefused as e:   # the SEC said no: stop asking it for anything else in this check
             print(f"Stopped the SEC part at {ticker}: {e}")
             break
