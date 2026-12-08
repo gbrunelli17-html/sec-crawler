@@ -92,11 +92,38 @@ the development and the held-out years. Anything else is reported as "no clear r
 
 Nothing in the definitions was changed after seeing these numbers.
 
+### Held-out years (2022 to the quarter ending 2025-11-02), computed once, 2026-12-07
+
+- Company-quarters used: **188**, from **14 companies**. Flagged: **47** (13 companies); unflagged: **141**.
+- Gross margin 1+ point lower four quarters later: **flagged 19.1%**, **unflagged 25.5%**.
+- Difference: **−6.4 points**, 95% range **−24.7 to +12.8 points**.
+- Within sector and year: **−25.0 points**, 95% range **−41.7 to −2.0 points**.
+
+The held-out years point the other way from the development years: flagged quarters were followed by a margin drop
+*less* often. The within-sector-and-year range doesn't include 0 there, but it has the opposite sign to the
+development years, so by the rule written above (a clear result needs both periods) this is **no clear result**.
+The re-run gave the same development numbers. (38 company-quarters from before 2011 were in neither period.)
+
+## Overall, in plain words
+
+Over about 15 years of 20 large, still-listed companies, inventory growing much faster than revenue was not
+reliably followed by falling gross margins. One period leaned one way and the other period leaned the other way.
+This is a first pass, not reviewed by Gio yet; it describes what happened in this data and doesn't say why.
 ![Share of company-quarters whose gross margin was 1+ point lower four quarters later](rule-test-chart.svg)
 
 ## Limits
 
-(Filled in with the results.)
+- **Survivorship bias.** Only today's 61 watched companies, all large and still listed. Companies that shrank,
+  merged or failed after a flagged quarter aren't here, and that may be exactly where margins fell most.
+- **Small and uneven sample.** 20 companies in the development years and 14 in the held-out years; Chips & AI and
+  consumer companies make up much of it. 41 companies drop out because they don't tag inventory or `GrossProfit`.
+- **Tag changes.** A company switching revenue tags can create a jump between two quarters; the first tag in the
+  list wins for each period, as in the app.
+- **One threshold, one outcome.** Only the app's low threshold (15 points, 10%) and a 1-point drop four quarters
+  later were tested; other cuts weren't tried, on purpose, so nothing was tuned to the data.
+- **Point in time, mostly.** Values are as first filed, and the flag only uses numbers public when the quarter's
+  report was filed. A 4th quarter needs both the full year and the nine months, so it becomes public with the 10-K.
+- **Not causal.** A difference either way wouldn't show that inventory build-ups cause margin changes.
 
 ## My conclusion
 
