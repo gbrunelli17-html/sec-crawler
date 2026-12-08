@@ -31,6 +31,7 @@ SALE_MIN_OTHERS = 4                # need this many other saved sales before cal
 SALE_MEDIUM_X, SALE_HIGH_X = 10, 25          # sale size vs the median of the company's other sales
 PLANNED_WINDOW = 14     # days after a Form 144's planned date that its Form 4 sale can still match
 PLANNED_RECENT = 30     # only notices filed in the last month become findings
+PLANNED_BIG = 10_000_000   # with too few saved sales to compare, only notices this big are findings
                                              # (5x/10x flagged 41 sales: executives' big sales are routinely 5x the small ones)
 SPLIT_MIN_MOVE = 5                 # revenue and profit must each move at least this many % to count
 SPLIT_MEDIUM_GAP, SPLIT_HIGH_GAP = 20, 50    # percentage points between the revenue and profit moves
@@ -100,8 +101,8 @@ def insider_trades(filings, codes):
 
 def match_planned_sales(filings):
     """For each read Form 144 (a planned sale), the saved Form 4 that most likely reports the actual sale:
-    same company, sale lines with the same total share count, dated from the notice day to PLANNED_WINDOW days
-    after the planned date. Names aren't compared: the notice is often filed in a trust's or a family's name.
+    same company, sale lines in the window (notice day to PLANNED_WINDOW days after the planned date) whose shares add
+    up to the planned amount, either all together or on one day (one Form 4 can report several planned sales). Names aren't compared: the notice is often filed in a trust's or a family's name.
     Returns {Form 144 accession: Form 4 filing, or None}."""
     out = {}
     form4s = [f for f in filings if f["form"] == "4" and f.get("insider") and not f["insider"].get("other_issuer")]
@@ -116,7 +117,11 @@ def match_planned_sales(filings):
                 continue
             sales = [t for t in f["insider"]["txs"] if t["code"] == "S" and to_date(t["date"])
                      and start - timedelta(days=1) <= to_date(t["date"]) <= end + timedelta(days=PLANNED_WINDOW)]
-            if sales and abs(sum(t["shares"] for t in sales) - plan["shares"]) <= plan["shares"] * 0.005:
+            by_day = {}
+            for t in sales:
+                by_day[t["date"]] = by_day.get(t["date"], 0) + t["shares"]
+            close = lambda n: abs(n - plan["shares"]) <= plan["shares"] * 0.005
+            if sales and (close(sum(by_day.values())) or any(close(n) for n in by_day.values())):
                 out[p["accession"]] = f
                 break
     return out
@@ -133,11 +138,15 @@ def planned_sales(filings, sector_of, today=None):
         if s["value"]:
             key = (s["ticker"], s["accession"])
             totals[key] = totals.get(key, 0) + s["value"]
-    found = []
+    found, seen = [], set()
     for p in filings:
         plan = p.get("planned") if p["form"] == "144" else None
         if not plan or matched.get(p["accession"]) or not plan["value"]:
             continue
+        same = (p["ticker"], plan["seller"], plan["shares"], plan["approx_date"])   # the same notice filed twice
+        if same in seen:
+            continue
+        seen.add(same)
         filed = to_date(p["date"])
         if not filed or (today - filed).days > PLANNED_RECENT:
             continue
@@ -148,13 +157,16 @@ def planned_sales(filings, sector_of, today=None):
         if len(others) >= SALE_MIN_OTHERS:
             med = statistics.median(others)
             times = plan["value"] / med if med else 0
-            level = "high" if times >= SALE_HIGH_X else "medium" if times >= SALE_MEDIUM_X else "low"
-            why = (f"{level}: {times:.0f}x the median of the company's saved insider sales "
-                   f"({SALE_HIGH_X}x+ = high, {SALE_MEDIUM_X}x+ = medium, less = low)")
+            if times < SALE_MEDIUM_X:
+                continue   # about the company's usual size: routine, not worth a finding
+            level = "high" if times >= SALE_HIGH_X else "medium"
+            why = f"{level}: {times:.0f}x the median of the company's saved insider sales ({SALE_HIGH_X}x+ = high, {SALE_MEDIUM_X}x+ = medium)"
             size = f", {times:.0f}x the median of the company's {len(others)} saved insider sales ({money(med)})"
         else:
+            if plan["value"] < PLANNED_BIG:
+                continue
             med, times, level = None, None, "low"
-            why = f"low: fewer than {SALE_MIN_OTHERS} saved insider sales to compare it with"
+            why = f"low: over {money(PLANNED_BIG)}, but fewer than {SALE_MIN_OTHERS} saved insider sales to compare it with"
             size = ""
         if plan["plan_dates"] and level != "low":
             level = LOWER[level]

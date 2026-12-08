@@ -36,6 +36,12 @@ class MatchingTests(unittest.TestCase):
         sale = form4("s1", "2026-11-21", 5000, 101.0)
         self.assertIs(fd.match_planned_sales([p, sale])["p1"], sale)
 
+    def test_one_day_of_a_two_day_form4_matches(self):
+        p = form144("p1", "2026-11-20", 5000, 500_000, "2026-11-20")
+        sale = form4("s1", "2026-11-20", 5000, 101.0)
+        sale["insider"]["txs"].append({**sale["insider"]["txs"][0], "date": "2026-11-22"})   # a second, separate sale
+        self.assertIs(fd.match_planned_sales([p, sale])["p1"], sale)
+
     def test_different_share_count_does_not_match(self):
         p = form144("p1", "2026-11-20", 5000, 500_000, "2026-11-20")
         self.assertIsNone(fd.match_planned_sales([p, form4("s1", "2026-11-21", 4000, 101.0)])["p1"])
@@ -67,10 +73,20 @@ class PlannedSaleFindingTests(unittest.TestCase):
         p = form144("p1", "2026-09-01", 30_000, 3_000_000, "2026-09-01")
         self.assertEqual(fd.planned_sales(ORDINARY + [p], SECTOR, self.today), [])
 
-    def test_too_few_sales_to_compare_is_low(self):
-        p = form144("p1", "2026-11-20", 30_000, 3_000_000, "2026-11-20")
-        (f,) = fd.planned_sales(ORDINARY[:2] + [p], SECTOR, self.today)
-        self.assertEqual(f["strength"], "low")
+    def test_usual_size_is_not_a_finding(self):
+        p = form144("p1", "2026-11-20", 1000, 100_000, "2026-11-20")   # 1x the median
+        self.assertEqual(fd.planned_sales(ORDINARY + [p], SECTOR, self.today), [])
+
+    def test_same_notice_twice_counts_once(self):
+        a = form144("p1", "2026-11-20", 30_000, 3_000_000, "2026-11-20")
+        b = form144("p2", "2026-11-20", 30_000, 3_000_000, "2026-11-20")
+        self.assertEqual(len(fd.planned_sales(ORDINARY + [a, b], SECTOR, self.today)), 1)
+
+    def test_too_few_sales_to_compare_needs_a_big_notice(self):
+        small = form144("p1", "2026-11-20", 30_000, 3_000_000, "2026-11-20")
+        big = form144("p2", "2026-11-21", 300_000, 30_000_000, "2026-11-21")
+        (f,) = fd.planned_sales(ORDINARY[:2] + [small, big], SECTOR, self.today)
+        self.assertEqual((f["strength"], f["docs"]), ("low", ["p2"]))
 
 
 if __name__ == "__main__":

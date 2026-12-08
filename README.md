@@ -34,6 +34,7 @@ Public companies have to tell the SEC about a lot of things:
 - **10-Q / 10-K**: quarterly and annual reports, with the company's numbers.
 - **8-K**: news, like earnings, an executive leaving, or a deal.
 - **Form 4**: an insider (an executive, director or big owner) buying or selling the company's stock.
+- **Form 144**: an insider's notice that they *plan* to sell. It comes before the sale, and the Form 4 comes after.
 
 That's thousands of filings, and most of them are routine. I wanted a tool that watches 61 big companies across 11
 sectors, reads every new filing, and points out the few that look unusual, with the numbers to back it up.
@@ -84,6 +85,8 @@ For example, for an insider sale it finds:
 
 **How it decides what stands out:** each finding comes from a written rule. Some examples:
 - an insider sale far bigger than that company's usual insider sales;
+- a planned sale (Form 144) that no saved Form 4 has reported yet. The crawler matches each notice to the
+  Form 4 with the same number of shares, sold within two weeks of the planned date;
 - several insiders buying around the same time;
 - inventory or money owed to the company (receivables) growing much faster than sales;
 - profit margins below the year before for several quarters in a row;
@@ -131,6 +134,10 @@ Any notes app can open them. When it updates a company note, it only changes the
 - [x] Spot companies where several sources line up
 - [x] Settings, pop-out windows, pins and alerts on the dashboard
 - [x] Read the real documents, including Form 4s, and check each line against the SEC's numbers
+- [x] Read Form 144 planned-sale notices and match each one to the Form 4 that follows
+- [ ] Schedule 13D / 13G: who owns more than 5% of each company
+- [ ] Compare each company with every company that reports the same number (SEC "frames" data)
+- [ ] More charts: an insider-trade calendar, sector side-by-sides, a findings timeline
 - [ ] Read the Form 4s laid out differently (16 from Tesla and Deere don't match yet)
 - [ ] Fill in news for every company (GDELT often turns requests away, so it fills in slowly)
 - [ ] Turn on the economy data with a FRED key
