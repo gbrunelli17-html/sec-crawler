@@ -79,6 +79,9 @@ KEEP_13 = 12                                        # recent 13G / 13D filings (
 
 HERE = Path(__file__).parent
 DASHBOARD = HERE / "dashboard.html"     # the page you open
+PUBLIC_PAGE = HERE / "public" / "index.html"   # --public: a copy safe to put online (no FINRA, no FRED)
+PUBLIC_NEVER = ("finra.org", "FINRA-reported", "reported to FINRA", "Off-exchange short volume", "Short interest",
+                "short_volume", "short_interest", "id=\"econ\"")   # must not appear in the public page
 DATA = HERE / "data"                    # everything the crawler saves and rebuilds itself (git-ignored)
 DATA.mkdir(exist_ok=True)
 DATA_FILE = DATA / "filings.json"       # every saved filing and company record
@@ -514,11 +517,13 @@ def load_news():
     return load_cache(NEWS_FILE)
 
 
-def outside_data():
-    """The saved outside sources, for the findings and the dashboard."""
+def outside_data(public=False):
+    """The saved outside sources, for the findings and the dashboard.
+    public=True leaves out FINRA (short volume and short interest): its terms allow personal use only."""
     # FRED isn't here on purpose: its numbers are never saved (fetched fresh by --serve instead)
     return {"news": load_news(), "shorts": load_cache(SHORTS_FILE), "frames": load_cache(FRAMES_FILE),
-            "short_interest": load_cache(SHORT_INTEREST_FILE)}
+            "short_interest": load_cache(SHORT_INTEREST_FILE)} if not public else \
+        {"news": load_news(), "frames": load_cache(FRAMES_FILE)}
 
 
 LOCK_FILE = DATA / "crawler.lock"
@@ -1019,18 +1024,22 @@ def refresh_tag(seconds):
             f'<noscript><meta http-equiv="refresh" content="{seconds}"></noscript>')
 
 
-def write_dashboard(filings, companies, updating=False):
+def write_dashboard(filings, companies, updating=False, public=False):
+    """public=True: the copy for a public website, in public/index.html. It leaves out FINRA data and the FRED
+    slot, never refreshes itself, and refuses to save if FINRA content got in anyway."""
     e = html.escape
-    looping = "--loop" in sys.argv
+    looping = "--loop" in sys.argv and not public
+    updating = updating and not public
     tickers = list(companies)
     by_acc = {f["accession"]: f for f in filings}
 
     # findings: worked out fresh from the saved filings every time (it takes a few milliseconds)
     try:
-        found, fstats = findings.build_findings(filings, {t: SECTOR_OF.get(t, "Other") for t in companies}, FLAGGED_8K, companies, **outside_data())
+        found, fstats = findings.build_findings(filings, {t: SECTOR_OF.get(t, "Other") for t in companies}, FLAGGED_8K, companies, **outside_data(public))
+        fstats["public"] = public
     except Exception as ex:   # never let findings stop the dashboard
         print(f"Couldn't build findings for the dashboard: {ex}")
-        found, fstats = [], {}
+        found, fstats = [], {"public": public}
     # which findings each filing is behind, so the crawler can say so when it reads that filing
     finding_notes = {}
     for x in found:
@@ -1140,6 +1149,17 @@ def write_dashboard(filings, companies, updating=False):
             .replace("__FINDINGS__", findings_html)
             .replace("__FINDINGS_JS__", findings_view.JS.replace("__FDOCS__", json.dumps(fdocs).replace("</", "<\\/")))
             .replace("__ROWS__", "".join(rows) or '<div class="empty">No filings yet.</div>'))
+    if public:
+        page = page.replace("Data from SEC EDGAR, FINRA and GDELT.", 'Data from <a href="https://www.sec.gov/search-filings/edgar-application-programming-interfaces">SEC EDGAR</a> and '
+                            'news counts from <a href="https://www.gdeltproject.org/">The GDELT Project</a>.')
+        # a last check: FINRA's data must never go online. Filings can name FINRA (it regulates brokers), so this
+        # looks for the crawler's own FINRA parts: links to FINRA's files and the short volume/interest labels
+        leaks = [m for m in PUBLIC_NEVER if m in page]
+        if leaks:
+            raise SystemExit(f"Stopped: the public page still has FINRA data ({', '.join(leaks)}), so it wasn't saved.")
+        PUBLIC_PAGE.parent.mkdir(exist_ok=True)
+        PUBLIC_PAGE.write_text(page, encoding="utf-8")
+        return
     DASHBOARD.write_text(page, encoding="utf-8")
 
 
@@ -1192,6 +1212,13 @@ if __name__ == "__main__" and "--daily" in sys.argv:
 
 if __name__ == "__main__" and "--news" in sys.argv:
     news_only()
+    sys.exit()
+
+if __name__ == "__main__" and "--public" in sys.argv:
+    # a copy of the dashboard for a public website, from the saved data (no SEC requests)
+    saved = json.loads(DATA_FILE.read_text())
+    write_dashboard(saved["filings"], {t: saved["companies"][t] for t in TICKERS if t in saved["companies"]}, public=True)
+    print(f"Wrote {PUBLIC_PAGE.relative_to(HERE)}: no FINRA data and no FRED numbers. See docs/public-site.md.")
     sys.exit()
 
 if __name__ == "__main__" and "--serve" in sys.argv:

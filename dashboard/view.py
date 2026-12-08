@@ -1020,7 +1020,7 @@ def render(found, stats, filings, sector_of, sector_order, watchable):
           bottom 2% of them. Banks aren't shown: they don't report operating income.</span></figcaption>{mg_html}
           <details><summary>Show as a table</summary>{mg_table}</details></figure>''' if mg_html else "")
     convcard = (f'''<figure class="vcard vwide"><figcaption><b>Where several sources line up</b><span>Each company's busiest 30 days: how many
-          independent kinds of source (insider trades, 5%+ owners, filing text, financials, 8-K, news, short volume) had findings. Kinds from the same filing count once.
+          independent kinds of source (insider trades, 5%+ owners, filing text, financials, 8-K, news{'' if stats.get('public') else ', short selling'}) had findings. Kinds from the same filing count once.
           Amber = 2+ in the last four months. Lined up in time only; not a cause, not a prediction.</span></figcaption>{cv_svg}
           <details><summary>Show as a table</summary>{cv_table}</details></figure>''' if cv_svg else "")
     shortcard = (f'''<figure class="vcard"><figcaption><b>Off-exchange short volume vs normal</b><span>Latest trading day's short share of the volume
@@ -1051,7 +1051,7 @@ def render(found, stats, filings, sector_of, sector_order, watchable):
   <section id="findings">
   <div class="sec-h sec-first"><h2>What stands out</h2><p>Strongest first, then newest. Filter by kind of finding below, or by sector above.</p></div>
   <div class="ftiles">{tiles}</div>
-  {economy_slot()}
+  {'' if stats.get('public') else economy_slot()}
   <div class="vgrid">
     {convcard}
     {calcard}
@@ -1161,9 +1161,11 @@ def deep_dive(t, company, found, stats, filings, news, sector_of):
                                     "headlines": heads}) + "</div>")
     else:
         blocks.append(f'<div class="dd-b"><h4>News</h4><p class="muted small">No news counted yet ({e(n.get("status", "not fetched yet"))}).</p></div>')
-    # 5. short volume
+    # 5. short volume (left out of the public copy: FINRA's terms don't allow passing its data on)
     sh = (stats.get("shorts") or {}).get(t) or []
-    if len(sh) >= 5:
+    if stats.get("public"):
+        pass
+    elif len(sh) >= 5:
         base = sh[:-1][-20:]
         blocks.append('<div class="dd-b"><h4>Off-exchange short volume <small>share of FINRA-reported volume; not short interest</small></h4>'
                       + chart_shorts({"points": [[d, v] for d, v, *_ in sh], "avg": sum(x[1] for x in base) / len(base),
@@ -1172,7 +1174,9 @@ def deep_dive(t, company, found, stats, filings, news, sector_of):
         blocks.append('<div class="dd-b"><h4>Off-exchange short volume</h4><p class="muted small">Not enough FINRA days saved yet.</p></div>')
     # 5b. short interest: a different number (shares sold short and not yet bought back, twice a month)
     si = (stats.get("short_interest") or {}).get(t) or []
-    if si:
+    if stats.get("public"):
+        pass
+    elif si:
         blocks.append('<div class="dd-b"><h4>Short interest <small>shares sold short and not yet bought back, '
                       'as brokers reported them to FINRA; days to cover = shares short ÷ average daily volume</small></h4>'
                       + chart_short_interest({"points": si, "flagged": any(f["rule"] == "short_interest" for f in mine)}) + "</div>")

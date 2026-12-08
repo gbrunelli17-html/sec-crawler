@@ -177,6 +177,8 @@ Any notes app can open them. When it updates a company note, it only changes the
 - [x] Keep the company list in a plain text file (`watchlist.txt`)
 - [x] A Mac notification when a new high-strength finding turns up
 - [x] Short interest from FINRA (twice a month), kept separate from daily short volume
+- [x] A public copy of the dashboard, ready for Vercel (without FINRA or FRED data)
+- [ ] Put it online (needs your Vercel account: see docs/public-site.md)
 - [ ] Fill in news for every company (GDELT often turns requests away, so it fills in slowly; `--news` catches up)
 - [x] Economy data from FRED, fetched fresh each time through a local server and never saved
 
@@ -252,9 +254,10 @@ sec-crawler/
 │   ├── short_interest.py      # short interest from FINRA (twice a month)
 │   ├── macro.py               # economy numbers from FRED (in memory only)
 │   └── frames.py              # one number for every company: where the watched ones sit among all large ones
-├── tests/                     # 219 tests, all on made-up data
+├── tests/                     # 222 tests, all on made-up data
 ├── docs/
 │   ├── how-it-works.md        # a plain-words tour of one check through the code
+│   ├── public-site.md         # putting the dashboard online (Vercel): what's left out and why
 │   ├── plan-next-stages.md    # the plan, and what was checked about each data source
 │   ├── archive/               # older planning notes, kept for the record
 │   └── images/                # the icon and screenshots for this README
@@ -299,6 +302,7 @@ python3 sec_crawler.py --news     # only fill in news from GDELT (no SEC request
 python3 schedule.py install       # on a Mac: run one check every day at 7:00 by itself (status / remove too)
 python3 -m findings               # print the findings from saved data, no internet needed
 python3 readme_numbers.py         # update the numbers in "What it found" below from saved data
+python3 sec_crawler.py --public   # a copy for a public website, without FINRA or FRED (docs/public-site.md)
 python3 -m unittest discover tests -v   # run the tests
 ```
 

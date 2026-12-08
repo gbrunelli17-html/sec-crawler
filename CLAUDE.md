@@ -47,6 +47,7 @@ The plan and what was checked about each API are in `docs/plan-next-stages.md`.
 - `python3 sec_crawler.py` (check once), `python3 sec_crawler.py --loop` (keep checking),
   `python3 sec_crawler.py --serve` (dashboard at http://127.0.0.1:8000 with fresh FRED numbers; add `--loop` to keep checking)
 - `python3 -m findings` (print findings from saved data, no internet)
+- `python3 sec_crawler.py --public` (public/index.html for a website: no FINRA, no FRED; it refuses to save if FINRA gets in)
 - `python3 readme_numbers.py` (refresh the README's "What it found" counts; counts only, never FINRA/FRED values)
 - `python3 -m unittest discover tests -v` (tests use made-up data only)
 
