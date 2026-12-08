@@ -19,6 +19,9 @@ PANEL_HTML = """
     <button type="button" class="run-act run-main" data-job="check"><b>Check now</b><span>Reads new SEC filings for every watched company, then refreshes this page. A few minutes.</span></button>
     <label class="run-act run-loop"><span><b>Keep checking</b><span id="runEvery">Checks again every 5 minutes while this server is running.</span></span>
       <input type="checkbox" id="runLoop"><i aria-hidden="true"></i></label>
+    <div class="run-act run-loop run-daily"><span><b>Check every day</b><span id="dayText">Runs one check a day by itself, even with this page closed.</span></span>
+      <span class="day-ctl"><input type="time" id="dayAt" value="07:00" step="900" aria-label="Time of the daily check">
+      <label class="day-sw"><input type="checkbox" id="dayOn" aria-label="Check every day"><i aria-hidden="true"></i></label></span></div>
     <button type="button" class="run-act" data-job="news"><b>Fill in news</b><span>Asks GDELT for news counts, one company every 10 seconds, for up to an hour. No SEC requests.</span></button>
     <button type="button" class="run-act" data-job="rebuild"><b>Rebuild the page</b><span>Works out the findings again from saved data. No internet, a few seconds.</span></button>
   </div>
@@ -104,6 +107,19 @@ CSS = r"""
   .run-off { margin-top:4px; font-size:13.5px; color:var(--dim); }
   .run-off ul { margin:6px 0; padding-left:18px; } .run-off li { margin:4px 0; }
   .run-fine { color:var(--faint); font-size:12.5px; }
+  /* the daily check: the same switch look as Keep checking */
+  .run-daily { cursor:default; }
+  .day-ctl { flex:none; display:flex; align-items:center; gap:10px; }
+  .run-daily .day-ctl input[type=time] { position:static; opacity:1; pointer-events:auto; }   /* .run-loop hides inputs: not this one */
+  .day-ctl input[type=time] { background:var(--card); color:var(--text); border:1px solid var(--line2); border-radius:6px; padding:4px 6px; font:13px var(--sans); }
+  .day-ctl input[type=time]:focus-visible { outline:2px solid var(--lit); outline-offset:1px; }
+  .day-sw { position:relative; display:flex; cursor:pointer; }
+  .day-sw input { position:absolute; opacity:0; pointer-events:none; }
+  .day-sw i { flex:none; width:36px; height:20px; border-radius:999px; background:var(--line2); position:relative; transition:background-color .15s; }
+  .day-sw i::after { content:""; position:absolute; left:3px; top:3px; width:14px; height:14px; border-radius:50%; background:var(--text); transition:transform .15s; }
+  .day-sw input:checked + i { background:var(--accent); }
+  .day-sw input:checked + i::after { transform:translateX(16px); }
+  .day-sw input:focus-visible + i { outline:2px solid var(--lit); outline-offset:2px; }
   /* the watchlist editor */
   .wl { margin-top:14px; border:1px solid var(--line); border-radius:var(--r-sm); }
   .wl summary { padding:10px 12px; cursor:pointer; font-size:14px; font-weight:700; list-style-position:inside; }
@@ -206,7 +222,7 @@ JS = r"""
 
     const open = on => {
       panel.hidden = !on; btn.setAttribute("aria-expanded", on);
-      if (on) { poll(); (panel.querySelector(".run-act:not(:disabled)") || panel.querySelector(".set-x")).focus(); }
+      if (on) { poll(); loadDay(); (panel.querySelector(".run-act:not(:disabled)") || panel.querySelector(".set-x")).focus(); }
     };
     btn.onclick = () => open(panel.hidden);
     document.getElementById("runX").onclick = () => { open(false); btn.focus(); };
@@ -216,6 +232,26 @@ JS = r"""
     // a new interval in Settings takes effect right away if Keep checking is on
     window.runEveryChanged = () => { if (st && st.loop) send(`loop-on?every=${every()}`); };
     document.getElementById("runStop").onclick = () => send("stop");
+
+    // ---- "Check every day": macOS's own scheduler (schedule.py), so it runs even with the page and server closed ----
+    const dayOn = document.getElementById("dayOn"), dayAt = document.getElementById("dayAt"), dayText = document.getElementById("dayText");
+    async function loadDay() {
+      let d; try { d = await (await fetch("/api/schedule", { cache: "no-store" })).json(); } catch (e) { return; }
+      dayOn.checked = !!d.on;
+      if (d.at) dayAt.value = d.at.padStart(5, "0");
+      dayText.textContent = d.unsupported ? "Only on a Mac." : d.on
+        ? `On: every day at ${d.at}${d.loaded === false ? " (macOS hasn't loaded it: switch it off and on)" : ""}${d.last_exit != null ? `. Last run ended with code ${d.last_exit}${d.last_exit === "0" ? " (fine)" : ""}` : ""}.`
+        : "Off. Runs one check a day by itself, even with this page closed.";
+    }
+    async function setDay(on) {
+      if (!st) return;
+      try {
+        const r = await fetch(`/api/schedule/${on ? "on" : "off"}?at=${encodeURIComponent(dayAt.value || "07:00")}`, { method: "POST", headers: { "X-Run-Token": st.token } });
+        const j = await r.json(); if (!j.ok) dayText.textContent = j.message; else await loadDay();
+      } catch (e) { dayText.textContent = "Couldn't reach the local server."; }
+    }
+    dayOn.onchange = () => setDay(dayOn.checked);
+    dayAt.onchange = () => { if (dayOn.checked) setDay(true); };   // a new time while it's on moves it
 
     // ---- the watchlist editor: add or remove companies (server.py writes watchlist.txt) ----
     const wl = document.getElementById("wlBox"), wlMsg = document.getElementById("wlMsg"), sel = document.getElementById("wlSector");

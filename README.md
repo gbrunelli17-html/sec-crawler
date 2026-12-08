@@ -80,6 +80,7 @@ Press the **Run** button at the top of the page to:
 | **Keep checking** | A switch: checks again every 5 minutes while the server runs (15, 30 or 60 in Settings). |
 | **Fill in news** | Asks GDELT for news counts, for up to an hour. No SEC requests. |
 | **Rebuild the page** | Works the findings out again from saved data. No internet, a few seconds. |
+| **Check every day** | Switches macOS's own daily check on or off (the same as `python3 schedule.py install` / `remove`), at the time you pick. It runs even with the page and server closed. |
 | **Companies watched** | Add a company (ticker and sector, or a new sector) or remove one with its ×, with Undo. Tickers the SEC doesn't list are refused. Saved to `watchlist.txt`; takes effect from the next check. |
 | **Stop** | Stops whatever is running, like Ctrl+C. |
 
@@ -336,7 +337,7 @@ python3 schedule.py install       # on a Mac: run one check every day at 7:00 by
 python3 -m findings               # print the findings from saved data, no internet needed
 python3 readme_numbers.py         # update the numbers in "What it found" from saved data
 python3 check_public.py           # build the public copy and check it for anything private (never uploads)
-python3 -m unittest discover tests -v   # run the tests (383 of them, all on made-up data)
+python3 -m unittest discover tests -v   # run the tests (386 of them, all on made-up data)
 ```
 
 **`--serve`** runs a small server that only this computer can reach. It hands out the dashboard, the economy

@@ -33,6 +33,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import schedule
 import watchlist
 from sources import macro
 
@@ -178,6 +179,36 @@ def phone_host():
     return name if TS_NAME.fullmatch(name) else None
 
 
+def schedule_state():
+    if sys.platform != "darwin":
+        return {"on": False, "unsupported": True}
+    try:
+        return schedule.state()
+    except Exception as e:   # a broken settings file shouldn't break the page
+        return {"on": False, "error": str(e)[:200]}
+
+
+def set_schedule(on, at):
+    """The "Check every day" switch: install or remove the Mac's daily job (schedule.py)."""
+    if sys.platform != "darwin":
+        return False, "The daily check uses macOS's scheduler, so it only works on a Mac."
+    if on:
+        try:
+            hour, minute = schedule.parse_time(at)
+        except ValueError:
+            return False, "That isn't a time of day (like 7:00)."
+    try:
+        if on:
+            schedule.install(f"{hour}:{minute:02d}")
+            return True, f"On: a check every day at {hour}:{minute:02d}, or when the Mac wakes up after that."
+        schedule.remove()
+        return True, "Off: no more checks by themselves."
+    except SystemExit as e:   # schedule.py stops with a plain message when macOS refuses
+        return False, str(e)
+    except Exception as e:
+        return False, f"Couldn't change the schedule: {str(e)[:200]}"
+
+
 def make_handler(dashboard, port, runner=None):
     """The code that answers each request. dashboard: the path of dashboard.html."""
     allowed_hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
@@ -208,6 +239,8 @@ def make_handler(dashboard, port, runner=None):
                     return self.send(503, b"No dashboard yet: run python3 sec_crawler.py once first.", "text/plain")
             if path == "/api/economy":
                 return self.send(200, json.dumps(economy()).encode(), "application/json")
+            if path == "/api/schedule" and runner:
+                return self.send(200, json.dumps(schedule_state()).encode(), "application/json")
             if path == "/api/watchlist" and runner:
                 return self.send(200, json.dumps(watchlist_status()).encode(), "application/json")
             if path == "/api/run" and runner:
@@ -223,6 +256,10 @@ def make_handler(dashboard, port, runner=None):
             if not secrets.compare_digest(self.headers.get("X-Run-Token", ""), runner.token):
                 return self.send(403, b"Forbidden", "text/plain")
             path = self.path.split("?")[0]
+            if path in ("/api/schedule/on", "/api/schedule/off"):
+                query = dict(p.split("=", 1) for p in self.path.partition("?")[2].split("&") if "=" in p)
+                ok, msg = set_schedule(path.endswith("/on"), query.get("at", "7:00").replace("%3A", ":"))
+                return self.send(200 if ok else 409, json.dumps({"ok": ok, "message": msg}).encode(), "application/json")
             if path in ("/api/watchlist/add", "/api/watchlist/remove"):
                 size = int(self.headers.get("Content-Length") or 0)
                 if size > 2000:

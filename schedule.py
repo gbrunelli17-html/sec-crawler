@@ -55,6 +55,16 @@ def settings(hour, minute):
     }
 
 
+def state():
+    """For the dashboard's "Check every day" switch: is it on, at what time, and how did the last run end."""
+    if not PLIST.exists():
+        return {"on": False}
+    when = plistlib.loads(PLIST.read_bytes())["StartCalendarInterval"]
+    loaded = launchctl("print", TARGET)
+    last = next((l.split("=", 1)[-1].strip() for l in loaded.stdout.splitlines() if "last exit code" in l), None)
+    return {"on": True, "at": f"{when['Hour']}:{when['Minute']:02d}", "loaded": loaded.returncode == 0, "last_exit": last}
+
+
 def install(when="7:00"):
     hour, minute = parse_time(when)
     LOG.parent.mkdir(exist_ok=True)
