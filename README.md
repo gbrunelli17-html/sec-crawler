@@ -120,6 +120,12 @@ Everything shows up on one page, `dashboard.html`:
 
 - **What stands out**: all the findings, strongest first. You can filter them by strength and sector, and open any
   company for charts of its numbers and insider trades.
+- **Overview charts** above the findings, including:
+  - an insider-trade calendar, with one row per sector and one square per week, teal where more was bought and
+    orange where more was sold;
+  - each sector's operating margins side by side, against the middle of all large companies.
+- **Company panels**: besides the charts of its numbers and insider trades, each one shows who owns 5% or more and
+  where the company sits among all large companies.
 - **Live crawl**: a spider walks down the real filing and highlights each line it uses. A report beside it shows
   each number and whether it matched.
 - **Read a document**: upload your own document and watch the spider read it.
@@ -147,19 +153,20 @@ Any notes app can open them. When it updates a company note, it only changes the
 - [x] Read Form 144 planned-sale notices and match each one to the Form 4 that follows
 - [x] Read Schedule 13G / 13D filings: who owns more than 5% of each company, and how that changes
 - [x] Compare each company with every large company that reports the same number (SEC "frames" data)
-- [ ] More charts: an insider-trade calendar, sector side-by-sides, a findings timeline
+- [x] More charts: an insider-trade calendar, sector side-by-sides, 5%+ owners and the all-company place per company
 - [ ] Read the Form 4s laid out differently (16 from Tesla and Deere don't match yet)
 - [ ] Fill in news for every company (GDELT often turns requests away, so it fills in slowly)
 - [ ] Turn on the economy data with a FRED key
 
 ## What it found
 
-From the check on **December 7, 2026**, which covered 1,467 filings from 61 companies:
+From the checks on **December 7, 2026**, with 2,330 saved filings from 61 companies (including 553 Form 144s and
+310 Schedule 13G / 13D filings):
 
-- **124 findings** stood out: 24 high, 45 medium and 55 low strength.
-- In **10 companies**, several independent kinds of source had findings around the same time.
-- The crawler read the actual documents for 1,165 filings. In the Form 4s, it found **1,521 trade rows, and every
-  one matched** the shares and price in the SEC's data.
+- **161 findings** stood out: 25 high, 61 medium and 75 low strength.
+- In **18 companies**, several independent kinds of source had findings around the same time.
+- In the first full check, the crawler read the actual documents for 1,165 filings. In the Form 4s, it found
+  **1,521 trade rows, and every one matched** the shares and price in the SEC's data.
 
 Some of the high-strength findings:
 
@@ -171,6 +178,14 @@ Some of the high-strength findings:
 | AAPL | Nov 3, 2026 | Inventory grew 154.3% in a year, while quarterly revenue grew 11.7% |
 | META | Oct 22, 2026 | Revenue rose 26.1% from a year earlier, while operating income fell 36.8% |
 | MU | Oct 9, 2026 | Revenue was up 256.3% from a year earlier, 171 points above the Chips & AI median (+85.5%) |
+
+And some from the newer sources (medium strength):
+
+| Company | Date | What happened |
+| --- | --- | --- |
+| PLTR | Nov 20, 2026 | Alexander Karp filed notice to sell 585,000 shares (about $85.9M), 10x the median of the company's 12 saved insider sales; no saved Form 4 reports a sale that size yet |
+| BRK-B | Nov 17, 2026 | Warren E. Buffett filed a Schedule 13D update: 38.4% of the Class A stock, up from 38.2% in his July filing |
+| MU | Dec 7, 2026 | Revenue growth of +345.7% from a year earlier (April-June 2026), the highest of the 784 companies with $1B+ revenue that reported it |
 
 **Big doesn't mean unusual.** A $10M sale is routine at one company and huge at another. That's why the crawler
 compares each sale with the same company's other sales, not with a fixed dollar amount.

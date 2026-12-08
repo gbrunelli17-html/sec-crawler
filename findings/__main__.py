@@ -20,7 +20,8 @@ print(f"{len(found)} findings\n")
 for rule, n in by_rule.items():
     print(f"  {rule:24} high {n['high']:3}  medium {n['medium']:3}  low {n['low']:3}")
 print("\nRevenue growth by sector (latest report vs a year earlier):")
-for sector, s in ((k, v) for k, v in stats.items() if k not in ("accounting", "rarity", "news", "shorts", "macro", "convergence")):
+# stats holds one entry per sector plus a few other kinds (accounting, news, market...): sector entries are the ones with "growth"
+for sector, s in ((k, v) for k, v in stats.items() if isinstance(v, dict) and "growth" in v):
     spread = ", ".join(f"{t} {pct(p)}" for t, p in sorted(s["growth"].items(), key=lambda kv: -kv[1]))
     head = f"median {pct(s['median'])}" if s["median"] is not None else f"skipped: {s['skipped']}"
     print(f"  {sector:22} {head}\n      {spread}" + (f"\n      no figure: {', '.join(s['missing'])}" if s["missing"] else ""))
