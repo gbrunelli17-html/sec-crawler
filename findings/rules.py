@@ -701,6 +701,7 @@ def build_findings(filings, sector_of, flagged_items, companies=None, news=None,
         ciks = {t: c["cik"] for t, c in companies.items() if t in sector_of and c.get("cik")}
         rules.append(("all large companies", lambda: frames_source.market_findings(frames, ciks, sector_of, make)))
         stats["market"], pools = frames_source.placement(frames, ciks)
+        stats["market_missing"] = {t: frames_source.why_not_placed(frames, c) for t, c in ciks.items() if t not in stats["market"]}
         # the middle of all large companies on each measure, for the charts' reference lines
         stats["market_medians"] = {k: statistics.median(v) for k, v in pools.items() if v}
     if news:

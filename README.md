@@ -102,7 +102,8 @@ For example, for an insider sale it finds:
 - risk-factor wording that changed between reports;
 - a company far from the rest of its sector;
 - a company in the top or bottom 2% of **all** large companies (revenue of $1B+ in the quarter) on revenue
-  growth, operating margin or profit margin.
+  growth, operating margin or profit margin. Banks are measured on revenue net of interest expense, the way they
+  report it. 58 of the 61 companies are placed; each company panel says why the other three aren't.
 
 The last rule looks for companies where several independent kinds of source (insider trades, 5%+ owners, filing
 text, numbers, 8-Ks, news, short volume) all had findings around the same time.

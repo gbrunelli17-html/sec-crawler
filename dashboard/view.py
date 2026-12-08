@@ -894,12 +894,13 @@ def share_words(pct):
 SHORT_MEASURES = {"growth": "Revenue growth (1 yr)", "op_margin": "Operating margin", "net_margin": "Profit margin"}
 
 
-def market_block(t, market, medians):
-    """Where the company sits among all large companies on each measure (from SEC frames)."""
+def market_block(t, market, medians, why_not=None):
+    """Where the company sits among all large companies on each measure (from SEC frames).
+    why_not: the reason it isn't placed, from sources/frames.why_not_placed."""
     p = (market or {}).get(t)
     if not p or not p["measures"]:
-        return ('<div class="dd-b"><h4>Among all large companies</h4><p class="muted small">Not placed: the SEC\'s frames data '
-                "doesn't have this company's quarterly revenue in a comparable form (common for banks).</p></div>")
+        return ('<div class="dd-b"><h4>Among all large companies</h4><p class="muted small">Not placed: '
+                + e(why_not or "the SEC's frames data has no comparable quarterly revenue for it") + ".</p></div>")
     from sources import frames as fr
     L, R, rh, top = 170, W - 60, 26, 10
     out = []
@@ -981,7 +982,7 @@ def render(found, stats, filings, sector_of, sector_order, watchable):
           <details><summary>Show as a table</summary>{cal_table}</details></figure>''' if cal_svg else "")
     mgcard = (f'''<figure class="vcard vwide"><figcaption><b>Operating margin, sector by sector</b><span>Each company's latest quarter in the
           SEC's frames data, all panels on the same scale. Dashed line: the middle of all companies with $1B+ revenue; amber: in the top or
-          bottom 2% of them. Most banks aren't shown: they don't report revenue in a comparable form.</span></figcaption>{mg_html}
+          bottom 2% of them. Banks aren't shown: they don't report operating income.</span></figcaption>{mg_html}
           <details><summary>Show as a table</summary>{mg_table}</details></figure>''' if mg_html else "")
     convcard = (f'''<figure class="vcard vwide"><figcaption><b>Where several sources line up</b><span>Each company's busiest 30 days: how many
           independent kinds of source (insider trades, 5%+ owners, filing text, financials, 8-K, news, short volume) had findings. Kinds from the same filing count once.
@@ -1098,7 +1099,7 @@ def deep_dive(t, company, found, stats, filings, news, sector_of):
                       + ("Not reported: this company doesn't tag revenue, operating income or share count in a usable way." if h else "No quarterly history saved yet.") + "</p></div>")
     # 2b. ownership and where it sits among all large companies (13G / 13D filings, SEC frames)
     blocks.append(owners_block(t, filings))
-    blocks.append(market_block(t, stats.get("market"), stats.get("market_medians", {})))
+    blocks.append(market_block(t, stats.get("market"), stats.get("market_medians", {}), stats.get("market_missing", {}).get(t)))
     # 3. insider history
     ev = insider_events(filings, t)
     if ev:

@@ -43,6 +43,21 @@ class FramesTests(unittest.TestCase):
         self.assertEqual({(f["ticker"], f["strength"]) for f in found}, {("STAR", "medium")})
         self.assertIn("the highest of the 200", found[0]["text"])
 
+    def test_bank_revenue_is_used_only_when_the_usual_tags_are_missing(self):
+        cache = cache_with()
+        cache["frames"]["RevenuesNetOfInterestExpense|CY2026Q3"] = {"777": 4e9, "999": 9e9}
+        cache["frames"]["RevenuesNetOfInterestExpense|CY2025Q3"] = {"777": 3.2e9}
+        cache["frames"]["NetIncomeLoss|CY2026Q3"] = {"777": 1e9}
+        place, _ = frames.placement(cache, {"BANK": "777", "STAR": "999"})
+        self.assertAlmostEqual(place["BANK"]["measures"]["growth"]["value"], 25.0)
+        self.assertEqual(place["BANK"]["revenue"], 4e9)
+        self.assertNotIn("op_margin", place["BANK"]["measures"])   # no operating income tagged
+        self.assertEqual(place["STAR"]["revenue"], 2e9)            # its usual revenue tag still wins
+
+    def test_reason_for_not_being_placed(self):
+        self.assertIn("under the $1B", frames.why_not_placed(cache_with(), "5"))
+        self.assertIn("no quarterly revenue", frames.why_not_placed(cache_with(), "123456"))
+
     def test_company_missing_from_the_frames_is_not_placed(self):
         place, _ = frames.placement(cache_with(), {"GONE": "123456"})
         self.assertEqual(place, {})

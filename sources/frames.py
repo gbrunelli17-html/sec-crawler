@@ -14,13 +14,16 @@ Things to know:
     (Apple is missing from July-September). That's why the two latest quarters are fetched: each company is placed
     in the latest one it appears in.
   - Companies tag revenue differently; the two most common revenue tags are tried, in order.
-  - Banks and insurers often don't tag revenue this way, so they may not be placed at all. Left out, not guessed.
+  - Banks usually tag "Revenues, Net of Interest Expense" instead (checked 2026-12-07: GS, JPM, MS and WFC do).
+    It's tried last, only for companies with neither common tag, so everyone else is measured as before.
+    Banks don't tag operating income, so they get growth and profit margin only.
+  - Some companies are still not placed (Citigroup tagged none of these in 2026). Left out, not guessed.
 The requests go through sec_crawler's get() (passed in), so they count toward the SEC's 10-per-second limit.
 """
 
 from datetime import date
 
-REVENUE_TAGS = ["Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax"]
+REVENUE_TAGS = ["Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax", "RevenuesNetOfInterestExpense"]
 PROFIT_TAGS = {"op_margin": "OperatingIncomeLoss", "net_margin": "NetIncomeLoss"}
 BIG = 1_000_000_000       # "large company": $1B+ revenue in the quarter
 MEASURES = {"growth": "Revenue growth from a year earlier", "op_margin": "Operating margin", "net_margin": "Profit margin"}
@@ -111,6 +114,18 @@ def placement(cache, ciks):
                 tied = sum(1 for v in pool if v == mine)   # ties share the middle of their range, not the bottom
                 out[t]["measures"][key] = {"value": m[key], "pct": (below + tied / 2) / len(pool) * 100, "of": len(pool)}
     return out, {f"{p}|{k}": v for (p, k), v in pools.items()}
+
+
+def why_not_placed(cache, cik):
+    """A plain reason a watched company isn't among the large companies, from what the frames hold for it."""
+    cik = str(int(cik))
+    fr = cache.get("frames", {})
+    revs = [fr.get(f"{tag}|{q}", {}).get(cik) for q in cache.get("quarters", []) for tag in REVENUE_TAGS]
+    revs = [r for r in revs if r is not None]
+    if revs:
+        return f"its quarterly revenue (${max(revs) / 1e9:.2f}B at most) is under the $1B used for \"large company\""
+    return ("the SEC's frames have no quarterly revenue for it in these calendar quarters: it may report revenue "
+            "another way, or its fiscal quarters may not line up with calendar quarters")
 
 
 EXTREME_MEDIUM, EXTREME_LOW = 1, 2   # top or bottom 1% of large companies = medium, 2% = low
