@@ -51,7 +51,7 @@ from dashboard import settings as dashboard_settings   # the Settings drawer and
 from dashboard import tape as tape_view, heatmap as heatmap_view, coverage as coverage_view, command_bar
 from dashboard.template import TEMPLATE   # the page itself (dashboard/template.py)
 from sources import sec_text   # reads the words in filings: press releases, risk factors, red flags
-from sources.sec_documents import (DOC_DAYS, DOC_VERSION, F4_RETRY, NUMBER_CHECK_V, READ_DAYS,   # reads the actual filing documents
+from sources.sec_documents import (DOC_DAYS, DOC_VERSION, F4_RETRY, NUMBER_CHECK_V, OWNER_DOC_V, READ_DAYS,   # reads the actual filing documents
                                    find_hits, html_lines, read_document, read_form4_document,
                                    read_form144_document, read_schedule13_document)
 from sources import xbrl_series   # quarter-by-quarter history from the XBRL numbers
@@ -520,6 +520,8 @@ def doc_due(f):
         return True    # a newer Form 4 reader (F4_RETRY) may manage what the old one couldn't
     if f["form"] in ("10-Q", "10-K") and f.get("number_check_v") != NUMBER_CHECK_V:
         return True    # read again with the newer number check (scale and rounding), once
+    if f["form"] in ("144", "13G", "13D") and f.get("owner_doc_v") != OWNER_DOC_V:
+        return True    # read again with the newer Form 144 / Schedule 13 reader, once
     return False
 
 
@@ -547,6 +549,8 @@ def fetch_document(f):
         f["f4_retry"] = F4_RETRY
     if f["form"] in ("10-Q", "10-K"):
         f["number_check_v"] = NUMBER_CHECK_V
+    if f["form"] in ("144", "13G", "13D"):
+        f["owner_doc_v"] = OWNER_DOC_V
     f["doc_status"] = "read" if result else "nothing found"
     f.pop("doc_fails", None)
     f.pop("doc_error", None)

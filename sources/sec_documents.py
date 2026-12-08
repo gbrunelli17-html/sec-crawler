@@ -384,6 +384,7 @@ def read_form4_document(f):
 # Both are forms with a label on one line and its value on a line just below it (checked on a real PLTR Form 144
 # and the real BRK-B 13D). Each value is checked against what the crawler saved from the same filing's XML.
 
+OWNER_DOC_V = 2   # Form 144 / Schedule 13 document readers. 2: a Form 144 row per class of shares, checked as a sum
 TOKEN_RE = re.compile(r"\$?\d[\d,]*(?:\.\d+)?(?:\s?%)?")
 
 
@@ -443,20 +444,22 @@ def read_form144_document(f):
     sentence("seller", "Seller", r"name of person for whose account", p["seller"])
     if p.get("relationship"):
         sentence("rel", "Relationship", r"^relationship to issuer", p["relationship"])
-    # the shares and the market value sit on one row of the "Securities Information" table
+    # the shares and the market value sit on one row per class of shares in the "Securities Information" table
+    # (shares, market value, shares outstanding, date). The saved numbers are the totals over all classes, so the rows
+    # are checked by adding them up: two classes of 17,020 shares each make the saved 34,040.
     asked.append("Shares and value")
-    best = None
-    for li, (t, _) in enumerate(lines):
-        toks = _tokens(t)
-        share_tok = next((x for x in toks if _token_is(x, p["shares"])), None)
-        if not share_tok or len(t) > 200:
-            continue
-        value_tok = next((x for x in toks if x is not share_tok and _token_is(x, p["value"], 0.01)), None)
-        best = (li, [share_tok] + ([value_tok] if value_tok else []), bool(value_tok))
-        if value_tok:
-            break
-    if best:
-        hits.append(_hit(lines, "row", "Shares and value", best[0], best[1], verified=best[2], checkable=True))
+    section = next((i for i, (t, _) in enumerate(lines) if re.match(r"144: securities information", t, re.I)), None)
+    stop = next((i for i, (t, _) in enumerate(lines) if section is not None and i > section
+                 and re.match(r"144: securities to be sold", t, re.I)), len(lines))
+    rows = [i for i in range(section + 1, stop) if re.fullmatch(r"[\d,.]+ [\d,.$]+ [\d,.]+ \d\d/\d\d/\d{4}", lines[i][0])] \
+        if section is not None else []
+    if rows:
+        toks = [_tokens(lines[i][0]) for i in rows]
+        total_ok = (_token_is(str(sum(float(x[0].replace(",", "")) for x in toks)), p["shares"]) and
+                    _token_is(str(sum(float(x[1].replace(",", "").replace("$", "")) for x in toks)), p["value"], 0.01 * len(rows)))
+        for n, (i, x) in enumerate(zip(rows, toks)):
+            word = "Shares and value" + (f" ({n + 1} of {len(rows)})" if len(rows) > 1 else "")
+            hits.append(_hit(lines, f"row{n}", word, i, x[:2], verified=total_ok, checkable=True))
     else:
         missing.append("Shares and value")
     for i, d in enumerate(p.get("plan_dates") or []):

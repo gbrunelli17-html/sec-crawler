@@ -64,6 +64,15 @@ class Form144DocumentTests(unittest.TestCase):
         out = self.read(form144(value=999.0))
         self.assertNotIn("Shares and value", {h["word"] for h in out["hits"] if h["verified"]})
 
+    def test_two_share_classes_add_up_to_the_saved_totals(self):
+        two = FORM144.replace("<p>1389 233893.71 2306705341 12/01/2026</p>",
+                              "<p>17020 4994519 5888000000 11/12/2026</p><p>NASDAQ</p><p>Class C Capital Stock</p>"
+                              "<p>17020 4946523 5400000000 11/12/2026</p>")
+        out = self.read(form144(shares=34040.0, value=9941042.0), two)
+        rows = [h for h in out["hits"] if h["word"].startswith("Shares and value")]
+        self.assertEqual(len(rows), 2)
+        self.assertTrue(all(h["verified"] for h in rows))
+
     def test_what_is_not_there_is_listed_as_missing(self):
         out = self.read(form144(plan_dates=["2025-01-01"]))
         self.assertIn("Trading plan adopted", out["missing"])
