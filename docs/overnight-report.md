@@ -150,6 +150,45 @@ Checked in Chrome (a copy of the dashboard built from the saved data, served on 
 Read first: `dashboard/template.py` `finish()` (the end card), `dashboard/view.py` `focusItem()`,
 `sources/sec_documents.py` `read_form144_document()` / `read_schedule13_document()`.
 
+## Stage 4: Insider history (done)
+
+What changed and why:
+- Read the SEC's "Insider Transactions Data Sets" page and the readme/metadata inside a real file (2026q3, 8.7 MB
+  zip, 10 files). Each quarter's SUBMISSION, REPORTINGOWNER and NONDERIV_TRANS tables are read; the page's own links
+  are used because the two newest quarters moved to a different folder.
+- `sources/insider_history.py`: the latest 12 quarters (2023q4 to 2026q3), each downloaded once through `get()` while
+  the check holds the lock, only Form 4 / 4/A about watched companies saved (`data/insider_history.json`).
+- The daily check now reads every Form 4 filed after the newest data set (Oct 1 on), without marking them "new".
+- `with_history()` gives the insider rules copies: a filing saved by the daily check wins over the same accession
+  number, and a 4/A replaces the Form 4 it amends (same `link_amendments()` as the saved filings).
+- `large_sales` compares only with earlier sales and shows the count and percentile (done in Stage 2's rule work);
+  the rules only report trades from the last 180 days, so the old trades are history only. The tape and charts
+  still show only saved Form 4s. No threshold was changed.
+- A bug I made on the way: the `run_check` smoke test called the new history step for real, downloaded the 12
+  quarters through `get()` and wrote a history file with an empty watch list. I deleted that file; the test now
+  patches the step and makes `get()` fail in tests, and a changed watch list now downloads the history again.
+
+Real results (third check, 23:17): 16,623 Form 4s about watched companies in 12 quarters; 822 Form 4s read since
+Oct 1; 791 SEC requests, 0 retries, 0 failed.
+
+Findings before → after (thresholds unchanged):
+
+| Rule | Before | After |
+| --- | --- | --- |
+| large_sale | 6 (2 high, 2 medium, 2 low) | 40 (11 high, 25 medium, 4 low) |
+| first_buy | 0 | 9 (1 high, 3 medium, 5 low) |
+| insider_cluster | 2 (1 high, 1 medium) | 4 (3 high, 1 medium) |
+| planned_sale | 3 (3 low) | 5 (1 high, 3 medium, 1 low) |
+| 8-K near insider trades | 2 | 5 |
+| All findings | 141 | 197 (32 high, 82 medium, 83 low) |
+
+Most of the new large sales are June to September trades: those Form 4s were never saved before (the cap kept
+only the latest 15 per company), and they fall inside the 180-day window. The comparison groups are now much bigger
+(NVDA: 171 earlier sales instead of 6), so some multiples fell: NVDA's $410.8M director sale went from 57x (high)
+to 20x (medium), and AAPL's COO sale is no longer a finding. The README now shows DIS and AXP instead.
+
+Read first: `sources/insider_history.py` (`parse_quarter`, `with_history`), `pick_filings()` (`form4_since`).
+
 ## Decisions for Gio
 
 - The old "every stage blocked" report on this branch was replaced by this one. Its commit is still in the history.
@@ -165,6 +204,10 @@ Read first: `dashboard/template.py` `finish()` (the end card), `dashboard/view.p
 - The browser window couldn't be resized, so phone width was checked in a 390 px frame, and reduced motion by
   making the page believe it was on (no browser setting changed).
 - Form 144 / Schedule 13 documents are read only for filings from the last DOC_DAYS days (about 380 the first time).
+- 40 large sales is a lot more than 6. The window (`INSIDER_RECENT` = 180 days) and the multiples were left as
+  they were, as the plan says; whether 180 days is the right window is yours to decide.
+- The history owner is the first reporting owner listed, as `read_form4` does. Names keep the SEC's spelling,
+  so some read "Squeri Stephen J" (surname first) where the SEC wrote them in mixed case.
 - A sign that disagrees (the document shows a profit where a loss was tagged) is "double-check", not "no match".
 
 ## Not checked
