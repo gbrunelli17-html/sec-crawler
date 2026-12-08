@@ -15,6 +15,7 @@ Color rules (checked with a colorblind validator, not by eye):
 import html
 import json
 import math
+import statistics
 from datetime import date, timedelta
 
 from findings import rules as fd
@@ -31,6 +32,7 @@ RULE_TITLES = {
     "planned_sale": "Planned insider sale (Form 144)",
     "activist_stake": "Schedule 13D (5%+ owner)",
     "stake_change": "5%+ owner change (13G)",
+    "market_extreme": "Far from all large companies",
     "revenue_profit_split": "Revenue and profit split",
     "sector_outlier": "Revenue growth vs its sector",
     "8k_near_insider_trades": "Flagged 8-K near insider trades",
@@ -192,6 +194,38 @@ def chart_sales(c):
     out.append(dot(xt, mid, 7, HL, f"This sale: {fd.money(c['this'])}"))
     out.append(text(xt, mid - 14, f"{c.get('label', 'this sale')} {fd.money(c['this'])}", "lbl strong", anchor(xt, W)))
     return svg(W, h, "This sale compared with the company's other saved sales, log scale", out)
+
+
+def chart_market(c):
+    """Every large company on one measure, as a histogram (gray), the median, and this company (amber)."""
+    vals = c["values"]
+    lo, hi = vals[max(0, len(vals) // 100)], vals[min(len(vals) - 1, len(vals) * 99 // 100)]   # 1st to 99th percentile
+    lo, hi = min(lo, c["this"]), max(hi, c["this"])
+    pad = (hi - lo) * 0.04 or 1
+    lo, hi = lo - pad, hi + pad
+    bins = 40
+    counts = [0] * bins
+    for v in vals:   # the few beyond the range are counted in the end bins
+        counts[min(bins - 1, max(0, int((v - lo) / (hi - lo) * bins)))] += 1
+    L, R, base, h = 24, W - 24, 62, 88
+    X = lambda v: scale(v, lo, hi, L, R)
+    bw = (R - L) / bins
+    out = []
+    for i, n in enumerate(counts):
+        if n:
+            bh = 44 * n / max(counts)
+            out.append(f'<rect x="{L + i * bw + 0.5:.1f}" y="{base - bh:.1f}" width="{bw - 1:.1f}" height="{bh:.1f}" '
+                       f'fill="{OTHER}" opacity=".55"><title>{n} companies</title></rect>')
+    med = statistics.median(vals)
+    fmt = (lambda v: f"{v:+.0f}%") if c["growth"] else (lambda v: f"{v:.0f}%")
+    xm = X(med)
+    out.append(f'<line x1="{xm:.1f}" x2="{xm:.1f}" y1="14" y2="{base}" class="ref"/>')
+    out.append(text(xm, h - 6, f"median {fmt(med)}", "lbl", anchor(xm, W)))
+    xt = X(c["this"])
+    out.append(f'<line x1="{xt:.1f}" x2="{xt:.1f}" y1="14" y2="{base}" stroke="{HL}" stroke-width="2.5"/>')
+    out.append(dot(xt, base, 6, HL, f"{c['ticker']}: {fmt(c['this'])}"))
+    out.append(text(xt, 10, f"{c['ticker']} {fmt(c['this'])}", "lbl strong", anchor(xt, W)))
+    return svg(W, h, f"{c['label']} of {len(vals)} large companies", out)
 
 
 def chart_bars(c):
@@ -561,7 +595,7 @@ def chart_quote(c):
     return "".join(f'<blockquote class="fd-quote">{e(q["text"])}<cite>p. {q["page"]}</cite></blockquote>' for q in c["quotes"][:2])
 
 
-CHARTS = {"share": chart_share, "trades": chart_trades, "sales": chart_sales, "bars": chart_bars, "strip": chart_strip, "timeline": chart_timeline,
+CHARTS = {"market": chart_market, "share": chart_share, "trades": chart_trades, "sales": chart_sales, "bars": chart_bars, "strip": chart_strip, "timeline": chart_timeline,
           "rfdiff": chart_rfdiff, "quote": chart_quote, "lines": chart_lines, "news": chart_news, "shorts": chart_shorts, "stack": chart_stack}
 LEGENDS = {"timeline": f'<div class="vlegend"><span><i style="color:{BUY}">▲</i> buys (above the line)</span>'
                        f'<span><i style="color:{SALE}">▼</i> sales (below)</span></div>',

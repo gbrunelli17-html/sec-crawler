@@ -46,6 +46,7 @@ from sources import xbrl_series   # quarter-by-quarter history from the XBRL num
 from sources import news as news_source   # news volume from GDELT
 from sources import shorts as short_source   # off-exchange short volume from FINRA
 from sources import macro as macro_source   # economy context from FRED
+from sources import frames as frames_source   # one number for every company, to place the watched ones among all
 
 # ---- settings you change ----
 # Companies to watch, by sector. Add or remove tickers freely (use "BRK-B" style for share classes).
@@ -83,6 +84,7 @@ DATA_FILE = HERE / "filings.json"
 DASHBOARD = HERE / "dashboard.html"
 FINDINGS_FILE = HERE / "findings.json"
 SHORTS_FILE = HERE / "shorts.json"      # FINRA off-exchange short volume, watched tickers only
+FRAMES_FILE = HERE / "frames.json"      # SEC frames: every large company's revenue and profit, last two quarters
 MACRO_FILE = HERE / "macro.json"        # FRED economy numbers (only with FRED_API_KEY in .env)
 NEWS_FILE = HERE / "news.json"          # GDELT headline counts per company (sources/news.py)
 NEWS_BUDGET_MIN = 12                     # most minutes one check spends on news; the rest waits for the next check
@@ -508,7 +510,8 @@ def load_news():
 
 def outside_data():
     """The saved outside sources, for the findings and the dashboard."""
-    return {"news": load_news(), "shorts": load_cache(SHORTS_FILE), "macro": load_cache(MACRO_FILE)}
+    return {"news": load_news(), "shorts": load_cache(SHORTS_FILE), "macro": load_cache(MACRO_FILE),
+            "frames": load_cache(FRAMES_FILE)}
 
 
 def check(ciks):
@@ -605,8 +608,15 @@ def check(ciks):
         print("Economy (FRED): " + ("skipped, no FRED_API_KEY in .env." if macro.get("status") == "no key" else f"{got} series updated."))
     except Exception as e:
         print(f"Couldn't check FRED: {type(e).__name__}")
+    frames = load_cache(FRAMES_FILE)
+    try:   # an SEC source, so it goes through get(); once a day is enough
+        got = frames_source.refresh(frames, get)
+        FRAMES_FILE.write_text(json.dumps(frames))
+        print(f"All large companies (SEC frames): " + (f"{got} frames saved." if got else "already up to date today."))
+    except Exception as e:
+        print(f"Couldn't get SEC frames: {e}")
     try:   # findings are extra; if they break, the dashboard and notes still get made
-        found, stats = findings.build_findings(filings, SECTOR_OF, FLAGGED_8K, companies, news, shorts, macro)
+        found, stats = findings.build_findings(filings, SECTOR_OF, FLAGGED_8K, companies, news, shorts, macro, frames)
         FINDINGS_FILE.write_text(json.dumps({"findings": found, "sector_stats": stats}, indent=1))
         counts = {s: sum(1 for x in found if x["strength"] == s) for s in ("high", "medium", "low")}
         print(f"Findings: {len(found)} ({counts['high']} high, {counts['medium']} medium, {counts['low']} low). "

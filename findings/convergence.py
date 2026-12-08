@@ -27,7 +27,7 @@ KIND = {
     "risk_factor_changes": "Filing text", "red_flag": "Filing text",
     "revenue_profit_split": "Financials", "sector_outlier": "Financials", "receivables_vs_revenue": "Financials",
     "inventory_vs_revenue": "Financials", "share_count": "Financials", "debt_vs_cash": "Financials", "margins": "Financials",
-    "impairment": "Financials",
+    "impairment": "Financials", "market_extreme": "Financials",
     "8k_near_insider_trades": "8-K",
     "news_spike": "News",
     "short_volume": "Short volume",
@@ -109,6 +109,7 @@ def convergence(found, sector_of, today):
 RULE_WORDS = {
     "large_sale": "large insider sale", "insider_cluster": "insider buying cluster", "first_buy": "first insider buy",
     "planned_sale": "planned insider sale", "activist_stake": "Schedule 13D", "stake_change": "5%+ owner change",
+    "market_extreme": "far from all large companies",
     "risk_factor_changes": "risk factors changed", "red_flag": "red-flag phrase",
     "revenue_profit_split": "revenue and profit split", "sector_outlier": "revenue growth far from its sector",
     "receivables_vs_revenue": "receivables outgrowing revenue", "inventory_vs_revenue": "inventory outgrowing revenue",
