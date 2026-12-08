@@ -585,12 +585,12 @@ __CMD_HTML__
 
   // ---------- the report ----------
   function startReport(it) {
-    const kind = it.form === "4" ? "Insider trade"
+    const kind = it.form === "4" ? "Insider trade" : it.form === "144" ? "Planned sale" : (it.form === "13D" || it.form === "13G") ? "5%+ owner"
       : (it.kind === "fin" || (it.sec && it.form !== "8-K")) ? (it.form === "10-K" ? "Annual report" : "Quarterly report")
       : it.kind === "f4" ? "Insider trade" : it.sec ? "Current report" : it.kind === "doc" ? "Document report" : "Current report";
     rep.innerHTML = `<div class="rp-top"><span class="brand">Crawler <em>↗</em></span><span class="rp-kind">${esc(kind.toUpperCase())}</span></div>
       <h3>${esc(it.company)} <small>${it.kind === "doc" && !it.sec ? "" : esc(it.ticker)}</small></h3>
-      <div class="rp-meta">${it.sec ? `${esc(it.form === "4" ? "Form 4" : it.form)} · filed ${esc(it.date)} · ${it.pages} page${it.pages === 1 ? "" : "s"} · read from the filing on SEC.gov`
+      <div class="rp-meta">${it.sec ? `${esc(it.form === "4" ? "Form 4" : it.form === "144" ? "Form 144" : it.form === "13D" || it.form === "13G" ? "Schedule " + it.form : it.form)} · filed ${esc(it.date)} · ${it.pages} page${it.pages === 1 ? "" : "s"} · read from the filing on SEC.gov`
         : it.kind === "doc" ? `Your document · ${it.pages} pages · read ${esc(it.date)} · looking for ${esc(it.words.length ? it.words.join(", ") : "the main line items")}`
         : `${esc(it.form === "4" ? "Form 4" : it.form)} · filed ${esc(it.date)}${it.periodNow ? " · period ended " + esc(it.periodNow) : ""}`}</div>
       <div class="rp-cov" id="rpCov">Reading… 0 figures</div>
@@ -611,7 +611,10 @@ __CMD_HTML__
       const x = it.hits.find(h => h.k === t.k);
       // show the actual line from the document, where it is, and whether it matches the reported number
       const f4 = it.form === "4";   // a Form 4 row is checked against the trade data in the same filing
-      const check = x.checkable ? (x.verified ? `<span class="vok">✓ ${f4 ? "Shares and price match the filing's trade data" : `Matches the number ${esc(it.ticker)} reported to the SEC`}</span>`
+      const ownForm = it.form === "144" || it.form === "13D" || it.form === "13G";   // checked against the same filing's structured (XML) data
+      const check = x.checkable && ownForm ? (x.verified ? `<span class="vok">✓ Matches the numbers in this filing's structured data</span>`
+                                                         : `<span class="vno">Doesn't match this filing's structured data. Double-check it.</span>`)
+        : x.checkable ? (x.verified ? `<span class="vok">✓ ${f4 ? "Shares and price match the filing's trade data" : `Matches the number ${esc(it.ticker)} reported to the SEC`}</span>`
                                               : `<span class="vno">${f4 ? "Shares found, but the price didn't match the filing's trade data. Double-check it." : x.check === "double-check" ? `Close to the reported number, but ${esc(x.check_note)}. Double-check it.` : "Couldn't match this to the reported number. Double-check it."}</span>`) : "";
       d.innerHTML = `<b>${esc(x.nums.length ? (f4 ? `${x.word}: ${x.nums[0]} shares${x.nums[1] ? " at " + x.nums[1] : ""}` : x.label + ": " + x.nums[0]) : x.word)}</b>`
         + `<blockquote class="rp-quote">${esc(x.nums.length ? (x.line || x.label + " " + x.nums.join(" ")) : x.snippet)}<cite>p. ${x.page}</cite></blockquote>`
@@ -779,7 +782,7 @@ __CMD_HTML__
         + (found.length ? `<ol class="rp-calc">${found.map(h => `<li>${esc(h.word)}, p. ${h.page}${esc(mark(h))}</li>`).join("")}</ol>` : "<small>None of its lines were found in this filing's text.</small>") + `</div>`
         + (missing.length ? `<div class="rp-row"><b>Not found in this filing</b><small>${missing.map(esc).join(", ")}</small></div>` : "")
         + (fd.calc && fd.calc.length ? `<div class="rp-row"><b>How it was worked out</b><ol class="rp-calc">${fd.calc.map(c => `<li>${esc(c)}</li>`).join("")}</ol></div>` : "")
-        + `<div class="rp-row"><b>Rule: ${esc(fd.rule)}</b><small>Fires when there is ${esc(fd.rule_text)}.</small></div>`
+        + `<div class="rp-row"><b>Rule: ${esc(fd.rule)}</b><small>Fires on: ${esc(fd.rule_text)}.</small></div>`
         + `<div class="rp-ob rp-fd"><span>STRENGTH · ${esc(fd.strength.toUpperCase())}</span><b>${esc(fd.text)}</b><small>Why ${esc(fd.why)}</small></div>`);
     }
     // if this filing is behind something on the Findings list, say what, once the page has been read

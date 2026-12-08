@@ -52,7 +52,8 @@ from dashboard import tape as tape_view, heatmap as heatmap_view, coverage as co
 from dashboard.template import TEMPLATE   # the page itself (dashboard/template.py)
 from sources import sec_text   # reads the words in filings: press releases, risk factors, red flags
 from sources.sec_documents import (DOC_DAYS, DOC_VERSION, F4_RETRY, NUMBER_CHECK_V, READ_DAYS,   # reads the actual filing documents
-                                   find_hits, html_lines, read_document, read_form4_document)
+                                   find_hits, html_lines, read_document, read_form4_document,
+                                   read_form144_document, read_schedule13_document)
 from sources import xbrl_series   # quarter-by-quarter history from the XBRL numbers
 from sources import news as news_source   # news volume from GDELT
 from sources import shorts as short_source   # off-exchange short volume from FINRA
@@ -496,10 +497,17 @@ def doc_due(f):
     """Should this filing's actual document be read (again) in this check? Kept apart from fetch_document so the
     tests can ask it directly. "failed" (the download broke) and "nothing found" (read fine, nothing to point to)
     are different: only a failure is tried again, a limited number of times."""
-    if f["form"] not in ("10-Q", "10-K", "8-K", "4"):
+    if f["form"] not in ("10-Q", "10-K", "8-K", "4", "144", "13G", "13D"):
         return False
     if f["date"] < (date.today() - timedelta(days=READ_DAYS)).isoformat():
         return False
+    if f["form"] in ("144", "13G", "13D"):   # planned sales and 5%+ owners: only recent ones, and only when there's data to check
+        if f["date"] < (date.today() - timedelta(days=DOC_DAYS)).isoformat():
+            return False
+        if f["form"] == "144" and not (f.get("planned") or {}).get("shares"):
+            return False
+        if f["form"] != "144" and not (f.get("stake") or {}).get("owners"):
+            return False
     if f["form"] == "4" and not (f.get("insider") or {}).get("txs"):
         return False   # nothing traded, nothing to point to
     if f.get("doc_status") == "failed":
@@ -521,7 +529,9 @@ def fetch_document(f):
     if not doc_due(f):
         return
     try:
-        result = read_form4_document(f) if f["form"] == "4" else read_document(f)
+        reader = {"4": read_form4_document, "144": read_form144_document,
+                  "13G": read_schedule13_document, "13D": read_schedule13_document}.get(f["form"], read_document)
+        result = reader(f)
     except Exception as e:
         # not marked as read, so a later check tries again (up to DOC_MAX_TRIES); an earlier reading, if any, is kept
         f["doc_status"] = "failed"
@@ -1191,6 +1201,21 @@ def stage_item(f):
         view = [{"type": "hit", "h": hits[v["k"]]} if v["type"] == "hit" else v for v in d["view"]]
         return {**base, "kind": "doc", "sec": True, "pages": d["pages"], "asked": d["asked"], "words": d["asked"],
                 "hits": d["hits"], "missing": d["missing"], "observations": obs, "view": view, "owner": ins["owner"]}
+    if d and f["form"] in ("144", "13G", "13D"):
+        # the real Form 144 / Schedule 13: what it says, checked against the saved numbers
+        obs, first = [], next((h["k"] for h in d["hits"] if h["checkable"]), None)
+        if f["form"] == "144" and f.get("planned") and first:
+            pl = f["planned"]
+            obs.append({"key": first, "text": f"Plans to sell {money(pl['value'])} of stock",
+                        "detail": f"{pl['shares']:,.0f} shares" + (f", around {pl['approx_date']}" if pl.get("approx_date") else "")})
+        elif f.get("stake") and first:
+            top = main_owner(f["stake"])
+            if top:
+                obs.append({"key": first, "text": f"{top['pct']:g}% of the class", "detail": f"{top['name']}"})
+        hits = {h["k"]: h for h in d["hits"]}
+        view = [{"type": "hit", "h": hits[v["k"]]} if v["type"] == "hit" else v for v in d["view"]]
+        return {**base, "kind": "doc", "sec": True, "pages": d["pages"], "asked": d["asked"], "words": d["asked"],
+                "hits": d["hits"], "missing": d["missing"], "observations": obs, "view": view}
     if d and f["form"] in ("10-Q", "10-K", "8-K"):
         # crawl the real filing text
         hit_for = {h["word"]: h["k"] for h in d["hits"]}

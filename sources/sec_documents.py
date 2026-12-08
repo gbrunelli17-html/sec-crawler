@@ -378,3 +378,123 @@ def read_form4_document(f):
     if not any(h["checkable"] for h in hits):
         return None   # no trade rows found: better to show nothing than a half-read form
     return build_view(lines, pages, hits, missing, asked)
+
+
+# ---------------- Form 144 and Schedule 13D / 13G, as the SEC shows them ----------------
+# Both are forms with a label on one line and its value on a line just below it (checked on a real PLTR Form 144
+# and the real BRK-B 13D). Each value is checked against what the crawler saved from the same filing's XML.
+
+TOKEN_RE = re.compile(r"\$?\d[\d,]*(?:\.\d+)?(?:\s?%)?")
+
+
+def _tokens(text):
+    return [x.strip() for x in TOKEN_RE.findall(text)]
+
+
+def _token_is(tok, value, slack=0.0):
+    """Does a printed number ("182,140.00", "38.4 %", "$233,893.71") equal `value`, give or take `slack`?"""
+    try:
+        return abs(float(tok.replace(",", "").replace("$", "").replace("%", "").strip()) - value) <= slack + 1e-9
+    except ValueError:
+        return False
+
+
+def _same_text(a, b):
+    return " ".join(a.lower().replace(",", " ").split()) == " ".join(b.lower().replace(",", " ").split())
+
+
+def _below(lines, label_re, test, start=0, within=6):
+    """The first line (within `within` lines) under a label matching label_re, from line `start` on, that passes test."""
+    for i in range(start, len(lines)):
+        if re.search(label_re, lines[i][0], re.I):
+            return next((j for j in range(i + 1, min(len(lines), i + 1 + within)) if test(lines[j][0])), None)
+    return None
+
+
+def _hit(lines, k, word, li, nums=(), verified=False, checkable=False):
+    t, page = lines[li]
+    return {"k": k, "word": word, "li": li, "page": page, "label": word, "nums": list(nums),
+            "snippet": "" if nums else t[:260], "line": t[:220], "verified": verified, "checkable": checkable}
+
+
+def _mdy(iso):
+    """2026-12-01 -> 12/01/2026, the way these forms print dates."""
+    y, m, d = iso.split("-")
+    return f"{m}/{d}/{y}"
+
+
+def read_form144_document(f):
+    """The actual Form 144 (a planned sale): who, their relationship, the shares and market value, and the trading plan
+    date if there is one. The shares and value are checked against the numbers saved from the same filing's XML."""
+    lines, pages = html_lines(get(f["link"]).content.decode("utf-8", "replace"), join_source_lines=True)
+    if not lines:
+        return None
+    p = f["planned"]
+    hits, missing, asked = [], [], []
+
+    def sentence(k, word, label_re, expected):
+        asked.append(word)
+        li = _below(lines, label_re, lambda t: _same_text(t, expected))
+        if li is None:
+            missing.append(word)
+        else:
+            hits.append(_hit(lines, k, word, li))
+
+    sentence("seller", "Seller", r"name of person for whose account", p["seller"])
+    if p.get("relationship"):
+        sentence("rel", "Relationship", r"^relationship to issuer", p["relationship"])
+    # the shares and the market value sit on one row of the "Securities Information" table
+    asked.append("Shares and value")
+    best = None
+    for li, (t, _) in enumerate(lines):
+        toks = _tokens(t)
+        share_tok = next((x for x in toks if _token_is(x, p["shares"])), None)
+        if not share_tok or len(t) > 200:
+            continue
+        value_tok = next((x for x in toks if x is not share_tok and _token_is(x, p["value"], 0.01)), None)
+        best = (li, [share_tok] + ([value_tok] if value_tok else []), bool(value_tok))
+        if value_tok:
+            break
+    if best:
+        hits.append(_hit(lines, "row", "Shares and value", best[0], best[1], verified=best[2], checkable=True))
+    else:
+        missing.append("Shares and value")
+    for i, d in enumerate(p.get("plan_dates") or []):
+        sentence(f"plan{i}", "Trading plan adopted", r"date of plan adoption", _mdy(d))
+    hits.sort(key=lambda h: h["li"])
+    if not any(h["checkable"] for h in hits):
+        return None   # the shares row wasn't found: better to show nothing than a half-read form
+    return build_view(lines, pages, hits, missing, asked)
+
+
+def read_schedule13_document(f):
+    """The actual Schedule 13D / 13G (a 5%+ owner): the main owner's cover page block (name, shares owned, percent of
+    the class). A filing often lists a parent and its funds; the block for the owner with the largest share is read."""
+    lines, pages = html_lines(get(f["link"]).content.decode("utf-8", "replace"), join_source_lines=True)
+    if not lines:
+        return None
+    owners = (f.get("stake") or {}).get("owners") or []
+    if not owners:
+        return None
+    o = max(owners, key=lambda x: x["pct"])
+    hits, missing, asked = [], [], ["Reporting person", "Shares owned", "Percent of class"]
+    # the owner's own block starts at "Name of reporting person" followed by their name
+    name_li = next((j for i, (t, _) in enumerate(lines) if re.search(r"names? of reporting persons?", t, re.I)
+                    for j in range(i + 1, min(len(lines), i + 3)) if _same_text(lines[j][0], o["name"])), None)
+    if name_li is None:
+        return None
+    hits.append(_hit(lines, "own", "Reporting person", name_li))
+    li = _below(lines, r"aggregate amount beneficially owned", lambda t: bool(_tokens(t)) and len(t) < 40, start=name_li)
+    if li is None:
+        missing.append("Shares owned")
+    else:
+        tok = _tokens(lines[li][0])[0]
+        hits.append(_hit(lines, "shares", "Shares owned", li, [tok], o["shares"] is not None and _token_is(tok, o["shares"], 0.5), True))
+    li = _below(lines, r"percent of class", lambda t: "%" in t or bool(re.fullmatch(r"[\d.\s]+", t)), start=name_li)
+    if li is None:
+        missing.append("Percent of class")
+    else:
+        tok = _tokens(lines[li][0])[0]
+        hits.append(_hit(lines, "pct", "Percent of class", li, [tok], _token_is(tok, o["pct"], 0.05), True))
+    hits.sort(key=lambda h: h["li"])
+    return build_view(lines, pages, hits, missing, asked)
