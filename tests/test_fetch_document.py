@@ -76,6 +76,13 @@ class FetchDocumentTests(unittest.TestCase):
         self.run_with(f, error=requests.Timeout("slow"))
         self.assertEqual(f["doc_read"], {"hits": ["old"]})
 
+    def test_reports_are_read_again_once_for_the_newer_number_check(self):
+        f = filing("10-Q", doc_read_v=sec_crawler.DOC_VERSION, doc_read={"hits": [1]}, doc_status="read")
+        self.assertTrue(sec_crawler.doc_due(f))
+        self.run_with(f, result={"hits": [2]})
+        self.assertEqual(f["number_check_v"], sec_crawler.NUMBER_CHECK_V)
+        self.assertFalse(sec_crawler.doc_due(f))
+
     def test_form4_without_trades_is_skipped(self):
         f = filing("4", insider={"txs": []})
         self.assertFalse(sec_crawler.doc_due(f))

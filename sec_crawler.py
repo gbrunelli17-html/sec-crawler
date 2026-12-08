@@ -51,7 +51,7 @@ from dashboard import settings as dashboard_settings   # the Settings drawer and
 from dashboard import tape as tape_view, heatmap as heatmap_view, coverage as coverage_view, command_bar
 from dashboard.template import TEMPLATE   # the page itself (dashboard/template.py)
 from sources import sec_text   # reads the words in filings: press releases, risk factors, red flags
-from sources.sec_documents import (DOC_DAYS, DOC_VERSION, F4_RETRY, READ_DAYS,   # reads the actual filing documents
+from sources.sec_documents import (DOC_DAYS, DOC_VERSION, F4_RETRY, NUMBER_CHECK_V, READ_DAYS,   # reads the actual filing documents
                                    find_hits, html_lines, read_document, read_form4_document)
 from sources import xbrl_series   # quarter-by-quarter history from the XBRL numbers
 from sources import news as news_source   # news volume from GDELT
@@ -488,6 +488,8 @@ def doc_due(f):
         return True    # saved before statuses existed: an empty reading may have been a failed download, so one more try
     if f["form"] == "4" and not f.get("doc_read") and f.get("f4_retry") != F4_RETRY:
         return True    # a newer Form 4 reader (F4_RETRY) may manage what the old one couldn't
+    if f["form"] in ("10-Q", "10-K") and f.get("number_check_v") != NUMBER_CHECK_V:
+        return True    # read again with the newer number check (scale and rounding), once
     return False
 
 
@@ -511,6 +513,8 @@ def fetch_document(f):
     f["doc_read_v"] = DOC_VERSION
     if f["form"] == "4":
         f["f4_retry"] = F4_RETRY
+    if f["form"] in ("10-Q", "10-K"):
+        f["number_check_v"] = NUMBER_CHECK_V
     f["doc_status"] = "read" if result else "nothing found"
     f.pop("doc_fails", None)
     f.pop("doc_error", None)

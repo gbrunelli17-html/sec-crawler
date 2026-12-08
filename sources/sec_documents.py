@@ -41,6 +41,8 @@ BLOCK_TAGS = {"p", "div", "tr", "br", "li", "h1", "h2", "h3", "h4", "h5", "h6", 
 VOID_TAGS = {"br", "hr", "img", "meta", "link", "input", "col", "area", "base", "wbr"}
 
 
+NUMBER_CHECK_V = 2   # 2: the document's stated scale and real rounding (was: any of 3 scales, 0.5%, sign ignored).
+                     # Bump to re-read saved 10-Q/10-K documents with a new number check.
 DOC_VERSION = 3   # bump to re-read filings whose text couldn't be read before (3: Form 4s and older filings too)
 F4_RETRY = 1   # bump to give Form 4s that couldn't be read another try with an improved reader
 
@@ -129,13 +131,65 @@ def row_numbers(text):
     return [n.strip() for n in nums]
 
 
-def same_number(doc_s, value, unit):
-    v = num_val(doc_s)
-    if v is None or value is None:
-        return False
+SCALES = {"thousand": 1e3, "million": 1e6, "billion": 1e9}
+SCALE_NAMES = {1: "units", 1e3: "thousands", 1e6: "millions", 1e9: "billions"}
+SCALE_LOOKBACK = 200   # how many lines above a number to look for its table's "(in millions)" heading
+
+
+def stated_scale(lines, li, token):
+    """What the document says its number `token` on line `li` is counted in: 1e3, 1e6, 1e9, or None if it doesn't say.
+    "$65.3 billion" on the line itself wins; otherwise the nearest "(in millions)"-style heading above it."""
+    text = lines[li][0]
+    m = re.search(re.escape(token.strip()) + r"\s*(thousand|million|billion)s?\b", text, re.I)
+    if m:
+        return SCALES[m.group(1).lower()]
+    for j in range(li, max(-1, li - SCALE_LOOKBACK), -1):
+        m = re.search(r"\bin\s+(thousand|million|billion)s\b", lines[j][0], re.I)
+        if m:
+            return SCALES[m.group(1).lower()]
+    return None
+
+
+def shown_number(doc_s):
+    """A number as printed: (size, decimals shown, shown as negative?). "(1,234.5)" -> (1234.5, 1, True)."""
+    digits = re.sub(r"[^0-9.]", "", doc_s)
+    try:
+        size = float(digits)
+    except ValueError:
+        return None
+    decimals = len(digits.split(".")[1]) if "." in digits else 0
+    negative = "(" in doc_s or doc_s.strip().lstrip("$").startswith(("-", "\u2212"))
+    return size, decimals, negative
+
+
+def check_number(doc_s, value, unit, scale, line=""):
+    """Is the number printed in the document (doc_s) the number the company tagged (value)?
+    Returns (status, why): "match", "double-check" (close, but something is unclear), or "no".
+    - The document's stated scale decides the size; per-share numbers have no scale.
+    - Only the rounding that the shown digits explain is allowed: 11,630 in millions covers 11,629.5M to 11,630.5M.
+    - A loss is not a profit: brackets (or a row labelled "loss") must agree with the sign of the tagged number."""
+    shown = shown_number(doc_s)
+    if shown is None or value is None:
+        return "no", ""
+    size, decimals, negative = shown
+    if not negative and re.search(r"\bloss", line, re.I):
+        negative = True   # a "Net loss 432" row shows a loss without brackets
     if unit == "USD/shares":
-        return abs(abs(v) - abs(value)) < 0.006
-    return any(abs(abs(v) * scale - abs(value)) <= abs(value) * 0.005 for scale in (1, 1e3, 1e6))
+        scales, stated = [1], True
+    elif scale:
+        scales, stated = [scale], True
+    else:
+        scales, stated = [1, 1e3, 1e6, 1e9], False
+    for s in scales:
+        allowed = 0.5 * 10 ** -decimals * s * (1 + 1e-9)   # half of the last digit shown, at this scale
+        if abs(size * s - abs(value)) <= allowed:
+            if negative != (value < 0):
+                what = "a loss" if value < 0 else "a profit (or a positive number)"
+                return "double-check", f"the size matches, but the company reported {what} and the document shows the opposite sign"
+            if not stated:
+                return "double-check", f"matches only if the figure is in {SCALE_NAMES[s]}; the document doesn't say what scale it uses"
+            return "match", ""
+    return "no", ""
 
 
 def snippet_at(lines, i):
@@ -170,7 +224,7 @@ def find_hits(lines, pages, wanted, form):
     Split out of read_document so press releases can be read the same way."""
     hits, missing, used = [], [], set()
     for wi, (word, terms, value, unit) in enumerate(wanted):
-        exact, fallback, best_score = None, None, None
+        exact, maybe, fallback, best_score = None, None, None, None   # maybe: close, but needs a double-check
         for li, (t, page) in enumerate(lines):
             if li in used:
                 continue
@@ -181,9 +235,16 @@ def find_hits(lines, pages, wanted, form):
             nums = row_numbers(t)
             if value is not None:
                 # the line with the exact reported number is the one we want; take the first one
-                j = next((j for j, n in enumerate(nums) if same_number(n, value, unit)), None)
-                if j is not None:
-                    exact = (li, nums[j:j + 2])
+                for j, n in enumerate(nums):
+                    if check_number(n, value, unit, None, t)[0] == "no":
+                        continue   # no scale at all would make these the same: skip the slower scale lookup
+                    status, note = check_number(n, value, unit, stated_scale(lines, li, n), t)
+                    if status == "match":
+                        exact = (li, nums[j:j + 2])
+                        break
+                    if status == "double-check" and maybe is None:
+                        maybe = (li, nums[j:j + 2], note)
+                if exact:
                     break
                 if fallback is None and nums and low.startswith(term):
                     fallback = (li, nums[:2])
@@ -191,11 +252,12 @@ def find_hits(lines, pages, wanted, form):
                 score = (10 if nums else 0) + (5 if low.startswith(term) else 0) - min(8, len(t) / 40)
                 if best_score is None or score > best_score:
                     fallback, best_score = (li, nums[:2]), score
-        pick = exact or fallback
+        pick = exact or (maybe[:2] if maybe else None) or fallback
         if not pick:
             missing.append(word)
             continue
         li, nums = pick
+        check = ("match" if exact else "double-check" if maybe else "no match") if value is not None else None
         used.add(li)
         t, page = lines[li]
         sentence = not nums
@@ -205,7 +267,8 @@ def find_hits(lines, pages, wanted, form):
                      # for an 8-K item, the news is in the paragraph under the heading
                      "snippet": (snippet_at(lines, li) if form != "8-K" else
                                  (t + " " + lines[li + 1][0] if li + 1 < len(lines) and lines[li + 1][1] == page else t)[:260]) if sentence else "",
-                     "line": t[:220], "verified": exact is not None, "checkable": value is not None})
+                     "line": t[:220], "verified": exact is not None, "checkable": value is not None,
+                     **({"check": check, "check_note": maybe[2] if check == "double-check" else ""} if check else {})})
     hits.sort(key=lambda h: h["li"])
     if not hits:
         return None

@@ -609,7 +609,7 @@ __CMD_HTML__
       // show the actual line from the document, where it is, and whether it matches the reported number
       const f4 = it.form === "4";   // a Form 4 row is checked against the trade data in the same filing
       const check = x.checkable ? (x.verified ? `<span class="vok">✓ ${f4 ? "Shares and price match the filing's trade data" : `Matches the number ${esc(it.ticker)} reported to the SEC`}</span>`
-                                              : `<span class="vno">${f4 ? "Shares found, but the price didn't match the filing's trade data. Double-check it." : "Couldn't match this to the reported number. Double-check it."}</span>`) : "";
+                                              : `<span class="vno">${f4 ? "Shares found, but the price didn't match the filing's trade data. Double-check it." : x.check === "double-check" ? `Close to the reported number, but ${esc(x.check_note)}. Double-check it.` : "Couldn't match this to the reported number. Double-check it."}</span>`) : "";
       d.innerHTML = `<b>${esc(x.nums.length ? (f4 ? `${x.word}: ${x.nums[0]} shares${x.nums[1] ? " at " + x.nums[1] : ""}` : x.label + ": " + x.nums[0]) : x.word)}</b>`
         + `<blockquote class="rp-quote">${esc(x.nums.length ? (x.line || x.label + " " + x.nums.join(" ")) : x.snippet)}<cite>p. ${x.page}</cite></blockquote>`
         + (check ? `<small>${check}</small>` : "") + (it.sec ? "" : `<small>You asked for "${esc(x.word)}"</small>`);
