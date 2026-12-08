@@ -128,5 +128,27 @@ class RefreshOrder(unittest.TestCase):
         self.assertIn("too short", saved["AAPL"]["error"])
 
 
+
+class RefreshProgress(unittest.TestCase):
+    def test_says_each_company_and_saves_as_it_goes(self):
+        from unittest import mock
+        calls = {"n": 0}
+
+        def fake_fetch(t, say):
+            calls["n"] += 1
+            if calls["n"] == 2:
+                raise ns.Refused("GDELT kept refusing (HTTP 429, too many requests)")
+            return []
+
+        said, saves = [], []
+        with mock.patch.object(ns, "fetch", fake_fetch), mock.patch.object(ns, "WAIT", 0):
+            done, failed = ns.refresh({}, ["AAPL", "MSFT", "NVDA"], say=said.append, save=lambda: saves.append(1))
+        self.assertEqual((done, failed), (1, 1))
+        self.assertEqual(len(saves), 2)                 # saved after each company it tried, even the refused one
+        self.assertTrue(any(line.startswith("  [1/3] ") and "0 articles" in line for line in said))
+        self.assertTrue(any("not a bug" in line for line in said))   # stopped, and says why
+
+
+
 if __name__ == "__main__":
     unittest.main()

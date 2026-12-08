@@ -206,9 +206,11 @@ def fetch(ticker, say=print):
     return []
 
 
-def refresh(news, tickers, budget_minutes=15, say=print):
+def refresh(news, tickers, budget_minutes=15, say=print, save=None):
     """Update stale companies (oldest first) until the time budget runs out; the rest wait for the next run.
-    news is the saved dict (ticker -> result) and is changed in place. Never raises."""
+    news is the saved dict (ticker -> result) and is changed in place. Never raises.
+    save: called after each company, so stopping halfway (or a crash) keeps what was already fetched.
+    It prints one line per company, so a slow run (GDELT often asks to wait) still shows it's working."""
     now = datetime.now(timezone.utc)
     stale = [t for t in tickers if t in TERMS and (
         not news.get(t, {}).get("fetched") or
@@ -218,6 +220,10 @@ def refresh(news, tickers, budget_minutes=15, say=print):
     last_try = lambda t: max(news.get(t, {}).get("fetched", ""), news.get(t, {}).get("tried", ""))
     stale.sort(key=last_try)
     start, done, failed = time.time(), 0, 0
+    if stale:
+        say(f"  news: {len(stale)} compan{'y' if len(stale) == 1 else 'ies'} to update, one request every {WAIT}s")
+    else:
+        say(f"  news: every company was updated in the last {REFRESH_HOURS} hours; nothing to do")
     for i, t in enumerate(stale):
         if time.time() - start > budget_minutes * 60:
             say(f"  news: time budget used; {len(stale) - i} companies wait for the next run")
@@ -231,13 +237,21 @@ def refresh(news, tickers, budget_minutes=15, say=print):
             news[t] = {"status": "ok", "fetched": now.isoformat(), "query": query(t), "articles": arts,
                        "daily": daily_counts(arts, capped, date.today()), "capped": capped, "raw_count": len(raw)}
             done += 1
+            say(f"  [{i + 1}/{len(stale)}] {t}: {len(arts)} article{'s' if len(arts) != 1 else ''}")
         except Exception as e:   # one company failing never stops the rest; old results (if any) are kept
             failed += 1
             old = news.get(t, {})
             news[t] = {**old, "status": old.get("status", "not fetched"), "error": str(e)[:200],
                        "tried": now.isoformat()}
-            say(f"  news for {t} not fetched: {str(e)[:120]}")
+            say(f"  [{i + 1}/{len(stale)}] {t}: not fetched ({str(e)[:120]})")
             if isinstance(e, Refused):   # refused after every backoff: GDELT is turning us away for now
-                say("  news: GDELT is refusing requests right now; stopping news for this run")
+                say("  news: GDELT is refusing requests right now; stopping news for this run. "
+                    "This is GDELT's limit, not a bug: try again in an hour or so.")
                 break
+        finally:
+            if save:
+                try:
+                    save()
+                except Exception as se:   # saving is a convenience here; the caller saves again at the end
+                    say(f"  couldn't save news so far: {se}")
     return done, failed

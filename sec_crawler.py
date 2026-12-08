@@ -619,7 +619,8 @@ def run_check(ciks):
     news = load_news()
     try:   # news is an outside source: if GDELT is down, the SEC part still finishes
         print("Checking news (GDELT, one request every 10 seconds)...")
-        done, failed = news_source.refresh(news, list(ciks), NEWS_BUDGET_MIN)
+        done, failed = news_source.refresh(news, list(ciks), NEWS_BUDGET_MIN,
+                                           save=lambda: NEWS_FILE.write_text(json.dumps(news, indent=1)))
         NEWS_FILE.write_text(json.dumps(news, indent=1))
         print(f"News: {done} companies updated" + (f", {failed} couldn't be fetched" if failed else "") + ".")
     except Exception as e:
@@ -1213,7 +1214,8 @@ def news_only():
     news = load_news()
     print("Filling in news from GDELT (one request every 10 seconds; it often asks to slow down)...")
     try:
-        done, failed = news_source.refresh(news, TICKERS, budget_minutes=60)
+        done, failed = news_source.refresh(news, TICKERS, budget_minutes=60,
+                                           save=lambda: NEWS_FILE.write_text(json.dumps(news, indent=1)))
         print(f"News: {done} companies updated" + (f", {failed} couldn't be fetched" if failed else "") + ".")
     except KeyboardInterrupt:
         print("\nStopped; saving what was fetched.")
