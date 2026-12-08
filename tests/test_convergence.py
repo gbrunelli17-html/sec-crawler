@@ -1,5 +1,5 @@
 """
-Tests for the convergence layer (findings_convergence.py). Made-up findings only.
+Tests for the convergence layer (findings/convergence.py). Made-up findings only.
 """
 
 import sys
@@ -8,8 +8,8 @@ from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import findings as fd
-import findings_convergence as fc
+from findings import rules as fd
+from findings import convergence as fc
 
 SECTORS = {"AAA": "Tools"}
 TODAY = date(2026, 12, 7)
@@ -56,7 +56,7 @@ class Convergence(unittest.TestCase):
             self.assertNotIn(word, out[0]["text"].lower())
 
     def test_every_rule_has_a_kind(self):
-        import findings_view
+        from dashboard import view as findings_view
         for rule in findings_view.RULE_TITLES:
             if rule != "convergence":
                 self.assertIn(rule, fc.KIND, rule)

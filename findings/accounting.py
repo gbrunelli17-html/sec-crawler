@@ -1,5 +1,5 @@
 """
-findings_accounting.py: accounting checks over each company's quarterly history (sources/xbrl_series.py).
+findings/accounting.py: accounting checks over each company's quarterly history (sources/xbrl_series.py).
 
 Five checks, each comparing the latest quarter with the same quarter a year earlier, so seasons
 (a retailer's big 4th quarter) don't look like trends:
@@ -11,10 +11,10 @@ Five checks, each comparing the latest quarter with the same quarter a year earl
   6. A large impairment charge (a write-down of goodwill or other assets) in the fiscal year so far
 
 These say what the numbers did. They don't say why, and they aren't a verdict on the company.
-Like findings.py, nothing here downloads anything, so the tests can use made-up histories.
+Like rules.py, nothing here downloads anything, so the tests can use made-up histories.
 """
 
-from findings import make, money, pct
+from findings.rules import make, money, pct
 from sources.xbrl_series import year_ago, at
 
 # ---- thresholds ----

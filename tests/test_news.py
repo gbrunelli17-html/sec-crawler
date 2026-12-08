@@ -8,7 +8,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import findings as fd
+from findings import rules as fd
 from sources import news as ns
 
 TODAY = date(2026, 12, 7)

@@ -1,5 +1,5 @@
 """
-Tests for the quarterly history (sources/xbrl_series.py) and the accounting checks (findings_accounting.py).
+Tests for the quarterly history (sources/xbrl_series.py) and the accounting checks (findings/accounting.py).
 Made-up companies and numbers only.
 """
 
@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import findings_accounting as fa
+from findings import accounting as fa
 from sources import xbrl_series as xs
 
 SECTORS = {"AAA": "Tools", "BNK": "Banks"}

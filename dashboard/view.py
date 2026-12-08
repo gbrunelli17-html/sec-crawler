@@ -1,7 +1,7 @@
 """
-findings_view.py: draws the dashboard's "What stands out" section from the findings.
+dashboard/view.py: draws the dashboard's "What stands out" section from the findings.
 
-Everything here is drawing: it turns findings (from findings.py) into HTML and SVG charts.
+Everything here is drawing: it turns findings (from findings/rules.py) into HTML and SVG charts.
 The charts are plain SVG built as text, the same way sec_crawler.py draws the insider timelines,
 so there's no chart library to install and the page still works when opened as a local file.
 
@@ -17,7 +17,7 @@ import json
 import math
 from datetime import date, timedelta
 
-import findings as fd
+from findings import rules as fd
 
 BUY, SALE, HL, OTHER = "#2bb3a3", "#f0703c", "#f0b45a", "#6e7681"
 UP, DOWN = BUY, SALE
@@ -682,7 +682,7 @@ def overview_scatter(filings, sector_of, found):
 def overview_accounting(coverage, sector_of, sector_order):
     """The five accounting checks x every company: amber = flagged, gray = checked and nothing stood out,
     outline only = the company doesn't report the numbers (banks mostly). Companies run in sector order."""
-    import findings_accounting as fa
+    from findings import accounting as fa
     tickers = sorted(coverage, key=lambda t: (sector_order.index(sector_of[t]) if sector_of.get(t) in sector_order else 99, t))
     if not tickers:
         return "", ""
@@ -847,7 +847,7 @@ def insider_events(filings, ticker, n=10):
 
 def deep_dive(t, company, found, stats, filings, news, sector_of):
     """Everything about one company in one panel. Every block says so when its data is missing."""
-    import findings_convergence as fc
+    from findings import convergence as fc
     mine = [f for f in found if f["ticker"] == t]
     blocks = []
     # 1. signal timeline: every finding in the last 180 days, one row per kind of source
@@ -867,7 +867,7 @@ def deep_dive(t, company, found, stats, filings, news, sector_of):
     trends = []
     if len(ser.get("Revenue", [])) >= 2:
         trends.append(("Revenue", "$ billions", [[e_, round(v / 1e9, 2), d] for e_, v, d in ser["Revenue"][-8:]]))
-    import findings_accounting as fa
+    from findings import accounting as fa
     om = fa.margin_series(ser.get("Revenue", []), ser.get("Operating income", []))
     if len(om) >= 2:
         trends.append(("Operating margin", "% of revenue", om[-8:]))

@@ -9,8 +9,8 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # so "import findings" finds ../findings.py
-import findings as fd
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # so "import findings" finds ../findings/
+from findings import rules as fd
 
 SECTORS = {"AAA": "Tools", "BBB": "Tools", "CCC": "Tools", "DDD": "Tools", "EEE": "Pairs", "FFF": "Pairs"}
 FLAGGED = {"2.05": "Layoffs or restructuring costs", "4.01": "Changed auditors"}

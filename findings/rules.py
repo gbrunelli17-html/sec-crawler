@@ -1,5 +1,5 @@
 """
-findings.py: spots what stands out in the data the crawler already saved.
+findings/rules.py: spots what stands out in the data the crawler already saved.
 
 Each rule below reads saved filings and returns a list of "findings". A finding is a plain dict:
     ticker, sector, date     who and when
@@ -15,7 +15,7 @@ The rules never download anything: data goes in, findings come out. That's what 
 tests/test_findings.py check them with made-up data.
 
 See the findings from your saved data:
-    python findings.py
+    python3 -m findings
 """
 
 import json
@@ -469,7 +469,7 @@ def build_findings(filings, sector_of, flagged_items, companies=None, news=None,
              ("risk-factor changes", lambda: risk_factor_changes(filings, sector_of)),
              ("red flags", lambda: red_flag_findings(filings, sector_of))]
     if companies:
-        import findings_accounting   # imported here because it imports from this file
+        from findings import accounting as findings_accounting   # imported here because it imports from this file
         coverage = stats.setdefault("accounting", {})
         rules.append(("accounting checks", lambda: findings_accounting.accounting_findings(companies, sector_of, coverage)))
     rules.insert(2, ("first buy", lambda: first_buys(filings, sector_of)))
@@ -493,7 +493,7 @@ def build_findings(filings, sector_of, flagged_items, companies=None, news=None,
             print(f"Findings rule '{name}' failed and was skipped: {e}")
     stats["rarity"] = mark_common_rules(found, len(sector_of), stats.get("accounting", {}))
     try:   # runs last, on everything above; the rarity marking doesn't apply to it
-        import findings_convergence
+        from findings import convergence as findings_convergence
         extra, stats["convergence"] = findings_convergence.convergence(found, sector_of, date.today())
         found += extra
     except Exception as e:
@@ -523,30 +523,3 @@ def mark_common_rules(found, n_companies, coverage):
             f["strength_why"] += (f"; lowered to {f['strength']} because this rule flags {r['companies']} of {r['out_of']} "
                                   f"companies ({r['pct']:.0f}%, over {RARE_SHARE}% is common)")
     return share
-
-
-if __name__ == "__main__":
-    # print the findings from your saved data, without checking the SEC
-    from sec_crawler import DATA_FILE, FLAGGED_8K, SECTOR_OF
-    saved = json.loads(Path(DATA_FILE).read_text())
-    from sec_crawler import outside_data
-    found, stats = build_findings(saved["filings"], SECTOR_OF, FLAGGED_8K, saved.get("companies"), *outside_data().values())
-    by_rule = {}
-    for f in found:
-        by_rule.setdefault(f["rule"], {"high": 0, "medium": 0, "low": 0})[f["strength"]] += 1
-    print(f"{len(found)} findings\n")
-    for rule, n in by_rule.items():
-        print(f"  {rule:24} high {n['high']:3}  medium {n['medium']:3}  low {n['low']:3}")
-    print("\nRevenue growth by sector (latest report vs a year earlier):")
-    for sector, s in ((k, v) for k, v in stats.items() if k not in ("accounting", "rarity", "news", "shorts", "macro", "convergence")):
-        spread = ", ".join(f"{t} {pct(p)}" for t, p in sorted(s["growth"].items(), key=lambda kv: -kv[1]))
-        head = f"median {pct(s['median'])}" if s["median"] is not None else f"skipped: {s['skipped']}"
-        print(f"  {sector:22} {head}\n      {spread}" + (f"\n      no figure: {', '.join(s['missing'])}" if s["missing"] else ""))
-    print()
-    for f in found:
-        print(f"[{f['strength'].upper():6}] {f['date']} {f['ticker']:5} {f['text']}")
-        print(f"         numbers: " + " · ".join(f"{a}: {b}" for a, b in f["numbers"]))
-        print(f"         why {f['strength']}: {f['strength_why']}")
-        if f["note"]:
-            print(f"         note: {f['note']}")
-        print(f"         {f['link']}\n")

@@ -167,14 +167,20 @@ compares each sale with the same company's other sales, not with a fixed dollar 
 sec-crawler/
 ├── .gitignore                 # keeps .env (secrets) and the saved data out of the repo
 ├── README.md
+├── requirements.txt           # the one library it needs (requests)
 ├── icon.svg
-├── sec_crawler.py             # fetching from the SEC, reading documents, the dashboard, the spider, Markdown notes
-├── findings.py                # insider and filing rules, how rare each finding is, the findings list
-├── findings_accounting.py     # checks on quarterly numbers
-├── findings_convergence.py    # spotting independent sources lining up (runs last)
-├── findings_view.py           # charts, overview cards, company deep-dive panels
-├── dashboard_settings.py      # settings drawer, pop-out windows, pins, filings search
+├── sec_crawler.py             # run this: checks the SEC, reads the documents, builds the dashboard
+├── notes.py                   # exports the Markdown notes
 ├── envfile.py                 # loads private settings from .env
+├── findings/                  # what stands out
+│   ├── rules.py               # insider and filing rules, how rare each finding is, the findings list
+│   ├── accounting.py          # checks on quarterly numbers
+│   ├── convergence.py         # spotting independent sources lining up (runs last)
+│   └── __main__.py            # python3 -m findings: print the findings
+├── dashboard/                 # the page you look at
+│   ├── template.py            # the page itself: layout, styles, the spider and the live crawl
+│   ├── view.py                # charts, overview cards, company deep-dive panels
+│   └── settings.py            # settings drawer, pop-out windows, pins, filings search
 ├── sources/
 │   ├── sec_text.py            # the words in filings: press releases, risk factors, red flags
 │   ├── xbrl_series.py         # quarter-by-quarter history of each company's numbers
@@ -192,7 +198,7 @@ sec-crawler/
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate        # on Windows: .venv\Scripts\activate
-pip install requests
+pip install -r requirements.txt
 ```
 
 The SEC asks every program that uses its data to say who is running it. Make a file called `.env` in the main
@@ -213,7 +219,7 @@ Then run:
 ```bash
 python3 sec_crawler.py            # check once, then open the dashboard
 python3 sec_crawler.py --loop     # keep checking every 5 minutes; the open page refreshes itself
-python3 findings.py               # print the findings from saved data, no internet needed
+python3 -m findings               # print the findings from saved data, no internet needed
 python3 -m unittest discover tests -v   # run the tests
 ```
 

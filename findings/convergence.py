@@ -1,5 +1,5 @@
 """
-findings_convergence.py: when several independent kinds of evidence line up for one company.
+findings/convergence.py: when several independent kinds of evidence line up for one company.
 
 It runs last, on the findings every other rule made. Each finding belongs to a kind of source:
     insider trades · filing text · financials · 8-K · news · short volume
@@ -14,7 +14,7 @@ It never says why, and it predicts nothing.
 
 from datetime import timedelta
 
-from findings import STRENGTH_RANK, make, to_date
+from findings.rules import STRENGTH_RANK, make, to_date
 
 WINDOW = 30                 # days
 MEDIUM_KINDS, HIGH_KINDS = 2, 3

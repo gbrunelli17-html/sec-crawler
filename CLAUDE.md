@@ -5,12 +5,13 @@ Claude Code reads this file at the start of every session in this folder. Keep i
 ## What this is
 A Python tool that watches 61 companies (`SECTORS` in `sec_crawler.py`), reads their SEC filings and outside data,
 finds what stands out, shows it on `dashboard.html`, and exports Markdown notes.
-- `sec_crawler.py`: fetching (SEC via `get()`), the dashboard template, the spider, Markdown notes
-- `findings.py` (filing/insider rules, rarity, `build_findings`), `findings_accounting.py` (quarterly checks),
-  `findings_convergence.py` (independent kinds of source lining up; runs last)
-- `findings_view.py`: every chart, the overview cards, the company deep-dive panels
-- `dashboard_settings.py`: the Settings drawer, pop-out windows, pins, folding, filings search/paging (browser-only;
-  choices live in the browser's localStorage)
+- `sec_crawler.py`: fetching (SEC via `get()`), the main check, reading filing documents, `write_dashboard()`
+- `notes.py`: the Markdown notes export (folder from `NOTES_FOLDER` in `.env`); borrows helpers from `sec_crawler.py`
+- `findings/`: `rules.py` (filing/insider rules, rarity, `build_findings`), `accounting.py` (quarterly checks),
+  `convergence.py` (independent kinds of source lining up; runs last), `__main__.py` (`python3 -m findings`)
+- `dashboard/`: `template.py` (the page: HTML/CSS/JS, spider, live crawl), `view.py` (every chart, overview cards,
+  company deep-dives), `settings.py` (Settings drawer, pop-outs, pins, folding, filings search; browser-only,
+  choices live in localStorage)
 - `sources/`: `sec_text.py` (press releases, risk factors, red flags), `xbrl_series.py` (quarterly history),
   `news.py` (GDELT), `shorts.py` (FINRA off-exchange short volume), `macro.py` (FRED, needs `FRED_API_KEY`)
 - Caches (git-ignored): `filings.json`, `findings.json`, `news.json`, `shorts.json`, `macro.json`
@@ -37,7 +38,7 @@ The plan and what was checked about each API are in `docs/plan-next-stages.md`.
 
 ## Commands
 - `python3 sec_crawler.py` (check once), `python3 sec_crawler.py --loop` (keep checking)
-- `python3 findings.py` (print findings from saved data, no internet)
+- `python3 -m findings` (print findings from saved data, no internet)
 - `python3 -m unittest discover tests -v` (tests use made-up data only)
 
 ## Known limits

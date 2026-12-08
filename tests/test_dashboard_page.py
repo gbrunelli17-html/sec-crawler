@@ -15,14 +15,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-import dashboard_settings as ds
-import findings_view
+from dashboard import settings as ds
+from dashboard import view as findings_view
 import sec_crawler
 
 SOURCE = (ROOT / "sec_crawler.py").read_text()
 SCRIPTS = {"page template": sec_crawler.TEMPLATE, "findings": findings_view.JS, "settings": ds.JS}
 # every bit of HTML the page can contain, as written in the code (scripts make some elements too)
-ALL_HTML = ds.PANEL_HTML + ds.BUTTON_HTML + (ROOT / "findings_view.py").read_text() + "".join(SCRIPTS.values())
+ALL_HTML = ds.PANEL_HTML + ds.BUTTON_HTML + (ROOT / "dashboard" / "view.py").read_text() + "".join(SCRIPTS.values())
 
 
 def setting_names():
