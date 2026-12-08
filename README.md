@@ -80,6 +80,7 @@ Press the **Run** button at the top of the page to:
 | **Keep checking** | A switch: checks again every 5 minutes while the server runs (15, 30 or 60 in Settings). |
 | **Fill in news** | Asks GDELT for news counts, for up to an hour. No SEC requests. |
 | **Rebuild the page** | Works the findings out again from saved data. No internet, a few seconds. |
+| **Companies watched** | Add a company (ticker and sector, or a new sector) or remove one with its ×, with Undo. Tickers the SEC doesn't list are refused. Saved to `watchlist.txt`; takes effect from the next check. |
 | **Stop** | Stops whatever is running, like Ctrl+C. |
 
 The panel shows what each one prints while it runs. To stop the server, close its Terminal window.
@@ -332,7 +333,7 @@ python3 schedule.py install       # on a Mac: run one check every day at 7:00 by
 python3 -m findings               # print the findings from saved data, no internet needed
 python3 readme_numbers.py         # update the numbers in "What it found" from saved data
 python3 check_public.py           # build the public copy and check it for anything private (never uploads)
-python3 -m unittest discover tests -v   # run the tests (368 of them, all on made-up data)
+python3 -m unittest discover tests -v   # run the tests (377 of them, all on made-up data)
 ```
 
 **`--serve`** runs a small server that only this computer can reach. It hands out the dashboard, the economy
@@ -365,7 +366,7 @@ same time: if one is already running, the other skips.
 pops up with the company and what happened. The first check ever sends none. Turn them off with `ALERTS=off` in
 `.env`. If none appear, allow notifications for "Script Editor" in System Settings → Notifications.
 
-**Changing the companies.** Edit `watchlist.txt`. A `[Sector]` line starts a group, then one ticker per line.
+**Changing the companies.** Use **Companies watched** in the Run panel, or edit `watchlist.txt`. A `[Sector]` line starts a group, then one ticker per line.
 For a company the news search doesn't know yet, add its name: `ABNB = Airbnb`. Only companies that file 10-Qs and
 10-Ks with the SEC work; foreign companies like TSMC file other forms.
 
@@ -382,7 +383,7 @@ sec-crawler/
 ├── watchlist.txt              # the companies to watch, by sector: edit this to change them
 ├── Crawler.command            # double-click (Mac): starts the server and opens the dashboard
 ├── sec_crawler.py             # run this: checks the SEC, reads the documents, builds the dashboard
-├── watchlist.py               # reads watchlist.txt
+├── watchlist.py               # reads watchlist.txt, and adds or removes a company for the Run panel
 ├── server.py                  # --serve: shows the dashboard on this computer, fresh FRED numbers, the Run buttons
 ├── schedule.py                # run one check every day by itself (Mac)
 ├── notes.py                   # exports the Markdown notes

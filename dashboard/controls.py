@@ -16,12 +16,26 @@ PANEL_HTML = """
   <p class="run-status" id="runStatus" role="status">Looking for the local server…</p>
 
   <div class="run-acts" id="runActs">
-    <button type="button" class="run-act run-main" data-job="check"><b>Check now</b><span>Reads new SEC filings for all 61 companies, then refreshes this page. A few minutes.</span></button>
+    <button type="button" class="run-act run-main" data-job="check"><b>Check now</b><span>Reads new SEC filings for every watched company, then refreshes this page. A few minutes.</span></button>
     <label class="run-act run-loop"><span><b>Keep checking</b><span id="runEvery">Checks again every 5 minutes while this server is running.</span></span>
       <input type="checkbox" id="runLoop"><i aria-hidden="true"></i></label>
     <button type="button" class="run-act" data-job="news"><b>Fill in news</b><span>Asks GDELT for news counts, one company every 10 seconds, for up to an hour. No SEC requests.</span></button>
     <button type="button" class="run-act" data-job="rebuild"><b>Rebuild the page</b><span>Works out the findings again from saved data. No internet, a few seconds.</span></button>
   </div>
+
+  <details class="wl" id="wlBox" hidden>
+    <summary>Companies watched <span class="wl-n" id="wlCount"></span></summary>
+    <form class="wl-add" id="wlAdd" autocomplete="off">
+      <label>Ticker<input id="wlTicker" maxlength="10" placeholder="ABNB" required spellcheck="false"></label>
+      <label>Sector<select id="wlSector"></select></label>
+      <label class="wl-new" id="wlNewWrap" hidden>New sector<input id="wlNew" maxlength="40" placeholder="Travel"></label>
+      <button type="submit" class="wl-go">Add</button>
+    </form>
+    <p class="wl-msg" id="wlMsg" role="status"></p>
+    <div class="wl-list" id="wlList"></div>
+    <p class="run-fine">Only companies that file 10-Qs and 10-Ks with the SEC work. Changes are saved to watchlist.txt
+      and take effect from the next check.</p>
+  </details>
 
   <div class="run-live" id="runLive" hidden>
     <div class="run-live-h"><span id="runLabel"></span><span class="run-time" id="runTime"></span>
@@ -90,6 +104,34 @@ CSS = r"""
   .run-off { margin-top:4px; font-size:13.5px; color:var(--dim); }
   .run-off ul { margin:6px 0; padding-left:18px; } .run-off li { margin:4px 0; }
   .run-fine { color:var(--faint); font-size:12.5px; }
+  /* the watchlist editor */
+  .wl { margin-top:14px; border:1px solid var(--line); border-radius:var(--r-sm); }
+  .wl summary { padding:10px 12px; cursor:pointer; font-size:14px; font-weight:700; list-style-position:inside; }
+  .wl summary:focus-visible { outline:2px solid var(--lit); outline-offset:-2px; }
+  .wl-n { color:var(--faint); font-weight:500; font-variant-numeric:tabular-nums; }
+  .wl[open] summary { border-bottom:1px solid var(--line); }
+  .wl-add { display:flex; flex-wrap:wrap; align-items:flex-end; gap:8px; padding:12px 12px 4px; }
+  .wl-add label { display:flex; flex-direction:column; gap:4px; color:var(--faint); font-size:12px; font-weight:600; }
+  .wl-add input, .wl-add select { background:var(--bg); color:var(--text); border:1px solid var(--line2); border-radius:6px;
+                                  padding:6px 8px; font:13px var(--sans); }
+  .wl-add .wl-new[hidden] { display:none; }   /* only when "New sector…" is picked */
+  #wlTicker { width:84px; text-transform:uppercase; } #wlSector { max-width:170px; } #wlNew { width:130px; }
+  .wl-add :focus-visible { outline:2px solid var(--lit); outline-offset:1px; }
+  .wl-go { background:var(--text); color:var(--bg); border:0; border-radius:6px; padding:7px 14px; font:700 13px var(--sans); cursor:pointer; }
+  .wl-go:disabled { opacity:.45; cursor:not-allowed; }
+  .wl-msg { margin:6px 12px 0; min-height:1.2em; font-size:12.5px; color:var(--dim); }
+  .wl-msg.bad { color:var(--red); }
+  .wl-msg button { margin-left:6px; background:none; border:0; color:var(--link); font:inherit; text-decoration:underline; cursor:pointer; padding:0; }
+  .wl-list { padding:4px 12px 6px; max-height:260px; overflow:auto; }
+  .wl-sec { margin:10px 0 0; color:var(--faint); font-size:12px; font-weight:600; }
+  .wl-chips { display:flex; flex-wrap:wrap; gap:5px; margin-top:5px; }
+  .wl-chip { display:inline-flex; align-items:center; gap:2px; background:var(--bg); border:1px solid var(--line2); border-radius:6px;
+             padding:2px 2px 2px 8px; font:600 12px ui-monospace, SFMono-Regular, Menlo, monospace; color:var(--text); }
+  .wl-chip button { background:none; border:0; color:var(--faint); font-size:14px; line-height:1; padding:2px 5px; border-radius:4px; cursor:pointer; }
+  .wl-chip button:hover { color:var(--red); background:color-mix(in srgb, var(--red) 12%, transparent); }
+  .wl-chip button:focus-visible { outline:2px solid var(--lit); }
+  .wl-chip button:disabled { visibility:hidden; }
+  .wl .run-fine { margin:8px 12px 12px; }
   @media (max-width:760px) { .run-panel { top:auto; bottom:12px; right:12px; left:12px; width:auto; max-height:75vh; } }
 """
 
@@ -105,7 +147,7 @@ JS = r"""
     const clock = t => new Date(t * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
     const NAMES = { check: "check", news: "news fill-in", rebuild: "rebuild" };
 
-    function draw() {
+    let draw = function () {
       const off = !st;
       document.getElementById("runOff").hidden = !off;
       document.getElementById("runActs").hidden = off;
@@ -127,7 +169,7 @@ JS = r"""
       const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 20;   // keep following unless you scrolled up
       log.textContent = st.lines.join("\n");
       if (atEnd) log.scrollTop = log.scrollHeight;
-    }
+    };
 
     async function poll() {
       clearTimeout(timer);
@@ -173,6 +215,53 @@ JS = r"""
     // a new interval in Settings takes effect right away if Keep checking is on
     window.runEveryChanged = () => { if (st && st.loop) send(`loop-on?every=${every()}`); };
     document.getElementById("runStop").onclick = () => send("stop");
+
+    // ---- the watchlist editor: add or remove companies (server.py writes watchlist.txt) ----
+    const wl = document.getElementById("wlBox"), wlMsg = document.getElementById("wlMsg"), sel = document.getElementById("wlSector");
+    let list = null;
+    const say = (text, bad, undo) => {
+      wlMsg.textContent = text; wlMsg.classList.toggle("bad", !!bad);
+      if (undo) { const b = document.createElement("button"); b.type = "button"; b.textContent = "Undo"; b.onclick = undo; wlMsg.append(b); }
+    };
+    async function loadList() {
+      try { list = await (await fetch("/api/watchlist", { cache: "no-store" })).json(); } catch (e) { list = null; }
+      drawList();
+    }
+    function drawList() {
+      const box = document.getElementById("wlList");
+      if (!list) { box.textContent = "Couldn't read the list from the local server."; return; }
+      const secs = Object.entries(list.sectors), busy = !!(st && st.running);
+      document.getElementById("wlCount").textContent = secs.reduce((n, [, ts]) => n + ts.length, 0);
+      box.innerHTML = secs.map(([s, ts]) => `<p class="wl-sec">${esc(s)}</p><div class="wl-chips">` + ts.map(t =>
+        `<span class="wl-chip">${esc(t)}<button type="button" data-t="${esc(t)}" data-s="${esc(s)}" aria-label="Stop watching ${esc(t)}" title="Stop watching ${esc(t)}"${busy ? " disabled" : ""}>×</button></span>`).join("") + "</div>").join("");
+      const was = sel.value;
+      sel.innerHTML = secs.map(([s]) => `<option>${esc(s)}</option>`).join("") + `<option value="__new">New sector…</option>`;
+      if ([...sel.options].some(o => o.value === was)) sel.value = was;
+      box.querySelectorAll("button[data-t]").forEach(b => b.onclick = () => change("remove", { ticker: b.dataset.t }, b.dataset.s));
+      document.querySelector(".wl-go").disabled = busy;
+    }
+    const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    async function change(action, body, sector) {
+      if (!st) return;
+      try {
+        const r = await fetch("/api/watchlist/" + action, { method: "POST", headers: { "X-Run-Token": st.token, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        const j = await r.json();
+        // removing can be undone: add it back to the sector it came from
+        say(j.message, !j.ok, j.ok && action === "remove" ? () => change("add", { ticker: body.ticker, sector, name: (list.names || {})[body.ticker] || "" }) : null);
+        if (j.ok && action === "add") document.getElementById("wlTicker").value = "";
+      } catch (e) { say("Couldn't reach the local server.", true); }
+      loadList();
+    }
+    sel.onchange = () => { document.getElementById("wlNewWrap").hidden = sel.value !== "__new"; if (sel.value === "__new") document.getElementById("wlNew").focus(); };
+    document.getElementById("wlAdd").onsubmit = ev => {
+      ev.preventDefault();
+      const sector = sel.value === "__new" ? document.getElementById("wlNew").value.trim() : sel.value;
+      if (!sector) return say("Give the new sector a name.", true);
+      change("add", { ticker: document.getElementById("wlTicker").value.trim(), sector });
+    };
+    wl.ontoggle = () => { if (wl.open) loadList(); };
+    const drawWas = draw;
+    draw = function () { drawWas(); wl.hidden = !st; if (wl.open && list) drawList(); };
     document.addEventListener("keydown", ev => {
       if (ev.key === "Escape" && !panel.hidden) { open(false); btn.focus(); }
       const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);

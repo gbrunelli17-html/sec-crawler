@@ -5,7 +5,8 @@ Why a server at all: FRED's numbers may never be saved (the owner's rule, docs/p
 so dashboard.html can't contain them. Instead, when the page opens it asks this server, and the server asks
 FRED right then. The numbers live in this program's memory only and are gone when you stop it (Ctrl+C).
 
-It also runs the crawler for the page's Run buttons (/api/run): a check, keep checking, fill in news, rebuild the
+It also edits watchlist.txt for the page's Watchlist editor (/api/watchlist), and runs the crawler for the page's
+Run buttons (/api/run): a check, keep checking, fill in news, rebuild the
 page. Each one starts sec_crawler.py as its own program, exactly as if you'd typed the command, so the check's
 lock (data/crawler.lock) still means two checks never run at once. What it prints is kept in memory only.
 
@@ -31,6 +32,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import watchlist
 from sources import macro
 
 PORTS = range(8000, 8011)   # the first free one is used
@@ -130,6 +132,40 @@ class Runner:
                 "next_at": self.next_at if self.loop_on else None, "every": self.every, "now": time.time()}
 
 
+WATCHLIST = HERE / "watchlist.txt"
+
+
+def watchlist_status():
+    sectors, names = watchlist.parse(WATCHLIST.read_text(encoding="utf-8"))
+    return {"sectors": sectors, "names": names}
+
+
+def edit_watchlist(action, body, runner):
+    """Add or remove one company. Returns (ok, message). The crawler reads the list when a check starts, so a
+    change shows up from the next check."""
+    if runner.status()["running"]:
+        return False, "Wait for the current run to finish, then change the list."
+    ticker = str(body.get("ticker", ""))[:12]
+    text = WATCHLIST.read_text(encoding="utf-8")
+    try:
+        if action == "add":
+            known = HERE / "data" / "tickers_cache.json"   # the SEC's own ticker list, saved by earlier checks
+            if known.exists() and ticker.strip().upper() not in json.loads(known.read_text()):
+                return False, f"The SEC's company list has no {ticker.strip().upper()!r}. Check the spelling (share classes use a dash: BRK-B)."
+            new = watchlist.add_ticker(text, ticker, str(body.get("sector", ""))[:40], str(body.get("name", ""))[:40])
+            done = f"Added {ticker.strip().upper()}. Press Check now to fetch its filings."
+        else:
+            new = watchlist.remove_ticker(text, ticker)
+            done = f"Removed {ticker.strip().upper()}. Its saved filings stay in data/; Rebuild the page to update it."
+    except watchlist.WatchlistError as e:
+        return False, str(e)[0].upper() + str(e)[1:] + "."
+    # write a new file and swap it in, so a check starting at that moment never reads half a file
+    tmp = WATCHLIST.with_suffix(".txt.tmp")
+    tmp.write_text(new, encoding="utf-8")
+    os.replace(tmp, WATCHLIST)
+    return True, done
+
+
 def make_handler(dashboard, port, runner=None):
     """The code that answers each request. dashboard: the path of dashboard.html."""
     allowed_hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
@@ -155,6 +191,8 @@ def make_handler(dashboard, port, runner=None):
                     return self.send(503, b"No dashboard yet: run python3 sec_crawler.py once first.", "text/plain")
             if path == "/api/economy":
                 return self.send(200, json.dumps(economy()).encode(), "application/json")
+            if path == "/api/watchlist" and runner:
+                return self.send(200, json.dumps(watchlist_status()).encode(), "application/json")
             if path == "/api/run" and runner:
                 return self.send(200, json.dumps(runner.status()).encode(), "application/json")
             self.send(404, b"Not found", "text/plain")
@@ -167,7 +205,19 @@ def make_handler(dashboard, port, runner=None):
                 return self.send(403, b"Forbidden", "text/plain")
             if not secrets.compare_digest(self.headers.get("X-Run-Token", ""), runner.token):
                 return self.send(403, b"Forbidden", "text/plain")
-            action = self.path.split("?")[0].removeprefix("/api/run/")
+            path = self.path.split("?")[0]
+            if path in ("/api/watchlist/add", "/api/watchlist/remove"):
+                size = int(self.headers.get("Content-Length") or 0)
+                if size > 2000:
+                    return self.send(413, b"Too large", "text/plain")
+                try:
+                    body = json.loads(self.rfile.read(size) or b"{}")
+                    assert isinstance(body, dict)
+                except (ValueError, AssertionError):
+                    return self.send(400, b"Bad request", "text/plain")
+                ok, msg = edit_watchlist(path.rsplit("/", 1)[1], body, runner)
+                return self.send(200 if ok else 409, json.dumps({"ok": ok, "message": msg}).encode(), "application/json")
+            action = path.removeprefix("/api/run/")
             if action in JOBS:
                 ok, msg = runner.start(action)
             elif action == "stop":
