@@ -147,11 +147,12 @@ def planned_sales(filings, sector_of, today=None):
     today = today or date.today()
     matched = match_planned_sales(filings)
     # the company's saved sales, one total per Form 4, to judge the size the same way large_sales does
-    totals = {}
+    totals, sold_on = {}, {}
     for s in insider_trades(filings, {"S"}):
         if s["value"]:
             key = (s["ticker"], s["accession"])
             totals[key] = totals.get(key, 0) + s["value"]
+            sold_on[key] = max(sold_on.get(key, s["date"]), s["date"])
     found, seen = [], set()
     for p in filings:
         plan = p.get("planned") if p["form"] == "144" else None
@@ -165,7 +166,8 @@ def planned_sales(filings, sector_of, today=None):
         if not filed or (today - filed).days > PLANNED_RECENT:
             continue
         ticker = p["ticker"]
-        others = [v for (t, _), v in totals.items() if t == ticker]
+        # only sales from before the notice: later ones weren't known when it was filed
+        others = [v for key, v in totals.items() if key[0] == ticker and sold_on[key] < filed]
         who = plan["seller"].title() + (f" ({plan['relationship']})" if plan["relationship"] else "")
         when = f" around {plan['approx_date']}" if plan["approx_date"] else ""
         if len(others) >= SALE_MIN_OTHERS:
@@ -203,7 +205,8 @@ def planned_sales(filings, sector_of, today=None):
             # the same chart as a large sale: this notice against the company's other saved sales (none without a median)
             {"type": "sales", "this": plan["value"], "median": med, "label": "planned",
              "others": [{"date": a, "value": v, "owner": ""} for a, v in sorted(
-                 ((f["date"], totals[(ticker, f["accession"])]) for f in filings if (ticker, f["accession"]) in totals))]}
+                 ((f["date"], totals[(ticker, f["accession"])]) for f in filings
+                  if (ticker, f["accession"]) in totals and sold_on[(ticker, f["accession"])] < filed))]}
             if med else {"type": "none"},
             "A Form 144 is filed before a sale and says what the seller expects; the sale may be smaller, later, or not "
             "happen. Saved Form 4s are capped per company, so a matching sale could be missing for that reason.",

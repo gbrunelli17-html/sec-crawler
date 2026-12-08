@@ -88,6 +88,13 @@ class PlannedSaleFindingTests(unittest.TestCase):
         (f,) = fd.planned_sales(ORDINARY[:2] + [small, big], SECTOR, self.today)
         self.assertEqual((f["strength"], f["docs"]), ("low", ["p2"]))
 
+    def test_only_sales_before_the_notice_are_compared(self):
+        # two ordinary sales before the notice, three after: too few earlier ones, and it isn't $10M+, so no finding
+        before = ORDINARY[:2]
+        after = [form4(f"late{i}", f"2026-11-2{i + 2}", 1000, 100.0) for i in range(3)]
+        p = form144("p1", "2026-11-20", 30_000, 3_000_000, "2026-11-20")
+        self.assertEqual(fd.planned_sales(before + after + [p], SECTOR, self.today), [])
+
 
 if __name__ == "__main__":
     unittest.main()
