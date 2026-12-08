@@ -885,6 +885,12 @@ def owners_block(t, filings):
             + svg(W, h, f"Owners of 5% or more of {t}", out) + "</div>")
 
 
+def share_words(pct):
+    """A percentile as text: whole numbers, except near the ends, where rounding would say 0% or 100%."""
+    whole = f"{pct:.0f}"
+    return f"{pct:.1f}%" if whole in ("0", "100") and 0 < pct < 100 else f"{whole}%"
+
+
 SHORT_MEASURES = {"growth": "Revenue growth (1 yr)", "op_margin": "Operating margin", "net_margin": "Profit margin"}
 
 
@@ -905,7 +911,7 @@ def market_block(t, market, medians):
         out.append(f'<line x1="{scale(50, 0, 100, L, R):.1f}" x2="{scale(50, 0, 100, L, R):.1f}" y1="{y}" y2="{y + 16}" class="ref"/>')
         val = f"{m['value']:+.1f}%" if key == "growth" else f"{m['value']:.1f}%"
         out.append(dot(x, y + 8, 6, HL if m["pct"] >= 98 or m["pct"] <= 2 else OTHER,
-                       f"{t} {fr.MEASURES[key].lower()}: {val}, above {m['pct']:.0f}% of {m['of']} large companies"))
+                       f"{t} {fr.MEASURES[key].lower()}: {val}, above {share_words(m['pct'])} of {m['of']} large companies"))
         out.append(text(R + 8, y + 12, val, "", "start"))
     y = top + rh * len(p["measures"])
     out += [text(L, y + 8, "lowest", "", "start"), text(scale(50, 0, 100, L, R), y + 8, "middle", "", "middle"), text(R, y + 8, "highest", "", "end")]
