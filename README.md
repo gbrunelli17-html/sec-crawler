@@ -14,17 +14,70 @@
 
 <p align="center"><img src="docs/images/dashboard.jpg" alt="The dashboard: 161 findings across 61 companies, and 18 where several sources line up" width="900"></p>
 
-## Table of Contents
+SEC Crawler is a Python tool that watches 61 big companies across 11 sectors. It reads their SEC filings and some
+free outside data, and flags what looks unusual. Each finding has a strength (low, medium or high), the numbers
+behind it and a link to the source. Everything shows up on one page, `dashboard.html`, and can also be exported as
+Markdown notes.
 
+It says what happened. It doesn't give buy or sell advice, predict prices, or claim one thing caused another.
+
+## Table of contents
+
+- [Quick start](#quick-start)
 - [The question](#the-question)
-- [Data](#data)
-- [How it works](#how-it-works)
-- [The dashboard](#the-dashboard)
-- [Progress](#progress)
+- [What's on the dashboard](#whats-on-the-dashboard)
 - [What it found](#what-it-found)
+- [How it works](#how-it-works)
+- [Data sources](#data-sources)
+- [Commands](#commands)
 - [Project structure](#project-structure)
-- [How to run it](#how-to-run-it)
+- [Limits](#limits)
+- [Progress](#progress)
 - [About me](#about-me)
+
+## Quick start
+
+You need Python 3 and an internet connection.
+
+### 1. Install
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate        # on Windows: .venv\Scripts\activate
+pip install -r requirements.txt  # just one library: requests
+```
+
+### 2. Say who you are
+
+The SEC asks every program that uses its data to say who is running it. Make a file
+called `.env` in the main folder with this line, using your own name and email:
+
+```text
+SEC_USER_AGENT=Your Name you@example.com
+```
+
+Without it, the crawler stops with a message saying what to add. `.env` is git-ignored, so it never goes into
+the repo.
+
+### 3. Run a first check
+
+```bash
+python3 sec_crawler.py
+```
+
+The first check takes about 10 minutes, because it reads every recent filing. After that, each check only reads
+what's new. When it's done, `dashboard.html` opens in your browser. On later runs, the saved dashboard opens
+right away and refreshes itself when the check finishes.
+
+### Optional: economy numbers
+
+Get a free key at [fredaccount.stlouisfed.org](https://fredaccount.stlouisfed.org),
+add it to `.env`, and open the dashboard with `python3 sec_crawler.py --serve`. The key stays in `.env`: the local
+server uses it, and the page never sees it.
+
+```text
+FRED_API_KEY=your-key
+```
 
 ## The question
 
@@ -38,158 +91,57 @@ Public companies have to tell the SEC about a lot of things:
 - **Schedule 13G / 13D**: someone owning more than 5% of the company. A 13G is the short form for owners who
   certify they're passive, like index funds. A 13D is the longer form for everyone else.
 
-That's thousands of filings, and most of them are routine. I wanted a tool that watches 61 big companies across 11
-sectors, reads every new filing, and points out the few that look unusual, with the numbers to back it up.
+That's thousands of filings, and most of them are routine. I wanted a tool that reads every new filing and points
+out the few that look unusual, with the numbers to back it up.
 
-The crawler says what happened. It doesn't give buy or sell advice, predict prices, or claim one thing caused another.
+## What's on the dashboard
 
-## Data
+The page has a header with the main counts, a **Jump to…** button and **Settings**. Under it, a sector filter
+applies to the whole page. Then come these sections, in this order:
 
-All of it is free, public and official:
+1. **Findings** ("What stands out"). Overview charts first, then every finding as a card, strongest first. Filter
+   by strength, by kind of finding, or by sector. The charts include:
+   - where several independent kinds of source line up for a company;
+   - **findings by week**: the busiest companies over the last 12 weeks, each square shaded by that week's
+     strongest finding. Click a square to open the company;
+   - insider trades by week, one row per sector, teal where more was bought and orange where more was sold;
+   - each sector's operating margins side by side, against the middle of all large companies;
+   - revenue growth by sector, revenue against net income, accounting checks, news and short volume.
 
-| Source | What it gives |
-| --- | --- |
-| [SEC EDGAR](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) | every filing, plus each company's reported numbers (XBRL) quarter by quarter |
-| The filings themselves on SEC.gov | the actual documents the crawler reads, line by line |
-| [SEC frames](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) | one number for *every* company in one request, used to compare the watched companies with about 780 large ones |
-| [FINRA](https://www.finra.org/finra-data/browse-catalog/short-sale-volume-data) | daily off-exchange **short volume**. This is not short interest |
-| [FINRA short interest](https://www.finra.org/finra-data/browse-catalog/equity-short-interest) | twice a month: how many shares are sold short and not yet bought back, and how many days of normal trading that is. Saved only for the watched companies, on your computer, for personal use; FINRA's terms don't allow passing the data on, so none of it is in this repo |
-| [GDELT](https://www.gdeltproject.org/) | how much news there is about each company. Only counts are saved, never article text |
-| [FRED](https://fred.stlouisfed.org/) | economy numbers like interest rates and unemployment, for context. Optional: needs a free key, and only shows with `--serve` (below) |
-
-None of the downloaded data is stored in this repo. The code pulls it fresh, so anyone can rerun it.
-
-**FRED numbers are never saved.** They aren't in any file, not even on your own computer: no cache, nothing in the
-saved findings, the dashboard file or the notes. When you open the dashboard with `--serve`, a small local server
-asks FRED for them right then and keeps them in memory until you stop it. The dashboard shows FRED's notice:
-*This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.*
-
-I followed the SEC's rules:
-- Every request says who is asking (your name and email, kept in a private `.env` file).
-- The crawler stays under 10 requests a second.
-- Each filing is read once and saved, so it's never downloaded again.
-
-## How it works
-
-Want to follow the code? [docs/how-it-works.md](docs/how-it-works.md) walks through one check, file by file,
-in plain words.
-
-```mermaid
-flowchart LR
-    A[Check the SEC for new filings] --> B[Read each filing's numbers]
-    B --> C[Open the real document and find those numbers]
-    C --> D[Add news, short selling and economy data]
-    D --> E[Run the rules to find what stands out]
-    E --> F[Build the dashboard and Markdown notes]
-
-    classDef step fill:#0B0D0F,stroke:#D7F542,stroke-width:2px,color:#FFFFFF
-    class A,B,C,D,E,F step
-    linkStyle default stroke:#2BB3A3,stroke-width:2px
-```
-
-**How it reads a filing:** the SEC gives each filing's numbers as structured data. The crawler also opens the real
-document and finds the line where each number appears, with the page number. Then it checks the line against the
-structured data. If they agree, the dashboard shows a ✓. If not, it says to double-check.
-For example, for an insider sale it finds:
-- the person's name;
-- each trade's row, with the date, shares and price;
-- any footnote saying the sale was part of a pre-planned selling schedule (a "10b5-1 plan").
-
-**How it decides what stands out:** each finding comes from a written rule. Some examples:
-- an insider sale far bigger than that company's usual insider sales;
-- a planned sale (Form 144) that no saved Form 4 has reported yet. The crawler matches each notice to the
-  Form 4 with the same number of shares, sold within two weeks of the planned date;
-- a Schedule 13D, or a 5%+ owner whose stake moved at least 1 point, crossed over 5%, or fell under it;
-- several insiders buying around the same time;
-- inventory or money owed to the company (receivables) growing much faster than sales;
-- profit margins below the year before for several quarters in a row;
-- risk-factor wording that changed between reports;
-- a company far from the rest of its sector;
-- shares sold short rising or falling 30% or more between two FINRA reports (about the top 1% of changes
-  across the watched companies in the latest three months);
-- a company in the top or bottom 2% of **all** large companies (revenue of $1B+ in the quarter) on revenue
-  growth, operating margin or profit margin. Banks are measured on revenue net of interest expense, the way they
-  report it. 58 of the 61 companies are placed; each company panel says why the other three aren't.
-
-The last rule looks for companies where several independent kinds of source (insider trades, 5%+ owners, filing
-text, numbers, 8-Ks, news, short selling) all had findings around the same time. Short volume and short interest
-count as one kind, so the same story isn't counted twice.
-
-A few rules keep it honest:
-- **Every finding shows its proof.** Each one has the ticker, the date, one plain sentence, the actual numbers, a
-  link to the filing, and a strength (low, medium or high) with the rule that set it.
-- **Nothing is made up.** If data is missing, the finding is left out or says it's missing.
-- **Owner-wide changes are set aside.** When one owner changes its filings at 10 or more of the watched
-  companies at once, that says something about the owner, not about each company, so those aren't findings. In
-  March 2026, for example, The Vanguard Group reported 0% at the watched companies, and Vanguard Capital Management
-  filed as a new 5%+ owner of them.
-- **Insider history is capped.** The crawler saves up to 15 Form 4s per company, so totals cover the saved trades,
-  not a company's full history.
-- **One broken source doesn't stop the run.** If FINRA, GDELT or FRED fails, it prints one line and carries on.
-
-## The dashboard
-
-Everything shows up on one page, `dashboard.html`:
-
-- **What stands out**: all the findings, strongest first. You can filter them by strength and sector, and open any
-  company for charts of its numbers and insider trades.
-- **Overview charts** above the findings, including:
-  - an insider-trade calendar, with one row per sector and one square per week, teal where more was bought and
-    orange where more was sold;
-  - each sector's operating margins side by side, against the middle of all large companies;
-  - findings by week: the busiest companies over the last 12 weeks, each square shaded by that week's strongest
-    finding. Click a square to open the company.
-- **Company panels**: besides the charts of its numbers and insider trades, each one shows who owns 5% or more and
-  where the company sits among all large companies.
+   Click a company to open its panel: a findings timeline, quarterly trends, insider trades, who owns 5% or more,
+   and where it sits among all large companies.
+2. **Insider tape**. Every saved open-market buy and sale across all companies, newest first, in a dense table.
+   A bar on each row shows the trade's size on a log scale (each step is 10x more money), since trades run from
+   thousands to hundreds of millions of dollars. It follows the sector filter, and **Buys** / **Sales** narrows it
+   further.
+3. **Live crawl**. A spider walks down a real filing and highlights each line it uses. A report beside it shows
+   each number and whether it matched the SEC's data.
+4. **Read a document**. Drop in your own filing and watch the spider read it, right in your browser.
+5. **Companies**. A card per company with its insider buys and sales over the last year, and when its next
+   report is due. Click a card to filter.
+6. **Filings**. Everything saved, newest first, with search and paging.
+7. **Data coverage**. What each source has saved, as bars on one time axis, with counts and limits (like the cap
+   on saved Form 4s).
 
 <p align="center"><img src="docs/images/charts.jpg" alt="Insider trades by week for each sector, and each sector's operating margins against the middle of all large companies" width="900"></p>
 
 <p align="center"><img src="docs/images/company.jpg" alt="Micron's company panel: findings timeline, quarterly trends, 5%+ owners, and its place among all large companies" width="900"></p>
 
-- **Insider tape**: every saved open-market buy and sale across all companies, newest first, in a dense table.
-  A bar on each row shows its size (on a log scale, since trades run from thousands to hundreds of millions).
-  It follows the sector filter, and Buys / Sales narrows it further.
-- **Live crawl**: a spider walks down the real filing and highlights each line it uses. A report beside it shows
-  each number and whether it matched.
-- **Read a document**: upload your own document and watch the spider read it.
-- **Companies** and **Filings**: everything saved, with search and paging.
-- **Data coverage**: what each source has saved, as bars on one time axis, with counts and limits (like the cap on
-  saved Form 4s).
-- **Jump to…** (⌘K, or Ctrl+K): type a ticker, a section, a sector or a kind of finding and go straight there.
-- **Settings**: choose which sections show, pop any section out into its own window, pin companies, and turn on
-  alerts for new filings.
-
 <p align="center"><img src="docs/images/live-crawl.jpg" alt="The spider reading a real Form 4 from Disney, with each trade matched" width="900"></p>
 
-It also exports **Markdown notes**: one per company with its latest findings, and one per filing worth a look.
-Any notes app can open them. When it updates a company note, it only changes the part between its own markers
-(`<!-- crawler:start -->` and `<!-- crawler:end -->`), so anything you write in the rest of the note is kept.
+**Getting around:**
+- **Jump to…** (⌘K on a Mac, Ctrl+K elsewhere): type a ticker, a section, a sector or a kind of finding and go
+  straight there.
+- `/` still jumps to the filings search box. `1` to `9` jump to the sections, `,` opens Settings, and `?` shows
+  all the keys.
+- **Settings**: choose which sections show and in what order, pop the findings, companies, filings, live crawl or any chart out into its own window, pin
+  companies, and turn on browser alerts for new filings. These choices are saved in your browser only.
 
-## Progress
-
-- [x] Watch 61 companies and save their 10-Q, 10-K, 8-K and Form 4 filings
-- [x] Pull each report's key numbers and compare them with the period before
-- [x] Read insider trades: who, buy or sale, shares, price, total
-- [x] Build the dashboard with the spider animation
-- [x] Add quarterly history, filing text, news volume, short volume and economy data
-- [x] Write the rules that find what stands out, each with a strength
-- [x] Spot companies where several sources line up
-- [x] Settings, pop-out windows, pins and alerts on the dashboard
-- [x] Read the real documents, including Form 4s, and check each line against the SEC's numbers
-- [x] Read Form 144 planned-sale notices and match each one to the Form 4 that follows
-- [x] Read Schedule 13G / 13D filings: who owns more than 5% of each company, and how that changes
-- [x] Compare each company with every large company that reports the same number (SEC "frames" data)
-- [x] More charts: an insider-trade calendar, sector side-by-sides, 5%+ owners and the all-company place per company
-- [x] Read the Form 4s laid out differently (the older layout Tesla, Deere and Lockheed use)
-- [x] Run one check every day by itself, never two at once
-- [x] Keep the company list in a plain text file (`watchlist.txt`)
-- [x] A Mac notification when a new high-strength finding turns up
-- [x] Short interest from FINRA (twice a month), kept separate from daily short volume
-- [x] A public copy of the dashboard, ready for Vercel (without FINRA or FRED data)
-- [x] An insider tape, a findings-by-week heatmap, a data coverage table and a Jump to… bar
-- [ ] Put it online (needs your Vercel account: see docs/public-site.md)
-- [ ] Fill in news for every company (GDELT often turns requests away, so it fills in slowly; `--news` catches up)
-- [x] Economy data from FRED, fetched fresh each time through a local server and never saved
+**Markdown notes.** Each check also writes one note per company with its latest findings, and one per filing
+worth a look. Any notes app can open them. They go into a `notes/` folder by default; set `NOTES_FOLDER` in
+`.env` to put them somewhere else, or `NOTES_FOLDER=off` to turn them off. When it updates a company note, it only
+changes the part between its own markers (`<!-- crawler:start -->` and `<!-- crawler:end -->`), so anything you
+write in the rest of the note is kept.
 
 ## What it found
 
@@ -227,6 +179,137 @@ compares each sale with the same company's other sales, not with a fixed dollar 
 
 **Where the documents disagree, it says so.** The crawler doesn't hide a number it couldn't match. It shows
 "double-check it" next to that number.
+
+## How it works
+
+Want to follow the code? [docs/how-it-works.md](docs/how-it-works.md) walks through one check, file by file,
+in plain words.
+
+```mermaid
+flowchart LR
+    A[Check the SEC for new filings] --> B[Read each filing's numbers]
+    B --> C[Open the real document and find those numbers]
+    C --> D[Add news, short selling and all-company data]
+    D --> E[Run the rules to find what stands out]
+    E --> F[Build the dashboard and Markdown notes]
+
+    classDef step fill:#0B0D0F,stroke:#D7F542,stroke-width:2px,color:#FFFFFF
+    class A,B,C,D,E,F step
+    linkStyle default stroke:#2BB3A3,stroke-width:2px
+```
+
+**How it reads a filing.** The SEC gives each filing's numbers as structured data. The crawler also opens the real
+document and finds the line where each number appears, with the page number. Then it checks the line against the
+structured data. If they agree, the dashboard shows a ✓. If not, it says to double-check.
+For example, for an insider sale it finds:
+- the person's name;
+- each trade's row, with the date, shares and price;
+- any footnote saying the sale was part of a pre-planned selling schedule (a "10b5-1 plan").
+
+**How it decides what stands out.** Each finding comes from a written rule. Some examples:
+- an insider sale far bigger than that company's usual insider sales;
+- a planned sale (Form 144) that no saved Form 4 has reported yet. The crawler matches each notice to the
+  Form 4 with the same number of shares, sold within two weeks of the planned date;
+- a Schedule 13D, or a 5%+ owner whose stake moved at least 1 point, crossed over 5%, or fell under it;
+- several insiders buying around the same time;
+- inventory or money owed to the company (receivables) growing much faster than sales;
+- profit margins below the year before for several quarters in a row;
+- risk-factor wording that changed between reports;
+- a company far from the rest of its sector;
+- shares sold short rising or falling 30% or more between two FINRA reports (about the top 1% of changes
+  across the watched companies in the latest three months);
+- a company in the top or bottom 2% of **all** large companies (revenue of $1B+ in the quarter) on revenue
+  growth, operating margin or profit margin. Banks are measured on revenue net of interest expense, the way they
+  report it. 58 of the 61 companies are placed; each company panel says why the other three aren't.
+
+The last rule looks for companies where several independent kinds of source (insider trades, 5%+ owners, filing
+text, numbers, 8-Ks, news, short selling) all had findings around the same time. Short volume and short interest
+count as one kind, so the same story isn't counted twice. Lining up in time is all it means: not a cause, not a
+prediction.
+
+A few rules keep it honest:
+- **Every finding shows its proof.** Each one has the ticker, the date, one plain sentence, the actual numbers, a
+  link to the filing, and a strength (low, medium or high) with the rule that set it.
+- **Nothing is made up.** If data is missing, the finding is left out or says it's missing.
+- **Owner-wide changes are set aside.** When one owner changes its filings at 10 or more of the watched
+  companies at once, that says something about the owner, not about each company, so those aren't findings. In
+  March 2026, for example, The Vanguard Group reported 0% at the watched companies, and Vanguard Capital Management
+  filed as a new 5%+ owner of them.
+- **One broken source doesn't stop the run.** If FINRA, GDELT or FRED fails, it prints one line and carries on.
+
+## Data sources
+
+All of it is free, public and official:
+
+| Source | What it gives |
+| --- | --- |
+| [SEC EDGAR](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) | every filing, plus each company's reported numbers (XBRL) quarter by quarter |
+| The filings themselves on SEC.gov | the actual documents the crawler reads, line by line |
+| [SEC frames](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) | one number for *every* company in one request, used to compare the watched companies with about 780 large ones |
+| [FINRA short volume](https://www.finra.org/finra-data/browse-catalog/short-sale-volume-data) | daily off-exchange **short volume**. This is not short interest. Personal use only (see below) |
+| [FINRA short interest](https://www.finra.org/finra-data/browse-catalog/equity-short-interest) | twice a month: how many shares are sold short and not yet bought back, and how many days of normal trading that is. Personal use only (see below) |
+| [GDELT](https://www.gdeltproject.org/) | how much news there is about each company. Only counts are saved, never article text |
+| [FRED](https://fred.stlouisfed.org/) | economy numbers like interest rates and unemployment, for context. Optional: needs a free key, and only shows with `--serve` |
+
+None of the downloaded data is stored in this repo. The code pulls it fresh, so anyone can rerun it.
+
+**FINRA data is for personal use only.** FINRA's terms allow personal, non-commercial use and don't allow passing
+the data on. The crawler saves it only for the watched companies, on your own computer. None of it is in this repo,
+and the public copy of the dashboard (`--public`) leaves it out.
+
+**FRED numbers are never saved.** They aren't in any file, not even on your own computer: no cache, nothing in the
+saved findings, the dashboard file or the notes. When you open the dashboard with `--serve`, a small local server
+asks FRED for them right then and keeps them in memory until you stop it. The dashboard shows FRED's notice:
+*This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.*
+
+I followed the SEC's rules:
+- Every request says who is asking (the `SEC_USER_AGENT` line in your private `.env` file).
+- The crawler stays under 10 requests a second.
+- Each filing is read once and saved, so it's never downloaded again.
+
+## Commands
+
+```bash
+python3 sec_crawler.py            # check once, then open the dashboard
+python3 sec_crawler.py --loop     # keep checking every 5 minutes; the open page refreshes itself
+python3 sec_crawler.py --serve    # open the saved dashboard at http://127.0.0.1:8000 with fresh economy numbers
+python3 sec_crawler.py --serve --loop   # the same, and keep checking for new filings
+python3 sec_crawler.py --news     # only fill in news from GDELT (no SEC requests), for up to an hour
+python3 sec_crawler.py --public   # a copy for a public website, without FINRA or FRED (docs/public-site.md)
+python3 schedule.py install       # on a Mac: run one check every day at 7:00 by itself (status / remove too)
+python3 -m findings               # print the findings from saved data, no internet needed
+python3 readme_numbers.py         # update the numbers in "What it found" from saved data
+python3 -m unittest discover tests -v   # run the tests (229 of them, all on made-up data)
+```
+
+**`--serve`** runs a small server that only this computer can reach. It hands out the dashboard and the economy
+numbers, nothing else from the folder. Press Ctrl+C to stop it. Opening `dashboard.html` directly still works;
+the economy box then just says to use `--serve`. Settings (pins, hidden sections) are kept per address, so the
+`--serve` page starts with its own.
+
+**`--public`** builds `public/index.html` from the saved data, with no SEC requests. It's the same dashboard
+without FINRA data, FRED numbers or auto-refresh. Before saving, it checks for anything FINRA-specific and stops if
+it finds any. Nothing is online yet: [docs/public-site.md](docs/public-site.md) says what's left out and how to
+put it on Vercel.
+
+**`readme_numbers.py`** rewrites only the counts at the top of "What it found" (between two hidden markers in this
+README), from the saved data. The example tables are picked by hand.
+
+**Checking every day by itself (Mac).** `python3 schedule.py install` uses macOS's built-in scheduler to run
+`python3 sec_crawler.py --daily` every morning at 7:00, or when the Mac wakes up after that. It opens no window;
+what it prints goes to `logs/daily.log`. Pick another time with `python3 schedule.py install 6:30`, check on it with
+`python3 schedule.py status`, and stop it with `python3 schedule.py remove`. Two checks never ask the SEC at the
+same time: if one is already running, the other skips.
+
+**Alerts (Mac).** When a check finds a high-strength finding that wasn't there the check before, a notification
+pops up with the company and what happened. The first check ever sends none. Turn them off with `ALERTS=off` in
+`.env`. If none appear, allow notifications for "Script Editor" in System Settings → Notifications.
+
+**Changing the companies.** Edit `watchlist.txt`. A `[Sector]` line starts a group, then one ticker per line.
+For a company the news search doesn't know yet, add its name: `ABNB = Airbnb`. Only companies that file 10-Qs and
+10-Ks with the SEC work; foreign companies like TSMC file other forms.
+
+**Starting fresh.** Saved data goes into the `data/` folder. Delete it to start over.
 
 ## Project structure
 
@@ -267,7 +350,7 @@ sec-crawler/
 │   ├── short_interest.py      # short interest from FINRA (twice a month)
 │   ├── macro.py               # economy numbers from FRED (in memory only)
 │   └── frames.py              # one number for every company: where the watched ones sit among all large ones
-├── tests/                     # 229 tests, all on made-up data
+├── tests/                     # 230 tests, all on made-up data
 ├── docs/
 │   ├── how-it-works.md        # a plain-words tour of one check through the code
 │   ├── public-site.md         # putting the dashboard online (Vercel): what's left out and why
@@ -278,71 +361,54 @@ sec-crawler/
 │   made when you run it (not in the repo):
 ├── data/                      # saved filings, findings, news, short volume and interest, frames
 ├── logs/                      # what the daily check printed
+├── notes/                     # the Markdown notes, unless NOTES_FOLDER in .env says otherwise
+├── public/                    # --public: the copy for a public website
 ├── dashboard.html             # the page you open
 └── .env                       # your SEC contact and keys
 ```
 
-## How to run it
+## Limits
 
-```bash
-python3 -m venv .venv
-source .venv/bin/activate        # on Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-```
+- **Insider history is capped.** The crawler saves up to 15 Form 4s per company, so insider totals cover the saved
+  trades, not a company's full history.
+- **News fills in slowly.** GDELT often turns requests away (HTTP 429, too many requests), so news fills in over
+  several checks. A company with no news counted yet is shown as not fetched, not as "no news".
+  `python3 sec_crawler.py --news` catches up.
+- **Short volume is not short interest.** FINRA's daily files cover off-exchange volume only. The twice-a-month
+  short interest numbers are a separate source.
+- **Not every company can be placed.** 58 of the 61 companies are compared with all large companies; each company
+  panel says why the other three aren't.
+- **US filers only.** Only companies that file 10-Qs and 10-Ks with the SEC work.
+- **Mac-only extras.** The daily schedule and the notifications use macOS. The checks and the dashboard work
+  anywhere Python does.
+- **Findings are not explanations.** A finding says what's in the filings. Sources lining up in time doesn't mean
+  one caused the other.
 
-The SEC asks every program that uses its data to say who is running it. Make a file called `.env` in the main
-folder containing this line:
+## Progress
 
-```text
-SEC_USER_AGENT=Your Name you@example.com
-```
-
-Optional: get a free key at [fredaccount.stlouisfed.org](https://fredaccount.stlouisfed.org) for economy numbers, and add it to `.env`.
-The key stays in `.env`: the local server uses it, and the page never sees it.
-
-```text
-FRED_API_KEY=your-key
-```
-
-Then run:
-
-```bash
-python3 sec_crawler.py            # check once, then open the dashboard
-python3 sec_crawler.py --loop     # keep checking every 5 minutes; the open page refreshes itself
-python3 sec_crawler.py --serve    # open the saved dashboard at http://127.0.0.1:8000 with fresh economy numbers
-python3 sec_crawler.py --serve --loop   # the same, and keep checking for new filings
-python3 sec_crawler.py --news     # only fill in news from GDELT (no SEC requests), for up to an hour
-python3 schedule.py install       # on a Mac: run one check every day at 7:00 by itself (status / remove too)
-python3 -m findings               # print the findings from saved data, no internet needed
-python3 readme_numbers.py         # update the numbers in "What it found" below from saved data
-python3 sec_crawler.py --public   # a copy for a public website, without FINRA or FRED (docs/public-site.md)
-python3 -m unittest discover tests -v   # run the tests
-```
-
-`--serve` runs a small server that only this computer can reach. It hands out the dashboard and the economy
-numbers, nothing else from the folder. Press Ctrl+C to stop it. Opening `dashboard.html` directly still works;
-the economy section then just says to use `--serve`. Settings (pins, hidden sections) are kept per address, so
-the `--serve` page starts with its own.
-
-**Checking every day by itself (Mac):** `python3 schedule.py install` uses macOS's built-in scheduler to run
-`python3 sec_crawler.py --daily` every morning at 7:00, or when the Mac wakes up after that. It opens no window;
-what it prints goes to `logs/daily.log`. Pick another time with `python3 schedule.py install 6:30`, check on it with
-`python3 schedule.py status`, and stop it with `python3 schedule.py remove`. Two checks never ask the SEC at the
-same time: if one is already running, the other skips.
-
-**Alerts (Mac):** when a check finds a high-strength finding that wasn't there the check before, a notification
-pops up with the company and what happened. The first check ever sends none. Turn them off with `ALERTS=off` in `.env`.
-If none appear, allow notifications for "Script Editor" in System Settings → Notifications.
-
-**Changing the companies:** edit `watchlist.txt`. A `[Sector]` line starts a group, then one ticker per line.
-For a company the news search doesn't know yet, add its name: `ABNB = Airbnb`. Only companies that file 10-Qs and
-10-Ks with the SEC work; foreign companies like TSMC file other forms.
-
-Heads-up: the first check takes about 10 minutes because it reads every recent filing. After that, each check
-only reads what's new. Saved data goes into the `data/` folder. Delete it to start fresh.
-
-The Markdown notes go into a `notes/` folder by default. To put them somewhere else, like your notes app's folder,
-add `NOTES_FOLDER=/path/to/folder` to `.env`. Add `NOTES_FOLDER=off` to turn them off.
+- [x] Watch 61 companies and save their 10-Q, 10-K, 8-K and Form 4 filings
+- [x] Pull each report's key numbers and compare them with the period before
+- [x] Read insider trades: who, buy or sale, shares, price, total
+- [x] Build the dashboard with the spider animation
+- [x] Add quarterly history, filing text, news volume, short volume and economy data
+- [x] Write the rules that find what stands out, each with a strength
+- [x] Spot companies where several sources line up
+- [x] Settings, pop-out windows, pins and alerts on the dashboard
+- [x] Read the real documents, including Form 4s, and check each line against the SEC's numbers
+- [x] Read Form 144 planned-sale notices and match each one to the Form 4 that follows
+- [x] Read Schedule 13G / 13D filings: who owns more than 5% of each company, and how that changes
+- [x] Compare each company with every large company that reports the same number (SEC "frames" data)
+- [x] More charts: an insider-trade calendar, sector side-by-sides, 5%+ owners and the all-company place per company
+- [x] Read the Form 4s laid out differently (the older layout Tesla, Deere and Lockheed use)
+- [x] Run one check every day by itself, never two at once
+- [x] Keep the company list in a plain text file (`watchlist.txt`)
+- [x] A Mac notification when a new high-strength finding turns up
+- [x] Short interest from FINRA (twice a month), kept separate from daily short volume
+- [x] Economy data from FRED, fetched fresh each time through a local server and never saved
+- [x] A public copy of the dashboard, ready for Vercel (without FINRA or FRED data)
+- [x] An insider tape, a findings-by-week heatmap, a data coverage table and a Jump to… bar
+- [ ] Put it online (needs your Vercel account: see docs/public-site.md)
+- [ ] Fill in news for every company (GDELT often turns requests away, so it fills in slowly; `--news` catches up)
 
 Built with Python and requests. The dashboard is plain HTML, CSS and JavaScript.
 
