@@ -5,7 +5,8 @@ Claude Code reads this file at the start of every session in this folder. Keep i
 ## What this is
 A Python tool that watches 61 companies (`watchlist.txt`, read by `watchlist.py` into `SECTORS`), reads their SEC filings and outside data,
 finds what stands out, shows it on `dashboard.html`, and exports Markdown notes.
-- `sec_crawler.py`: fetching (SEC via `get()`), the main check, `write_dashboard()`
+- `sec_crawler.py`: fetching (SEC via `get()`), the main check, the command-line entry points
+- `page.py`: formatting and `write_dashboard()` (handed back out as `sec_crawler.write_dashboard`; load it through `sec_crawler`)
 - `schedule.py`: `install`/`status`/`remove` a daily launchd job (Mac) that runs `sec_crawler.py --daily`; logs in `logs/`
 - `server.py`: `--serve`, the local server (127.0.0.1 only) that serves the dashboard and fresh FRED numbers
 - `notes.py`: the Markdown notes export (folder from `NOTES_FOLDER` in `.env`); borrows helpers from `sec_crawler.py`

@@ -60,7 +60,7 @@ class FredNeverSavedTests(unittest.TestCase):
 
     def test_no_code_saves_fred_numbers(self):
         # the crawler, notes and dashboard code never mention a FRED cache file
-        for path in ["sec_crawler.py", "notes.py", *map(str, (ROOT / "dashboard").glob("*.py")),
+        for path in ["sec_crawler.py", "page.py", "notes.py", *map(str, (ROOT / "dashboard").glob("*.py")),
                      *map(str, (ROOT / "findings").glob("*.py"))]:
             self.assertNotIn("macro.json", (ROOT / path).read_text(), path)
 

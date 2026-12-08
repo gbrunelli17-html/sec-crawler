@@ -19,7 +19,7 @@ from dashboard import settings as ds
 from dashboard import view as findings_view
 import sec_crawler
 
-SOURCE = (ROOT / "sec_crawler.py").read_text()
+SOURCE = (ROOT / "sec_crawler.py").read_text() + (ROOT / "page.py").read_text()   # the page is built in page.py
 from dashboard import tape, command_bar
 SCRIPTS = {"page template": sec_crawler.TEMPLATE, "findings": findings_view.JS, "settings": ds.JS,
            "insider tape": tape.JS, "command bar": command_bar.JS}
