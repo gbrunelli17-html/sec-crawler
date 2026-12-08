@@ -21,7 +21,7 @@ See the findings from your saved data:
 import json
 import re
 import statistics
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 # ---- thresholds (change these to make the rules stricter or looser) ----
@@ -29,6 +29,8 @@ CLUSTER_DAYS = 30                  # insider buys this close together count as o
 CLUSTER_BIG_TOTAL = 1_000_000      # a cluster worth this much (or with 3+ insiders) is "high"
 SALE_MIN_OTHERS = 4                # need this many other saved sales before calling one "unusually large"
 SALE_MEDIUM_X, SALE_HIGH_X = 10, 25          # sale size vs the median of the company's other sales
+PLANNED_WINDOW = 14     # days after a Form 144's planned date that its Form 4 sale can still match
+PLANNED_RECENT = 30     # only notices filed in the last month become findings
                                              # (5x/10x flagged 41 sales: executives' big sales are routinely 5x the small ones)
 SPLIT_MIN_MOVE = 5                 # revenue and profit must each move at least this many % to count
 SPLIT_MEDIUM_GAP, SPLIT_HIGH_GAP = 20, 50    # percentage points between the revenue and profit moves
@@ -94,6 +96,87 @@ def insider_trades(filings, codes):
                             "link": f["link"], "accession": f["accession"], "plan": ins.get("plan_10b5_1"),
                             "owned_after": t.get("owned_after"), "direct": t.get("direct")})
     return out
+
+
+def match_planned_sales(filings):
+    """For each read Form 144 (a planned sale), the saved Form 4 that most likely reports the actual sale:
+    same company, sale lines with the same total share count, dated from the notice day to PLANNED_WINDOW days
+    after the planned date. Names aren't compared: the notice is often filed in a trust's or a family's name.
+    Returns {Form 144 accession: Form 4 filing, or None}."""
+    out = {}
+    form4s = [f for f in filings if f["form"] == "4" and f.get("insider") and not f["insider"].get("other_issuer")]
+    for p in (f for f in filings if f["form"] == "144" and f.get("planned")):
+        plan, out[p["accession"]] = p["planned"], None
+        start = to_date(plan["notice_date"] or p["date"])
+        end = to_date(plan["approx_date"] or p["date"])
+        if not start or not end or not plan["shares"]:
+            continue
+        for f in form4s:
+            if f["ticker"] != p["ticker"]:
+                continue
+            sales = [t for t in f["insider"]["txs"] if t["code"] == "S" and to_date(t["date"])
+                     and start - timedelta(days=1) <= to_date(t["date"]) <= end + timedelta(days=PLANNED_WINDOW)]
+            if sales and abs(sum(t["shares"] for t in sales) - plan["shares"]) <= plan["shares"] * 0.005:
+                out[p["accession"]] = f
+                break
+    return out
+
+
+def planned_sales(filings, sector_of, today=None):
+    """A planned sale (Form 144) from the last PLANNED_RECENT days with no matching Form 4 saved yet, sized against
+    the same company's saved insider sales. It says what was announced, not that the sale happened."""
+    today = today or date.today()
+    matched = match_planned_sales(filings)
+    # the company's saved sales, one total per Form 4, to judge the size the same way large_sales does
+    totals = {}
+    for s in insider_trades(filings, {"S"}):
+        if s["value"]:
+            key = (s["ticker"], s["accession"])
+            totals[key] = totals.get(key, 0) + s["value"]
+    found = []
+    for p in filings:
+        plan = p.get("planned") if p["form"] == "144" else None
+        if not plan or matched.get(p["accession"]) or not plan["value"]:
+            continue
+        filed = to_date(p["date"])
+        if not filed or (today - filed).days > PLANNED_RECENT:
+            continue
+        ticker = p["ticker"]
+        others = [v for (t, _), v in totals.items() if t == ticker]
+        who = plan["seller"].title() + (f" ({plan['relationship']})" if plan["relationship"] else "")
+        when = f" around {plan['approx_date']}" if plan["approx_date"] else ""
+        if len(others) >= SALE_MIN_OTHERS:
+            med = statistics.median(others)
+            times = plan["value"] / med if med else 0
+            level = "high" if times >= SALE_HIGH_X else "medium" if times >= SALE_MEDIUM_X else "low"
+            why = (f"{level}: {times:.0f}x the median of the company's saved insider sales "
+                   f"({SALE_HIGH_X}x+ = high, {SALE_MEDIUM_X}x+ = medium, less = low)")
+            size = f", {times:.0f}x the median of the company's {len(others)} saved insider sales ({money(med)})"
+        else:
+            med, times, level = None, None, "low"
+            why = f"low: fewer than {SALE_MIN_OTHERS} saved insider sales to compare it with"
+            size = ""
+        if plan["plan_dates"] and level != "low":
+            level = LOWER[level]
+            why += f"; lowered to {level} because the notice says it is under a trading plan"
+        found.append(make(
+            "planned_sale", "a notice of a planned insider sale (Form 144) with no matching Form 4 saved yet",
+            ticker, sector_of, filed,
+            f"{who} filed notice to sell {plan['shares']:,.0f} {ticker} shares, about {money(plan['value'])}{when}{size}; "
+            f"no saved Form 4 reports a sale of that size yet.",
+            [["Planned shares", f"{plan['shares']:,.0f}"], ["Estimated value", money(plan["value"])],
+             ["Planned date", plan["approx_date"] or "not given"],
+             ["Median of saved sales", money(med) if med else "not enough sales"],
+             ["Times the median", f"{times:.1f}x" if times is not None else "—"],
+             ["Trading plan", ", ".join(plan["plan_dates"]) or "none listed"]],
+            p["link"], level, why,
+            {"type": "sales", "this": plan["value"], "median": med or 0,
+             "others": [{"date": a, "value": v, "owner": ""} for a, v in sorted(
+                 ((f["date"], totals[(ticker, f["accession"])]) for f in filings if (ticker, f["accession"]) in totals))]},
+            "A Form 144 is filed before a sale and says what the seller expects; the sale may be smaller, later, or not "
+            "happen. Saved Form 4s are capped per company, so a matching sale could be missing for that reason.",
+            docs=[p["accession"]]))
+    return found
 
 
 def latest_reports(filings):
@@ -463,6 +546,7 @@ def build_findings(filings, sector_of, flagged_items, companies=None, news=None,
     stats, found = {}, []
     rules = [("insider cluster", lambda: insider_clusters(filings, sector_of)),
              ("large sale", lambda: large_sales(filings, sector_of)),
+             ("planned sale", lambda: planned_sales(filings, sector_of)),
              ("revenue vs profit", lambda: revenue_profit_split(filings, sector_of)),
              ("sector outlier", lambda: sector_outliers(filings, sector_of, stats)),
              ("8-K near insider trades", lambda: insider_trades_near_8k(filings, sector_of, flagged_items)),

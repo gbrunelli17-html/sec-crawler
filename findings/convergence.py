@@ -22,6 +22,7 @@ RECENT_DAYS = 120           # only windows ending in roughly the last four month
 
 KIND = {
     "large_sale": "Insider trades", "insider_cluster": "Insider trades", "first_buy": "Insider trades",
+    "planned_sale": "Insider trades",
     "risk_factor_changes": "Filing text", "red_flag": "Filing text",
     "revenue_profit_split": "Financials", "sector_outlier": "Financials", "receivables_vs_revenue": "Financials",
     "inventory_vs_revenue": "Financials", "share_count": "Financials", "debt_vs_cash": "Financials", "margins": "Financials",
@@ -106,6 +107,7 @@ def convergence(found, sector_of, today):
 
 RULE_WORDS = {
     "large_sale": "large insider sale", "insider_cluster": "insider buying cluster", "first_buy": "first insider buy",
+    "planned_sale": "planned insider sale",
     "risk_factor_changes": "risk factors changed", "red_flag": "red-flag phrase",
     "revenue_profit_split": "revenue and profit split", "sector_outlier": "revenue growth far from its sector",
     "receivables_vs_revenue": "receivables outgrowing revenue", "inventory_vs_revenue": "inventory outgrowing revenue",

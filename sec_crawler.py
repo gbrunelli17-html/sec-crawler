@@ -65,12 +65,13 @@ SECTORS = {
 }
 TICKERS = [t for group in SECTORS.values() for t in group]
 SECTOR_OF = {t: name for name, group in SECTORS.items() for t in group}
-FORMS = {"10-K", "10-Q", "8-K", "4"}               # filing types you care about
+FORMS = {"10-K", "10-Q", "8-K", "4", "144"}        # filing types you care about (144 = notice of a planned sale)
 # The SEC requires a real name + email with every request. It lives in .env (kept out of git) as
 #   SEC_USER_AGENT=Your Name you@example.com
 USER_AGENT = os.environ.get("SEC_USER_AGENT", "").strip()
 CHECK_EVERY_MINUTES = 5
 KEEP_PER_COMPANY = 15                               # recent filings to keep per company (lower = faster runs)
+KEEP_144 = 10                                       # recent Form 144s (planned sales) to keep per company
 # -----------------------------
 
 HERE = Path(__file__).parent
@@ -83,7 +84,8 @@ NEWS_FILE = HERE / "news.json"          # GDELT headline counts per company (sou
 NEWS_BUDGET_MIN = 12                     # most minutes one check spends on news; the rest waits for the next check
 HEADERS = {"User-Agent": USER_AGENT}
 
-FORM_NAMES = {"10-K": "Annual report", "10-Q": "Quarterly report", "8-K": "Major event", "4": "Insider trade"}
+FORM_NAMES = {"10-K": "Annual report", "10-Q": "Quarterly report", "8-K": "Major event", "4": "Insider trade",
+              "144": "Planned sale"}
 
 # 8-K items in plain English. True = worth a closer look.
 ITEMS_8K = {
@@ -230,6 +232,40 @@ def read_numbers(f, facts):
             out.append(item)
             break
     return out
+
+
+def mdy_to_iso(text):
+    """"11/27/2026" -> "2026-11-27"; anything else -> "" (left out rather than guessed)."""
+    try:
+        m, d, y = text.strip().split("/")
+        return date(int(y), int(m), int(d)).isoformat()
+    except (ValueError, AttributeError):
+        return ""
+
+
+def read_form144(f):
+    """A Form 144: someone telling the SEC they plan to sell shares. It is filed on or before the sale day,
+    and the Form 4 that reports the actual sale comes later. Who, how many shares, about what they're worth, when."""
+    root = ET.fromstring(get(f"{f['folder']}/{f['doc'].split('/')[-1]}").content)
+    for el in root.iter():   # drop the XML namespaces so the paths below stay short
+        el.tag = el.tag.split("}")[-1]
+    txt = lambda node, path: (node.findtext(path) or "").strip()
+    num = lambda s: float(s.replace(",", "")) if s else 0.0
+    # one block per class of shares to be sold; nearly always just one
+    blocks = list(root.iter("securitiesInformation"))
+    sold = [{"date": mdy_to_iso(txt(x, "saleDate")), "shares": num(txt(x, "amountOfSecuritiesSold")),
+             "proceeds": num(txt(x, "grossProceeds"))} for x in root.iter("securitiesSoldInPast3Months")]
+    return {
+        "seller": txt(root, ".//nameOfPersonForWhoseAccountTheSecuritiesAreToBeSold"),
+        "relationship": ", ".join(r.text.strip() for r in root.iter("relationshipToIssuer") if r.text and r.text.strip()),
+        "shares": sum(num(txt(b, "noOfUnitsSold")) for b in blocks),
+        "value": sum(num(txt(b, "aggregateMarketValue")) for b in blocks),
+        "approx_date": mdy_to_iso(txt(blocks[0], "approxSaleDate")) if blocks else "",
+        "notice_date": mdy_to_iso(txt(root, ".//noticeSignature/noticeDate")),
+        # a sale under a pre-arranged 10b5-1 plan lists the day the plan was adopted
+        "plan_dates": [d for d in (mdy_to_iso(p.text or "") for p in root.iter("planAdoptionDate")) if d],
+        "sold_3m": [s for s in sold if s["date"]],
+    }
 
 
 def read_form4(f):
@@ -448,7 +484,8 @@ def check(ciks):
             facts = None
             # always keep the latest reports and 8-Ks; the limit only trims the (often huge) pile of Form 4s
             keep = ([f for f in filings if f["form"] in ("10-Q", "10-K")][:2] + [f for f in filings if f["form"] == "8-K"][:6]
-                    + [f for f in filings if f["form"] == "4"][:KEEP_PER_COMPANY])
+                    + [f for f in filings if f["form"] == "4"][:KEEP_PER_COMPANY]
+                    + [f for f in filings if f["form"] == "144"][:KEEP_144])
             keep.sort(key=lambda f: f["date"], reverse=True)
             for f in keep:
                 f["cik"] = cik
@@ -464,6 +501,8 @@ def check(ciks):
                         f["numbers"] = read_numbers(f, facts)
                     elif f["form"] == "4":
                         f["insider"] = read_form4(f); f["f4v"] = F4_VERSION
+                    elif f["form"] == "144":
+                        f["planned"] = read_form144(f)
                     f["read"] = True
                     fetch_document(f)
                 except Exception as e:  # keep going; it'll show "Not read yet" and retry next check
@@ -571,7 +610,7 @@ def insider_totals(ins):
 
 
 def summary(f):
-    if not f.get("read") and f["form"] in ("10-Q", "10-K", "4"):
+    if not f.get("read") and f["form"] in ("10-Q", "10-K", "4", "144"):
         return "Not read yet"
     if f["form"] in ("10-Q", "10-K"):
         nums = f.get("numbers") or []
@@ -594,6 +633,11 @@ def summary(f):
             return f"{who} bought {bsh:,.0f} shares for {money(buys)}"
         kinds = sorted({t["label"] for t in ins["txs"]}) or ["No stock traded (options only)"]
         return f"{who}: {', '.join(kinds).lower()}"
+    if f["form"] == "144" and f.get("planned"):
+        p = f["planned"]
+        who = p["seller"].title() + (f" ({p['relationship']})" if p["relationship"] else "")
+        when = f" around {nice_date(p['approx_date'])}" if p["approx_date"] else ""
+        return f"{who} plans to sell {p['shares']:,.0f} shares, about {money(p['value'])}{when}"
     if f["form"] == "8-K":
         codes = [c.strip() for c in (f.get("items") or "").split(",") if c.strip()]
         names = [ITEMS_8K.get(c, (f"Item {c}", False))[0] for c in codes if c != "9.01"] or \
@@ -607,6 +651,8 @@ def tone(f):
     if f["form"] == "4" and f.get("insider"):
         buys, sales, _, _ = insider_totals(f["insider"])
         return "red" if sales and sales >= buys else "green" if buys else ""
+    if f["form"] == "144" and f.get("planned"):
+        return "red"   # a sale, even if it hasn't happened yet
     if f["form"] == "8-K":
         codes = [c.strip() for c in (f.get("items") or "").split(",")]
         return "flag" if any(ITEMS_8K.get(c, ("", False))[1] for c in codes) else ""
@@ -659,6 +705,21 @@ def detail_html(f):
         table = (f'<table><thead><tr><th>Date</th><th>Type</th><th>Shares</th><th>Price</th><th>Value</th></tr></thead>'
                  f'<tbody>{rows}</tbody></table>') if rows else '<p class="muted">No common stock traded (options or derivatives only).</p>'
         return f'<p class="who">{who}</p>{table}'
+    if f["form"] == "144":
+        if not f.get("planned"):
+            return '<p class="muted">Not read yet. It\'ll try again next check.</p>'
+        p = f["planned"]
+        who = e(p["seller"].title()) + (f' · <span class="muted">{e(p["relationship"])}</span>' if p["relationship"] else "")
+        rows = (f'<tr class="sale"><td>{e(nice_date(p["approx_date"]) or "not given")}</td><td><span class="dot"></span>Planned sale</td>'
+                f'<td>{p["shares"]:,.0f}</td><td>—</td><td>{money(p["value"]) if p["value"] else "—"}</td></tr>')
+        rows += "".join(f'<tr><td>{e(nice_date(s["date"]))}</td><td>Sold in the 3 months before</td><td>{s["shares"]:,.0f}</td>'
+                        f'<td>—</td><td>{money(s["proceeds"]) if s["proceeds"] else "—"}</td></tr>' for s in p["sold_3m"])
+        plan = (f'<p class="muted small">Says it is under a trading plan adopted {e(", ".join(nice_date(d) for d in p["plan_dates"]))}.</p>'
+                if p["plan_dates"] else "")
+        return (f'<p class="who">{who}</p><table><thead><tr><th>Date</th><th>Type</th><th>Shares</th><th>Price</th><th>Value</th>'
+                f'</tr></thead><tbody>{rows}</tbody></table>{plan}'
+                '<p class="muted small">A Form 144 is a notice of a planned sale. The value is the seller\'s estimate on the notice day. '
+                'The Form 4 filed after the sale says what actually happened.</p>')
     if f["form"] == "8-K":
         codes = [c.strip() for c in (f.get("items") or "").split(",") if c.strip()]
         if not codes:

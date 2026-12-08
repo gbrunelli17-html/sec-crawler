@@ -28,6 +28,7 @@ e = html.escape
 RULE_TITLES = {
     "insider_cluster": "Insider buying cluster",
     "large_sale": "Unusually large insider sale",
+    "planned_sale": "Planned insider sale (Form 144)",
     "revenue_profit_split": "Revenue and profit split",
     "sector_outlier": "Revenue growth vs its sector",
     "8k_near_insider_trades": "Flagged 8-K near insider trades",
