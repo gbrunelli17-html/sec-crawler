@@ -96,6 +96,15 @@ This is the main loop. It loads what was saved last time (`data/filings.json`), 
 | 4 | an insider bought or sold | `read_form4()` |
 | 144 | an insider plans to sell | `read_form144()` |
 | 13G, 13D | someone owns more than 5% | `read_schedule13()` |
+| 4/A | a corrected Form 4 | `read_form4()`, then `link_amendments()` |
+| 10-K/A, 10-Q/A, 8-K/A | an amended report or 8-K | nothing read; `link_amendments()` links it |
+
+**Amendments.** A 4/A restates a whole Form 4, so it is saved as a Form 4 marked `amend`. `link_amendments()` finds
+the original (same insider, filed on the 4/A's "date of original submission") and moves the original's trades to
+`insider_superseded`. Every part of the crawler that adds up trades looks for `insider`, so the trade is counted once,
+with the corrected numbers. A 10-K/A, 10-Q/A or 8-K/A keeps its own name and is linked to the filing for the same
+period. Its numbers are never read: many amendments only add one part (TSLA's 10-K/A adds only Part III), so they
+must not replace the full report.
 
 4. `fetch_document()` reads the actual filing document line by line (`sources/sec_documents.py`) and checks its
    numbers against the SEC's.

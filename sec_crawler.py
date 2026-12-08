@@ -66,8 +66,14 @@ SECTORS, NEWS_NAMES = watchlist.load(Path(__file__).parent / "watchlist.txt")
 news_source.add_names(NEWS_NAMES)
 TICKERS = [t for group in SECTORS.values() for t in group]
 SECTOR_OF = {t: name for name, group in SECTORS.items() for t in group}
-FORMS = {"10-K", "10-Q", "8-K", "4", "144", "13G", "13D"}   # filing types you care about (144 = notice of a planned
-# sale; 13G / 13D = someone owning 5%+ of the company)
+FORMS = {"10-K", "10-Q", "8-K", "4", "144", "13G", "13D",   # filing types you care about (144 = notice of a planned
+         "10-K/A", "10-Q/A", "8-K/A"}                        # sale; 13G / 13D = someone owning 5%+ of the company)
+# Amendments: a 4/A restates the whole Form 4, so it's saved as a Form 4 with amend=True and replaces its original
+# (see link_amendments). 10-K/A, 10-Q/A and 8-K/A keep their own names: they're often partial (only Part III, say),
+# so the rules never read numbers from them and they never replace the full report.
+AMENDS = {"4/A": "4"}
+REPORT_AMENDMENTS = ("10-K/A", "10-Q/A", "8-K/A")
+KEEP_AMENDMENTS = 6   # recent 10-K/A, 10-Q/A and 8-K/A filings to keep per company
 # the SEC calls them "SCHEDULE 13G" and "SCHEDULE 13G/A" (an amendment); both are saved as "13G" with an "amend" flag
 SCHEDULES = {"SCHEDULE 13G": "13G", "SCHEDULE 13G/A": "13G", "SCHEDULE 13D": "13D", "SCHEDULE 13D/A": "13D"}
 # The SEC requires a real name + email with every request. It lives in .env (kept out of git) as
@@ -97,7 +103,8 @@ NEWS_BUDGET_MIN = 12                     # most minutes one check spends on news
 HEADERS = {"User-Agent": USER_AGENT}
 
 FORM_NAMES = {"10-K": "Annual report", "10-Q": "Quarterly report", "8-K": "Major event", "4": "Insider trade",
-              "144": "Planned sale", "13G": "5%+ owner", "13D": "5%+ owner (13D)"}
+              "144": "Planned sale", "13G": "5%+ owner", "13D": "5%+ owner (13D)",
+              "10-K/A": "Annual report (amended)", "10-Q/A": "Quarterly report (amended)", "8-K/A": "Major event (amended)"}
 
 # 8-K items in plain English. True = worth a closer look.
 ITEMS_8K = {
@@ -255,7 +262,7 @@ def company_info(ticker, cik):
         if form in ("10-K", "10-Q") and last_report is None and col("reportDate", i):
             last_report = (form, col("reportDate", i))
         amend = form.endswith("/A")
-        form = SCHEDULES.get(form, form)
+        form = SCHEDULES.get(form, AMENDS.get(form, form))
         if form not in FORMS:
             continue
         acc, doc = rec["accessionNumber"][i], rec["primaryDocument"][i]
@@ -267,7 +274,7 @@ def company_info(ticker, cik):
             "ticker": ticker, "company": data["name"], "form": form,
             "date": rec["filingDate"][i], "period": col("reportDate", i),
             "accession": acc, "link": f"{folder}/{doc}", "folder": folder,
-            "doc": doc, "items": col("items", i), "new": False, **({"amend": amend} if form in ("13G", "13D") else {}),
+            "doc": doc, "items": col("items", i), "new": False, **({"amend": amend} if form in ("13G", "13D", "4") else {}),
         })
     info = {
         "ticker": ticker, "name": data["name"], "cik": cik,
@@ -433,7 +440,10 @@ def read_form4(f):
     # insiders set up months ahead. True = checked, False = unchecked, None = the filing has no box.
     plan = txt(root, "aff10b5One").lower()
     plan_10b5_1 = True if plan in ("1", "true") else False if plan in ("0", "false") else None
-    return {"owner": nice_name(name), "role": role, "txs": txs, "plan_10b5_1": plan_10b5_1}
+    out = {"owner": nice_name(name), "role": role, "txs": txs, "plan_10b5_1": plan_10b5_1}
+    if txt(root, "dateOfOriginalSubmission"):   # only on a 4/A: when the Form 4 it corrects was filed
+        out["original_date"] = txt(root, "dateOfOriginalSubmission")
+    return out
 
 
 def nice_name(n):
@@ -585,6 +595,37 @@ def scan_company_text(keep, all_filings, known):
                 print(f"  couldn't read {f['ticker']} 8-K press release {f['accession']}: {e}")
 
 
+def link_amendments(filings):
+    """Connect amendments to what they amend, in one company's saved filings, so nothing is counted twice.
+    - A 4/A restates the whole Form 4: it replaces the original Form 4 filed on its "date of original submission" by
+      the same insider. The original's trades move to "insider_superseded" (kept, not deleted), so every part of the
+      crawler that adds up trades (it looks for "insider") now sees only the corrected ones.
+    - A 10-K/A, 10-Q/A or 8-K/A is linked to the latest earlier filing of the same form for the same period. It is
+      only shown and linked: its numbers never replace the original's (many amendments only add one part).
+    If the original isn't saved, the amendment stands on its own. Running this twice changes nothing."""
+    for a in filings:
+        if a.get("amends"):
+            continue
+        if a["form"] == "4" and a.get("amend") and (a.get("insider") or {}).get("original_date"):
+            owner, when = a["insider"]["owner"], a["insider"]["original_date"]
+            orig = next((x for x in filings if x["form"] == "4" and x["accession"] != a["accession"] and x["date"] == when
+                         and (x.get("insider") or x.get("insider_superseded") or {}).get("owner") == owner), None)
+            if orig:
+                a["amends"] = orig["accession"]
+                orig["superseded_by"] = a["accession"]
+                if "insider" in orig:
+                    orig["insider_superseded"] = orig.pop("insider")
+        elif a["form"] in REPORT_AMENDMENTS:
+            base = a["form"][:-2]
+            same = [x for x in filings if x["form"] == base and x.get("period") == a.get("period") and x["date"] <= a["date"]]
+            if same:
+                orig = max(same, key=lambda x: x["date"])
+                a["amends"] = orig["accession"]
+                orig.setdefault("amended_by", [])
+                if a["accession"] not in orig["amended_by"]:
+                    orig["amended_by"].append(a["accession"])
+
+
 F4_VERSION = 4   # v4: shares owned after each trade. Bump when read_form4 learns something new, so saved Form 4s get re-read once
                  # 2 = skips stakes in other companies, 3 = reads the 10b5-1 plan checkbox
 
@@ -593,7 +634,7 @@ def upgrade_form4s(known, ciks):
     """Re-read every saved Form 4 that an older read_form4 read, so all of them have the same fields.
     Runs once after an upgrade (about 0.2 seconds per filing), then never again."""
     old = [f for f in known.values() if f["form"] == "4" and f.get("read") and f.get("f4v") != F4_VERSION
-           and f["ticker"] in ciks]
+           and f["ticker"] in ciks and not f.get("superseded_by")]   # a replaced Form 4 stays replaced
     for n, f in enumerate(old, 1):
         print(f"  re-reading saved Form 4s for new fields [{n}/{len(old)}]", end="\r", flush=True)
         try:
@@ -666,7 +707,8 @@ def run_check(ciks):
             keep = ([f for f in filings if f["form"] in ("10-Q", "10-K")][:2] + [f for f in filings if f["form"] == "8-K"][:6]
                     + [f for f in filings if f["form"] == "4"][:KEEP_PER_COMPANY]
                     + [f for f in filings if f["form"] == "144"][:KEEP_144]
-                    + [f for f in filings if f["form"] in ("13G", "13D")][:KEEP_13])
+                    + [f for f in filings if f["form"] in ("13G", "13D")][:KEEP_13]
+                    + [f for f in filings if f["form"] in REPORT_AMENDMENTS][:KEEP_AMENDMENTS])
             keep.sort(key=lambda f: f["date"], reverse=True)
             for f in keep:
                 f["cik"] = cik
@@ -686,6 +728,7 @@ def run_check(ciks):
                         f["planned"] = read_form144(f)
                     elif f["form"] in ("13G", "13D"):
                         f["stake"] = read_schedule13(f)
+                    # 10-K/A, 10-Q/A, 8-K/A: nothing to read; they're linked to the filing they amend below
                     f["read"] = True
                     fetch_document(f)
                 except Exception as e:  # keep going; it'll show "Not read yet" and retry next check
@@ -694,6 +737,7 @@ def run_check(ciks):
                 known[f["accession"]] = f
                 if f["new"]:
                     new.append(f)
+            link_amendments([x for x in known.values() if x["ticker"] == ticker])   # amendments <-> what they amend
             # saved filings no longer in the recent pile: a failed (or old, empty) document reading gets its retries too
             kept = {f["accession"] for f in keep}
             for old_f in [x for x in known.values() if x["ticker"] == ticker and x["accession"] not in kept and x.get("read")]:
@@ -819,7 +863,19 @@ def insider_totals(ins):
     return buys, sales, bsh, ssh
 
 
+def amendment_note(f):
+    """One plain line about an amendment or a replaced Form 4, or "" if it's neither."""
+    if f.get("superseded_by"):
+        return "Corrected by a later amendment (4/A); only the corrected trades are counted"
+    if f["form"] in REPORT_AMENDMENTS:
+        what = f"{f['form'][:-2]} for the period ending {f['period']}" if f.get("period") else f"earlier {f['form'][:-2]}"
+        return f"Amends the {what}" if f.get("amends") else f"Amends an {what} that isn't saved here"
+    return ""
+
+
 def summary(f):
+    if amendment_note(f):
+        return amendment_note(f)
     if not f.get("read") and f["form"] in ("10-Q", "10-K", "4", "144", "13G", "13D"):
         return "Not read yet"
     if f["form"] in ("10-Q", "10-K"):
@@ -835,7 +891,7 @@ def summary(f):
         ins = f["insider"]
         if ins.get("other_issuer"):
             return f"Not a {f['ticker']} insider trade: {f['ticker']} reporting its stake in {ins['other_issuer'].title()}"
-        who = ins["owner"] + (f" ({ins['role']})" if ins["role"] else "")
+        who = ("Corrected (4/A): " if f.get("amend") else "") + ins["owner"] + (f" ({ins['role']})" if ins["role"] else "")
         buys, sales, bsh, ssh = insider_totals(ins)
         if sales and sales >= buys:
             return f"{who} sold {ssh:,.0f} shares for {money(sales)}"
@@ -915,6 +971,8 @@ def detail_html(f):
                          f'<p>{head}</p><div class="bns">{before}{now}</div></div>')
         return ('<div class="changes">' + "".join(cards) + '</div>'
                 '<p class="muted small">Numbers come from the data the company tagged in its filing. Tap "source" to check them on SEC.gov.</p>')
+    if amendment_note(f):
+        return f'<p class="muted">{e(amendment_note(f))}.</p>'
     if f["form"] == "4":
         if not f.get("read"):
             return '<p class="muted">Not read yet. It\'ll try again next check.</p>'
