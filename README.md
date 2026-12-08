@@ -53,6 +53,7 @@ All of it is free, public and official:
 | The filings themselves on SEC.gov | the actual documents the crawler reads, line by line |
 | [SEC frames](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) | one number for *every* company in one request, used to compare the watched companies with about 780 large ones |
 | [FINRA](https://www.finra.org/finra-data/browse-catalog/short-sale-volume-data) | daily off-exchange **short volume**. This is not short interest |
+| [FINRA short interest](https://www.finra.org/finra-data/browse-catalog/equity-short-interest) | twice a month: how many shares are sold short and not yet bought back, and how many days of normal trading that is. Saved only for the watched companies, on your computer, for personal use; FINRA's terms don't allow passing the data on, so none of it is in this repo |
 | [GDELT](https://www.gdeltproject.org/) | how much news there is about each company. Only counts are saved, never article text |
 | [FRED](https://fred.stlouisfed.org/) | economy numbers like interest rates and unemployment, for context. Optional: needs a free key, and only shows with `--serve` (below) |
 
@@ -74,7 +75,7 @@ I followed the SEC's rules:
 flowchart LR
     A[Check the SEC for new filings] --> B[Read each filing's numbers]
     B --> C[Open the real document and find those numbers]
-    C --> D[Add news, short volume and economy data]
+    C --> D[Add news, short selling and economy data]
     D --> E[Run the rules to find what stands out]
     E --> F[Build the dashboard and Markdown notes]
 
@@ -101,12 +102,15 @@ For example, for an insider sale it finds:
 - profit margins below the year before for several quarters in a row;
 - risk-factor wording that changed between reports;
 - a company far from the rest of its sector;
+- shares sold short rising or falling 30% or more between two FINRA reports (about the top 1% of changes
+  across the watched companies in the latest three months);
 - a company in the top or bottom 2% of **all** large companies (revenue of $1B+ in the quarter) on revenue
   growth, operating margin or profit margin. Banks are measured on revenue net of interest expense, the way they
   report it. 58 of the 61 companies are placed; each company panel says why the other three aren't.
 
 The last rule looks for companies where several independent kinds of source (insider trades, 5%+ owners, filing
-text, numbers, 8-Ks, news, short volume) all had findings around the same time.
+text, numbers, 8-Ks, news, short selling) all had findings around the same time. Short volume and short interest
+count as one kind, so the same story isn't counted twice.
 
 A few rules keep it honest:
 - **Every finding shows its proof.** Each one has the ticker, the date, one plain sentence, the actual numbers, a
@@ -169,6 +173,7 @@ Any notes app can open them. When it updates a company note, it only changes the
 - [x] Run one check every day by itself, never two at once
 - [x] Keep the company list in a plain text file (`watchlist.txt`)
 - [x] A Mac notification when a new high-strength finding turns up
+- [x] Short interest from FINRA (twice a month), kept separate from daily short volume
 - [ ] Fill in news for every company (GDELT often turns requests away, so it fills in slowly; `--news` catches up)
 - [x] Economy data from FRED, fetched fresh each time through a local server and never saved
 
@@ -237,17 +242,18 @@ sec-crawler/
 │   ├── sec_text.py            # the words in filings: press releases, risk factors, red flags
 │   ├── xbrl_series.py         # quarter-by-quarter history of each company's numbers
 │   ├── news.py                # news volume from GDELT
-│   ├── shorts.py              # short volume from FINRA
+│   ├── shorts.py              # short volume from FINRA (daily)
+│   ├── short_interest.py      # short interest from FINRA (twice a month)
 │   ├── macro.py               # economy numbers from FRED (in memory only)
 │   └── frames.py              # one number for every company: where the watched ones sit among all large ones
-├── tests/                     # 211 tests, all on made-up data
+├── tests/                     # 216 tests, all on made-up data
 ├── docs/
 │   ├── plan-next-stages.md    # the plan, and what was checked about each data source
 │   ├── archive/               # older planning notes, kept for the record
 │   └── images/                # the icon and screenshots for this README
 │
 │   made when you run it (not in the repo):
-├── data/                      # saved filings, findings, news, short volume, frames
+├── data/                      # saved filings, findings, news, short volume and interest, frames
 ├── logs/                      # what the daily check printed
 ├── dashboard.html             # the page you open
 └── .env                       # your SEC contact and keys

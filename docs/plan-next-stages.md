@@ -184,3 +184,23 @@ Coverage is uneven: banks and conglomerates don't report most of these tags. Eve
 **Build:** `python3 sec_crawler.py --serve` runs a server on 127.0.0.1 only. It serves the dashboard and
 `/api/economy`, which fetches FRED fresh (memory only). Opened as a plain file, the economy section explains how
 to see it.
+
+## Stage I: Short interest from FINRA (twice a month)
+
+**FINRA, checked on 2026-12-07** (the files at cdn.finra.org/equity/otcmarket/biweekly/shrt<YYYYMMDD>.csv, and a
+real one: 2026-11-13, 22,538 rows):
+- Pipe-separated, quoted. Columns used: symbolCode, currentShortPositionQuantity, previousShortPositionQuantity,
+  averageDailyVolumeQuantity, daysToCoverQuantity, revisionFlag. Exchange-listed stocks are in it, not only OTC.
+  Share classes have no separator (BRKB). All 61 watched tickers were in each of the 6 latest files.
+- Settlement dates: the 15th and the last business day of the month; files come out about 7 business days later.
+  A missing file (holiday) is tried up to 3 days earlier.
+- FINRA's terms: personal, non-commercial use; no redistribution. So only watched rows are saved, locally, and no
+  short-interest number goes into the README, screenshots or a public site.
+
+**Thresholds, from the real data:** the spread of report-to-report changes across the watched companies was
+looked at locally (the numbers stay off this repo, per FINRA's terms). A 30% change was about the top 1%, so
+30% = low, 50% = medium, 100% = high: a finding is rare.
+
+**Build:** `sources/short_interest.py`; findings rule `short_interest`; in convergence it shares the "Short
+selling" kind with short volume, so the two FINRA numbers never count twice. Each company panel shows shares
+short per report with days to cover.

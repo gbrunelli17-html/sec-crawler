@@ -54,6 +54,7 @@ from sources.sec_documents import (DOC_DAYS, DOC_VERSION, F4_RETRY, READ_DAYS,  
 from sources import xbrl_series   # quarter-by-quarter history from the XBRL numbers
 from sources import news as news_source   # news volume from GDELT
 from sources import shorts as short_source   # off-exchange short volume from FINRA
+from sources import short_interest as short_interest_source   # FINRA short interest, twice a month
 from sources import frames as frames_source   # one number for every company, to place the watched ones among all
 
 # ---- settings you change ----
@@ -83,6 +84,7 @@ DATA.mkdir(exist_ok=True)
 DATA_FILE = DATA / "filings.json"       # every saved filing and company record
 FINDINGS_FILE = DATA / "findings.json"
 SHORTS_FILE = DATA / "shorts.json"      # FINRA off-exchange short volume, watched tickers only
+SHORT_INTEREST_FILE = DATA / "short_interest.json"   # FINRA short interest, watched tickers only (personal use)
 FRAMES_FILE = DATA / "frames.json"      # SEC frames: every large company's revenue and profit, last two quarters
 NEWS_FILE = DATA / "news.json"          # GDELT headline counts per company (sources/news.py)
 NEWS_BUDGET_MIN = 12                     # most minutes one check spends on news; the rest waits for the next check
@@ -515,7 +517,8 @@ def load_news():
 def outside_data():
     """The saved outside sources, for the findings and the dashboard."""
     # FRED isn't here on purpose: its numbers are never saved (fetched fresh by --serve instead)
-    return {"news": load_news(), "shorts": load_cache(SHORTS_FILE), "frames": load_cache(FRAMES_FILE)}
+    return {"news": load_news(), "shorts": load_cache(SHORTS_FILE), "frames": load_cache(FRAMES_FILE),
+            "short_interest": load_cache(SHORT_INTEREST_FILE)}
 
 
 LOCK_FILE = DATA / "crawler.lock"
@@ -622,6 +625,13 @@ def run_check(ciks):
         print(f"Short volume (FINRA): {got} new trading day{'s' if got != 1 else ''} saved.")
     except Exception as e:
         print(f"Couldn't check FINRA short volume: {e}")
+    short_interest = load_cache(SHORT_INTEREST_FILE)
+    try:   # a different number from short volume: shares sold short and not yet bought back, twice a month
+        got = short_interest_source.refresh(short_interest, list(ciks))
+        SHORT_INTEREST_FILE.write_text(json.dumps(short_interest))
+        print(f"Short interest (FINRA): " + (f"{got} new report{'s' if got != 1 else ''} saved." if got else "already up to date."))
+    except Exception as e:
+        print(f"Couldn't check FINRA short interest: {e}")
     frames = load_cache(FRAMES_FILE)
     try:   # an SEC source, so it goes through get(); once a day is enough
         got = frames_source.refresh(frames, get)
@@ -630,7 +640,8 @@ def run_check(ciks):
     except Exception as e:
         print(f"Couldn't get SEC frames: {e}")
     try:   # findings are extra; if they break, the dashboard and notes still get made
-        found, stats = findings.build_findings(filings, SECTOR_OF, FLAGGED_8K, companies, news=news, shorts=shorts, frames=frames)
+        found, stats = findings.build_findings(filings, SECTOR_OF, FLAGGED_8K, companies, news=news, shorts=shorts, frames=frames,
+                                                       short_interest=short_interest)
         # before saving over the old findings: alert about high-strength ones that weren't there last time
         old = json.loads(FINDINGS_FILE.read_text())["findings"] if FINDINGS_FILE.exists() else None
         finding_alerts.alert_new(old, found)

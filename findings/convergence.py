@@ -2,7 +2,7 @@
 findings/convergence.py: when several independent kinds of evidence line up for one company.
 
 It runs last, on the findings every other rule made. Each finding belongs to a kind of source:
-    insider trades · filing text · financials · 8-K · news · short volume
+    insider trades · filing text · financials · 8-K · news · short selling (short volume and short interest)
 Several findings of the same kind count once (three insider sales are one insider signal), so the
 score is the number of DIFFERENT kinds that showed up within WINDOW days of each other. Kinds whose
 findings come from the same filing (a 10-Q's numbers and its risk-factor text) also count once.
@@ -30,9 +30,9 @@ KIND = {
     "impairment": "Financials", "market_extreme": "Financials",
     "8k_near_insider_trades": "8-K",
     "news_spike": "News",
-    "short_volume": "Short volume",
+    "short_volume": "Short selling", "short_interest": "Short selling",
 }
-KINDS = ["Insider trades", "Ownership", "Filing text", "Financials", "8-K", "News", "Short volume"]
+KINDS = ["Insider trades", "Ownership", "Filing text", "Financials", "8-K", "News", "Short selling"]
 
 
 def best_window(fs):
@@ -116,5 +116,5 @@ RULE_WORDS = {
     "share_count": "share count change", "debt_vs_cash": "debt up, cash down", "margins": "margin below a year earlier",
     "impairment": "impairment charge",
     "8k_near_insider_trades": "flagged 8-K near insider trades", "news_spike": "news volume spike",
-    "short_volume": "short volume jump",
+    "short_volume": "short volume jump", "short_interest": "short interest change",
 }

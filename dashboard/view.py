@@ -47,6 +47,7 @@ RULE_TITLES = {
     "first_buy": "First insider buy in saved history",
     "news_spike": "News volume spike",
     "short_volume": "Off-exchange short volume jump",
+    "short_interest": "Short interest change",
     "convergence": "Several sources lined up",
 }
 
@@ -447,6 +448,35 @@ def chart_shorts(c):
     return svg(W, h, "Off-exchange short volume share by day", out)
 
 
+def shares(n):
+    """12,345,678 -> 12.3M: short enough for a chart label."""
+    for cut, unit in ((1e9, "B"), (1e6, "M"), (1e3, "K")):
+        if abs(n) >= cut:
+            return f"{n / cut:.1f}{unit}"
+    return f"{n:,.0f}"
+
+
+def chart_short_interest(c):
+    """Shares sold short on each settlement date: one gray bar per report, newest at the bottom; the newest is
+    amber when it's a finding. The days-to-cover figure sits next to each bar."""
+    pts = c["points"]                         # [(date, shares short, days to cover)] oldest first
+    w = 380                                   # drawn narrow: it sits in a third-width deep-dive column
+    L, R, row, top = 78, w - 104, 24, 4
+    h = top + row * len(pts) + 6
+    m = max(p[1] for p in pts) or 1
+    X = lambda v: scale(v, 0, m, L, R)
+    out = []
+    for i, (d, n, dtc) in enumerate(pts):
+        y = top + i * row + 5
+        last = i == len(pts) - 1
+        color = HL if last and c.get("flagged") else OTHER
+        out.append(text(L - 10, y + 11, nice(d), "lbl strong" if last else "lbl", "end"))
+        out.append(hbar(L, X(n), y, 14, color, f"{nice(d)}: {n:,} shares sold short, {dtc:.2f} days to cover"
+                                                 + (" (flagged)" if color == HL else "")))
+        out.append(text(X(n) + 6, y + 11, f"{shares(n)} · {dtc:.1f} days", "lbl strong" if last else "lbl"))
+    return svg(w, h, "Shares sold short on each FINRA settlement date", out)
+
+
 def overview_shorts(sstats, found, sector_of):
     """Latest off-exchange short share minus each company's own 20-day average, top 15."""
     from sources import shorts as ss
@@ -579,7 +609,8 @@ def chart_quote(c):
 
 
 CHARTS = {"market": chart_market, "share": chart_share, "trades": chart_trades, "sales": chart_sales, "bars": chart_bars, "strip": chart_strip, "timeline": chart_timeline,
-          "rfdiff": chart_rfdiff, "quote": chart_quote, "lines": chart_lines, "news": chart_news, "shorts": chart_shorts, "stack": chart_stack}
+          "rfdiff": chart_rfdiff, "quote": chart_quote, "lines": chart_lines, "news": chart_news, "shorts": chart_shorts, "stack": chart_stack,
+          "short_interest": chart_short_interest}
 LEGENDS = {"timeline": f'<div class="vlegend"><span><i style="color:{BUY}">▲</i> buys (above the line)</span>'
                        f'<span><i style="color:{SALE}">▼</i> sales (below)</span></div>',
            "rfdiff": f'<div class="vlegend"><span><i style="color:{BUY}">■</i> added (+)</span><span><i style="color:{SALE}">■</i> removed (−, struck through)</span>'
@@ -1139,6 +1170,14 @@ def deep_dive(t, company, found, stats, filings, news, sector_of):
                                       "flagged": any(f["rule"] == "short_volume" for f in mine)}) + "</div>")
     else:
         blocks.append('<div class="dd-b"><h4>Off-exchange short volume</h4><p class="muted small">Not enough FINRA days saved yet.</p></div>')
+    # 5b. short interest: a different number (shares sold short and not yet bought back, twice a month)
+    si = (stats.get("short_interest") or {}).get(t) or []
+    if si:
+        blocks.append('<div class="dd-b"><h4>Short interest <small>shares sold short and not yet bought back, '
+                      'as brokers reported them to FINRA; days to cover = shares short ÷ average daily volume</small></h4>'
+                      + chart_short_interest({"points": si, "flagged": any(f["rule"] == "short_interest" for f in mine)}) + "</div>")
+    else:
+        blocks.append('<div class="dd-b"><h4>Short interest</h4><p class="muted small">No FINRA short interest reports saved yet.</p></div>')
     # 6. recent filings
     fl = [f for f in filings if f["ticker"] == t and f["form"] != "4"][:8]
     if fl:

@@ -15,9 +15,9 @@ finds what stands out, shows it on `dashboard.html`, and exports Markdown notes.
   company deep-dives), `settings.py` (Settings drawer, pop-outs, pins, folding, filings search; browser-only,
   choices live in localStorage)
 - `sources/`: `sec_documents.py` (reads the actual filing documents; fetches via `sec_crawler.get`), `sec_text.py` (press releases, risk factors, red flags), `xbrl_series.py` (quarterly history),
-  `news.py` (GDELT), `shorts.py` (FINRA off-exchange short volume), `macro.py` (FRED, needs `FRED_API_KEY`; in memory only),
+  `news.py` (GDELT), `shorts.py` (FINRA off-exchange short volume), `short_interest.py` (FINRA short interest, twice a month), `macro.py` (FRED, needs `FRED_API_KEY`; in memory only),
   `frames.py` (SEC frames: every large company's revenue and margins, to place the watched ones)
-- Caches (git-ignored) in `data/`: `filings.json`, `findings.json`, `news.json`, `shorts.json`, `frames.json`,
+- Caches (git-ignored) in `data/`: `filings.json`, `findings.json`, `news.json`, `shorts.json`, `short_interest.json`, `frames.json`,
   `tickers_cache.json`, `crawler.lock`. Paths are set once near the top of `sec_crawler.py`.
 The plan and what was checked about each API are in `docs/plan-next-stages.md`.
 
@@ -51,4 +51,6 @@ The plan and what was checked about each API are in `docs/plan-next-stages.md`.
 
 ## Known limits
 - GDELT often refuses requests (HTTP 429). News fills in over several checks; never show "not fetched" as "no news".
-- FINRA files are off-exchange volume only: always "short volume", never "short interest".
+- Two FINRA numbers, never mixed up: `shorts.py` is daily off-exchange "short volume" (never call it short interest);
+  `short_interest.py` is "short interest" (shares sold short on a settlement date). FINRA short interest is for
+  personal use only: save only watched rows, and never put its numbers in the README, screenshots or anything public.
