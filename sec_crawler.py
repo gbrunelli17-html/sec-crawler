@@ -752,7 +752,7 @@ def run_check(ciks):
     # the day each company's last check went through completely: everything filed since then is read this time
     last_ok = {t: (c or {}).get("last_ok") for t, c in companies.items()}
 
-    new, failed, checked = [], [], 0
+    new, companies_failed, checked = [], [], 0   # (the news step below has its own "failed" count)
     for key in STATS:   # count this check only (--loop runs many checks in one go)
         STATS[key] = 0
     for n, (ticker, cik) in enumerate(ciks.items(), 1):
@@ -829,11 +829,11 @@ def run_check(ciks):
                 info["last_ok"] = date.today().isoformat()   # nothing left behind: next time, start from today
         except SecRefused as e:   # the SEC said no: stop asking it for anything else in this check
             print(f"Stopped the SEC part at {ticker}: {e}")
-            failed += list(ciks)[n - 1:]   # this company and every one after it weren't checked
+            companies_failed += list(ciks)[n - 1:]   # this company and every one after it weren't checked
             break
         except requests.RequestException as e:
             print(f"Error checking {ticker}: {e}")
-            failed.append(ticker)
+            companies_failed.append(ticker)
         else:
             checked += 1
 
@@ -903,7 +903,7 @@ def run_check(ciks):
             print(f"NEW: {f['ticker']} filed a {f['form']} on {f['date']}: {summary(f)}\n     {f['link']}")
     else:
         print(time.strftime("%H:%M") + " no new filings")
-    print(check_summary(STATS, filings, checked, failed))   # SEC requests here include the frames step
+    print(check_summary(STATS, filings, checked, companies_failed))   # SEC requests here include the frames step
 
 
 # ---------------- formatting ----------------
