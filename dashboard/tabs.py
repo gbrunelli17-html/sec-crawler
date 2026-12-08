@@ -27,7 +27,7 @@ CSS = r"""
            font-variant-numeric:tabular-nums; color:var(--faint); background:color-mix(in srgb, var(--line) 75%, transparent);
            transition:color .15s, background-color .15s; }
   .jump a.on .tab-n { color:var(--text); background:var(--line2); }
-  .tab-n.new { color:#20160a; background:var(--amber); }
+  .tab-n.new, .jump a.on .tab-n.new { color:#20160a; background:var(--amber); }
   .tab-n:empty { display:none; }
   /* the strip gets its own row; the sector chips sit on the row under it */
   .filterbar .jump { flex:0 1 auto; max-width:100%; }
@@ -50,6 +50,17 @@ CSS = r"""
   @keyframes panel-in { from { opacity:0; transform:translateY(5px); } }
   html[data-layout=tabs] .blk.cur.enter { animation:panel-in .2s cubic-bezier(.2, .7, .3, 1); }
   @media (prefers-reduced-motion:reduce) { html[data-layout=tabs] .blk.cur.enter { animation:none; } .jump a, .tab-n { transition:none; } }
+
+  /* ---- choices from Settings → Tabs and layout ---- */
+  html[data-width=wide] .wrap { max-width:1600px; }
+  html[data-width=full] .wrap { max-width:none; }
+  html[data-tabcounts=off] .jump .tab-n:not(.new) { display:none; }
+  html[data-motion=off] *, html[data-motion=off] *::before, html[data-motion=off] *::after {
+    animation:none !important; transition:none !important; scroll-behavior:auto !important; }
+  /* Big picture panels switched off in Settings */
+  html[data-bphide~=since] .bp-p-since, html[data-bphide~=pinned] .bp-p-pinned, html[data-bphide~=newest] .bp-p-newest,
+  html[data-bphide~=growth] .bp-p-growth, html[data-bphide~=place] .bp-p-place,
+  html[data-bphide~=insiders] .bp-p-insiders, html[data-bphide~=kinds] .bp-p-kinds { display:none !important; }
 
   /* ---- smaller touches across the page ---- */
   html { scrollbar-color:var(--line2) var(--bg); }
@@ -100,7 +111,7 @@ JS = r"""
       const k = a.dataset.k;
       a.querySelector(".tab-n").textContent = n[k] === undefined || n[k] === "" ? "" : Number(n[k]).toLocaleString();
       const nw = a.querySelector(".tab-n.new");
-      if (nw) nw.textContent = k === "filings" && fresh ? `${fresh} new` : "";
+      if (nw) nw.textContent = k === "filings" && fresh ? `${fresh} new` : k === "big" && window.bpNewCount ? `${window.bpNewCount} new` : "";
     });
   }
 
@@ -111,7 +122,7 @@ JS = r"""
     nav.querySelectorAll("a").forEach(a => {
       const k = KEY_OF[a.getAttribute("href")]; if (!k) return;
       a.dataset.k = k;
-      a.innerHTML = `${BLOCKS[k]}<span class="tab-n"></span>${k === "filings" ? '<span class="tab-n new"></span>' : ""}`;
+      a.innerHTML = `${BLOCKS[k]}<span class="tab-n"></span>${k === "filings" || k === "big" ? '<span class="tab-n new"></span>' : ""}`;
       a.title = `${BLOCKS[k]} (${tabKeys().indexOf(k) + 1})`;
       if (tabsOn()) { a.setAttribute("role", "tab"); a.id = "tab-" + k; a.setAttribute("aria-controls", "blk-" + k); }
       else { a.removeAttribute("role"); a.removeAttribute("aria-selected"); a.removeAttribute("tabindex"); }
@@ -168,7 +179,7 @@ JS = r"""
     $$(".bp-feed li").forEach(el => el.hidden = !sectorOk(el.dataset.s, el.dataset.t));
     // "Where to look first": the top few in the chosen sector, in the same order
     const box = document.querySelector(".bp-cos"); if (!box) return;
-    const top = +box.dataset.top, fits = $$(".bp-co").filter(el => sectorOk(el.dataset.s, el.dataset.t));
+    const top = +S.bpTop || +box.dataset.top, fits = $$(".bp-co").filter(el => sectorOk(el.dataset.s, el.dataset.t));
     $$(".bp-co").forEach(el => el.hidden = true);
     fits.slice(0, top).forEach(el => el.hidden = false);
     $$(".bp-co").forEach(el => el.classList.toggle("bp-lead", el === fits[0]));   // the lit corner on the first one shown
@@ -214,6 +225,19 @@ JS = r"""
   bar.before(mark);
   new IntersectionObserver(([en]) => bar.classList.toggle("stuck", !en.isIntersecting && S.sticky)).observe(mark);
 
+  // the new Settings choices: what each one changes
+  const html = document.documentElement;
+  APPLY.width = v => html.dataset.width = v;
+  APPLY.motion = v => html.dataset.motion = v ? "on" : "off";
+  APPLY.tabCounts = v => html.dataset.tabcounts = v ? "on" : "off";
+  APPLY.bpTop = () => filterBig();
+  APPLY.runEvery = () => window.runEveryChanged && window.runEveryChanged();
+  APPLY.runNotify = on => {   // asking the browser's permission once, when you switch it on
+    if (on && "Notification" in window && Notification.permission === "default") Notification.requestPermission();
+  };
+  const bpHide = () => html.dataset.bphide = ["Since", "Pinned", "Newest", "Growth", "Place", "Insiders", "Kinds"]
+    .filter(k => !S["bp" + k]).map(k => k.toLowerCase()).join(" ");
+  ["Since", "Pinned", "Newest", "Growth", "Place", "Insiders", "Kinds"].forEach(k => APPLY["bp" + k] = bpHide);
   APPLY.layout = v => {
     document.documentElement.dataset.layout = v;
     layoutBlocks(); drawFolds();
@@ -228,7 +252,8 @@ START_JS = r"""
     const fromHash = HASH_AT_START;
     decorateTabs();
     if (tabsOn()) {
-      showTab(BLOCKS[fromHash] ? fromHash : S.tab, { scroll: false });
+      const first = S.startTab && S.startTab !== "last" ? S.startTab : S.tab;   // Settings → Open on
+      showTab(BLOCKS[fromHash] ? fromHash : first, { scroll: false });
       if (curTab !== "crawl" && !paused) { crawlWasPlaying = true; document.getElementById("sbPause").click(); }   // it plays when you open it
     }
   }

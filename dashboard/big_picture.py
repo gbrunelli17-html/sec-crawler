@@ -12,6 +12,7 @@ It says what happened. It never says what to do or what will happen, and it neve
 No FINRA or FRED numbers are used here, so this tab is the same on the public page.
 """
 import html
+import json
 from datetime import date, timedelta
 
 from findings import rules as fd
@@ -197,6 +198,23 @@ def kinds_coming_up(found, today=None):
             '<p class="bp-note">Counted by each finding\'s own date. A count can grow as later checks read older filings.</p>')
 
 
+def page_data(found, stats, sector_of):
+    """What the browser needs for the parts that depend on you (new since you last looked, your pinned companies):
+    every finding's key and sentence, and a line per watched company. The same numbers as the rest of the page."""
+    ranked = {p["ticker"]: p for p in ranked_companies(found, stats.get("convergence") or {})}
+    finds = [{"k": f'{f["ticker"]}|{f["rule"]}|{f["date"][:10]}', "t": f["ticker"], "s": f["sector"], "str": f["strength"],
+              "rule": fd_rule(f["rule"]), "date": nice(f["date"]), "text": f["text"], "link": f["link"]}
+             for f in sorted(found, key=lambda f: (STRENGTHS.index(f["strength"]), f["date"][:10]), reverse=False)]
+    cos = {}
+    for t, s in sector_of.items():
+        p = ranked.get(t)
+        cos[t] = {"s": s, "high": p["high"] if p else 0, "medium": p["medium"] if p else 0, "low": p["low"] if p else 0,
+                  "lined": p["lined_up"] if p else 0, "lead": p["lead"]["text"] if p else "",
+                  "leadDate": nice(p["lead"]["date"]) if p else ""}
+    # "</" can't appear inside a <script> block, so it's written as "<\/" (JSON reads it back the same)
+    return json.dumps({"findings": finds, "companies": cos}).replace("</", "<\\/")
+
+
 def render(found, stats, filings, sector_of, sector_order):
     """The whole Big picture section (a .blk is put around it by the page template)."""
     n = {s: sum(1 for f in found if f["strength"] == s) for s in STRENGTHS}
@@ -208,14 +226,20 @@ def render(found, stats, filings, sector_of, sector_order):
                + (f' Newest finding: {nice(newest)}.' if newest else ""))
     return f'''
   <div class="sec-h" id="bigPicture"><h2>Big picture</h2><p>{e(summary)}</p></div>
+  <script type="application/json" class="bp-data">{page_data(found, stats, sector_of)}</script>
   <div class="bp">
+    <section class="bp-part bp-p-since bp-since" hidden aria-label="New since you last looked"></section>
     <section class="bp-part bp-look" aria-labelledby="bpLook">
       <div class="bp-h"><h3 id="bpLook">Where to look first</h3>
         <p>Ordered by how many independent kinds of source lined up, then high findings, then medium. This is where the
           crawler found the most, not a judgement of the company or its shares.</p></div>
       {look_first(found, stats)}
     </section>
-    <section class="bp-part" aria-labelledby="bpNew">
+    <section class="bp-part bp-p-pinned" aria-labelledby="bpPins">
+      <div class="bp-h"><h3 id="bpPins">My pinned companies</h3><p>Star a company (☆) on the Companies tab to keep it here. Saved in this browser.</p></div>
+      <div class="bp-pins"></div>
+    </section>
+    <section class="bp-part bp-p-newest" aria-labelledby="bpNew">
       <div class="bp-h"><h3 id="bpNew">Newest high findings</h3></div>
       {newest_high(found)}
     </section>
@@ -224,13 +248,13 @@ def render(found, stats, filings, sector_of, sector_order):
         <p>What the saved filings add up to across all {len(sector_of)} watched companies. Numbers as reported to the SEC;
           they describe the past quarter or year.</p></div>
       <div class="bp-grid">
-        <div class="bp-panel"><h4>Revenue growth by sector</h4><p class="bp-sub">The middle company in each sector, latest quarter vs a year earlier.</p>
+        <div class="bp-panel bp-p-growth"><h4>Revenue growth by sector</h4><p class="bp-sub">The middle company in each sector, latest quarter vs a year earlier.</p>
           {sector_growth(stats, sector_order)}</div>
-        <div class="bp-panel"><h4>Next to every large company</h4><p class="bp-sub">From the SEC's frames: every company with over $1B in quarterly revenue.</p>
+        <div class="bp-panel bp-p-place"><h4>Next to every large company</h4><p class="bp-sub">From the SEC's frames: every company with over $1B in quarterly revenue.</p>
           {market_place(stats)}</div>
-        <div class="bp-panel"><h4>Insider buying and selling</h4><p class="bp-sub">Open-market trades only, last 12 months.</p>
+        <div class="bp-panel bp-p-insiders"><h4>Insider buying and selling</h4><p class="bp-sub">Open-market trades only, last 12 months.</p>
           {insiders(filings, sector_of)}</div>
-        <div class="bp-panel"><h4>Kinds of finding coming up</h4><p class="bp-sub">Which rules found the most lately.</p>
+        <div class="bp-panel bp-p-kinds"><h4>Kinds of finding coming up</h4><p class="bp-sub">Which rules found the most lately.</p>
           {kinds_coming_up(found)}</div>
       </div>
     </section>
@@ -242,6 +266,7 @@ def render(found, stats, filings, sector_of, sector_order):
 CSS = r"""
   /* ---- Big picture ---- */
   .bp { display:grid; gap:34px; }
+  .bp [hidden] { display:none !important; }   /* cards and rows set their own display, which would beat [hidden] */
   .bp-h { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 18px; margin-bottom:14px; }
   .bp-h h3 { margin:0; font-size:18px; letter-spacing:-.01em; }
   .bp-h p { margin:0; color:var(--dim); font-size:13.5px; max-width:68ch; }
@@ -299,11 +324,85 @@ CSS = r"""
   .bp-mini.bp-was i { background:var(--faint); }
   .bp-dim { color:var(--faint); }
   .bp-foot { margin:0; padding:14px 16px; border:1px dashed var(--line2); border-radius:var(--r-sm); color:var(--faint); font-size:12.5px; max-width:none; }
+  /* new since you last looked: a lit strip, the one place on the tab that asks for attention */
+  .bp-since { position:relative; border:1px solid color-mix(in srgb, var(--amber) 45%, var(--line)); border-radius:var(--r);
+              background:linear-gradient(90deg, color-mix(in srgb, var(--amber) 9%, var(--card)), var(--card) 60%); padding:14px 16px; }
+  .bp-since-h { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:8px; }
+  .bp-since-h h3 { margin:0; font-size:16px; }
+  .bp-since-h span { color:var(--dim); font-size:13px; }
+  .bp-since-h button { margin-left:auto; background:var(--text); color:var(--bg); border:0; border-radius:7px; padding:6px 12px;
+                       font:700 12.5px var(--sans); cursor:pointer; }
+  .bp-since ul { list-style:none; margin:0; padding:0; display:grid; gap:4px; }
+  .bp-since li { display:grid; grid-template-columns:64px 72px 1fr; gap:10px; align-items:baseline; font-size:13.5px; }
+  .bp-since .bp-str { font-size:11.5px; font-weight:600; color:var(--faint); }
+  .bp-since .bp-str.high { color:var(--amber); }
+  .bp-since .bp-rest { color:var(--faint); font-size:12.5px; margin-top:6px; }
+  .bp-since-none { margin:0; color:var(--faint); font-size:13px; }
+  .bp-since.quiet { border-color:var(--line); background:transparent; padding:10px 16px; }
+  .bp-pins { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:8px; }
+  .bp-pin { background:var(--card); border:1px solid var(--line); border-radius:var(--r-sm); padding:10px 12px; display:grid; gap:5px; }
+  .bp-pin header { display:flex; align-items:center; gap:8px; }
+  .bp-pin p { margin:0; font-size:13px; color:var(--dim); line-height:1.4; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+  .bp-pin small { color:var(--faint); font-size:12px; }
+  .bp-pins-none { color:var(--faint); font-size:13px; margin:0; }
   @media (max-width:760px) {
+    .bp-since li { grid-template-columns:56px 1fr; } .bp-since li span:last-child { grid-column:1 / -1; }
     .bp-feed li { grid-template-columns:1fr auto; } .bp-feed time { grid-column:1 / -1; }
     .bp-growth li { grid-template-columns:110px 1fr 56px; }
     .bp-grid { grid-template-columns:1fr; }
   }
   @media (max-width:1000px) { .bp-grid { grid-template-columns:1fr; } }
   .bp-empty { color:var(--faint); font-size:13px; }
+"""
+
+
+JS = r"""
+  // ---- Big picture: the parts that depend on you (new since you last looked, your pinned companies) ----
+  const BP = (() => { try { return JSON.parse(document.querySelector(".bp-data").textContent); } catch (e) { return null; } })();
+  const escHtml = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  // what you've seen: the findings' keys when you last pressed "Mark as seen" (kept in this browser only)
+  const SEEN_KEY = "crawler.seen";
+  function drawSince() {
+    const box = document.querySelector(".bp-since"); if (!box || !BP) return;
+    let seen = null;
+    try { seen = JSON.parse(localStorage.getItem(SEEN_KEY) || "null"); } catch (e) {}
+    if (!seen) {   // first visit: everything counts as seen, so the strip starts empty instead of listing all of them
+      seen = { at: new Date().toISOString(), keys: BP.findings.map(f => f.k) };
+      try { localStorage.setItem(SEEN_KEY, JSON.stringify(seen)); } catch (e) {}
+    }
+    const known = new Set(seen.keys), fresh = BP.findings.filter(f => !known.has(f.k));
+    window.bpNewCount = fresh.length;
+    const when = new Date(seen.at).toLocaleDateString([], { month: "short", day: "numeric" });
+    box.hidden = false;
+    box.classList.toggle("quiet", !fresh.length);   // only lit when there is something new
+    if (!fresh.length) {
+      box.innerHTML = `<p class="bp-since-none">Nothing new since you last looked (${escHtml(when)}).</p>`;
+    } else {
+      const rows = fresh.slice(0, 8).map(f => `<li data-s="${escHtml(f.s)}" data-t="${escHtml(f.t)}"><span class="bp-str ${f.str}">${f.str}</span>
+        <button class="bp-tk" data-deep data-t="${escHtml(f.t)}">${escHtml(f.t)}</button><span>${escHtml(f.text)}</span></li>`).join("");
+      box.innerHTML = `<div class="bp-since-h"><h3>${fresh.length} new since you last looked</h3><span>Marked seen ${escHtml(when)}</span>
+        <button type="button" class="bp-seen">Mark as seen</button></div><ul>${rows}</ul>`
+        + (fresh.length > 8 ? `<p class="bp-rest">and ${fresh.length - 8} more on the Findings tab.</p>` : "");
+      box.querySelector(".bp-seen").onclick = () => {
+        try { localStorage.setItem(SEEN_KEY, JSON.stringify({ at: new Date().toISOString(), keys: BP.findings.map(f => f.k) })); } catch (e) {}
+        drawSince(); tabCounts();
+      };
+    }
+  }
+  function drawPinnedBP() {
+    const box = document.querySelector(".bp-pins"); if (!box || !BP) return;
+    const pins = [...PINS].filter(t => BP.companies[t]);
+    if (!pins.length) { box.innerHTML = '<p class="bp-pins-none">No pinned companies yet.</p>'; return; }
+    box.innerHTML = pins.map(t => {
+      const c = BP.companies[t];
+      const counts = ["high", "medium", "low"].filter(s => c[s]).map(s => `<span class="bp-n bp-${s}">${c[s]} ${s}</span>`).join("");
+      return `<article class="bp-pin"><header><button class="bp-tk" data-deep data-t="${escHtml(t)}">${escHtml(t)}</button>
+        <span class="bp-sec">${escHtml(c.s)}</span><span class="bp-counts">${counts}</span></header>`
+        + (c.lead ? `<p>${escHtml(c.lead)}</p><small>${escHtml(c.leadDate)}${c.lined >= 2 ? ` · ${c.lined} kinds of source lined up` : ""}</small>`
+                  : '<p>No findings for this company right now.</p>') + "</article>";
+    }).join("");
+  }
+  const _drawPinsBP = drawPins;
+  drawPins = function () { _drawPinsBP(); drawPinnedBP(); };
+  drawSince(); drawPinnedBP();
 """

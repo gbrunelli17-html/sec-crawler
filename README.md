@@ -77,7 +77,7 @@ Press the **Run** button at the top of the page to:
 | Button | What it does |
 | --- | --- |
 | **Check now** | Reads new SEC filings for every company, then reloads the page. A few minutes. |
-| **Keep checking** | A switch: checks again every 5 minutes while the server runs. |
+| **Keep checking** | A switch: checks again every 5 minutes while the server runs (15, 30 or 60 in Settings). |
 | **Fill in news** | Asks GDELT for news counts, for up to an hour. No SEC requests. |
 | **Rebuild the page** | Works the findings out again from saved data. No internet, a few seconds. |
 | **Stop** | Stops whatever is running, like Ctrl+C. |
@@ -118,6 +118,10 @@ follows the filter. Only one tab is on screen at a time; Settings → Layout →
 on one scrolling page instead. The tabs, in order:
 
 1. **Big picture**. The summary, and the tab the page opens on:
+   - **New since you last looked**: findings that weren't there when you last pressed **Mark as seen**. The tab
+     shows how many (for example "4 new"). On your first visit everything counts as seen. Kept in your browser only.
+   - **My pinned companies**: each company you starred (☆ on the Companies tab), with its findings and the
+     strongest one.
    - **Where to look first**: the companies where the most stands out. They're ordered by how many independent
      kinds of source lined up, then by high findings, then by medium. Each card shows its strongest finding and a
      source link. With a sector picked, it shows that sector's top six.
@@ -166,7 +170,12 @@ on one scrolling page instead. The tabs, in order:
   panel, `/` jumps to the filings search box, `,` opens Settings, and `?` shows all the keys.
 - The open tab is in the address (`#filings`, `#big`), so the back button and bookmarks work, and the page
   reopens on the tab you had last.
-- **Settings**: choose which sections show and in what order, pop the findings, companies, filings, live crawl or any chart out into its own window, pin
+- **Settings** has these groups:
+  - **Tabs and layout**: tabs or one long page, which tab the page opens on, counts on the tabs, page width
+    (normal, wide or full), and animations on or off.
+  - **Big picture**: how many companies "Where to look first" shows (3 to 12), and which of its panels show.
+  - **Run panel**: how often "Keep checking" checks (5, 15, 30 or 60 minutes), and a notification when a run finishes.
+- **Settings** also lets you choose which sections show and in what order, pop the findings, companies, filings, live crawl or any chart out into its own window, pin
   companies, and turn on browser alerts for new filings. These choices are saved in your browser only.
 
 **Markdown notes.** Each check also writes one note per company with its latest findings, and one per filing
@@ -313,7 +322,7 @@ python3 sec_crawler.py --public   # a copy for a public website, without FINRA o
 python3 schedule.py install       # on a Mac: run one check every day at 7:00 by itself (status / remove too)
 python3 -m findings               # print the findings from saved data, no internet needed
 python3 readme_numbers.py         # update the numbers in "What it found" from saved data
-python3 -m unittest discover tests -v   # run the tests (355 of them, all on made-up data)
+python3 -m unittest discover tests -v   # run the tests (357 of them, all on made-up data)
 ```
 
 **`--serve`** runs a small server that only this computer can reach. It hands out the dashboard, the economy

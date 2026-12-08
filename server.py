@@ -63,6 +63,9 @@ JOBS = {
 }
 
 
+EVERY_CHOICES = {"5", "15", "30", "60"}   # minutes between checks that Settings offers
+
+
 class Runner:
     """Runs one job at a time and remembers what it printed (in memory only)."""
 
@@ -104,7 +107,9 @@ class Runner:
             self.proc.send_signal(signal.SIGINT)
             return True, "Stopping."
 
-    def set_loop(self, on):
+    def set_loop(self, on, every=None):
+        if every is not None:
+            self.every = every
         self.loop_on = on
         self.next_at = time.time() if on else 0.0   # turning it on checks right away
         return True, "Keep checking is on." if on else "Keep checking is off."
@@ -168,7 +173,10 @@ def make_handler(dashboard, port, runner=None):
             elif action == "stop":
                 ok, msg = runner.stop()
             elif action in ("loop-on", "loop-off"):
-                ok, msg = runner.set_loop(action == "loop-on")
+                # how often, from Settings: only these choices, so a bad value can't make it check every second
+                query = dict(p.split("=", 1) for p in self.path.partition("?")[2].split("&") if "=" in p)
+                every = int(query["every"]) if query.get("every") in EVERY_CHOICES else None
+                ok, msg = runner.set_loop(action == "loop-on", every)
             else:
                 return self.send(404, b"Not found", "text/plain")
             self.send(200 if ok else 409, json.dumps({"ok": ok, "message": msg}).encode(), "application/json")

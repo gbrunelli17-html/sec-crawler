@@ -151,6 +151,24 @@ class RunButtonTests(unittest.TestCase):
         s = self.wait_idle()
         self.assertFalse(s["last"]["ok"])                                    # stopped, not finished
 
+    def test_keep_checking_interval_only_takes_the_offered_choices(self):
+        runner = server.Runner(5)
+        runner.set_loop(False, 15)
+        self.assertEqual(runner.every, 15)
+        h = {"Origin": self.origin, "X-Run-Token": self.status()["token"]}
+        self.assertEqual(self.call("POST", "/api/run/loop-off?every=1", h)[0], 200)   # 1 minute isn't offered
+        self.assertEqual(self.status()["every"], 5)
+        self.assertEqual(self.call("POST", "/api/run/loop-off?every=30", h)[0], 200)
+        self.assertEqual(self.status()["every"], 30)
+        self.call("POST", "/api/run/loop-off?every=5", h)
+
+    def test_page_data_has_every_company_and_a_key_per_finding(self):
+        import json as _json
+        data = _json.loads(bp.page_data([finding("AAA", "high", 2)], {}, {"AAA": "Tech", "BBB": "Banks"}).replace("<\\/", "</"))
+        self.assertEqual(sorted(data["companies"]), ["AAA", "BBB"])
+        self.assertEqual(data["companies"]["BBB"]["high"], 0)
+        self.assertEqual(data["findings"][0]["k"], f"AAA|large_sale|{(TODAY - timedelta(days=2)).isoformat()}")
+
     def test_unknown_action_is_not_found(self):
         h = {"Origin": self.origin, "X-Run-Token": self.status()["token"]}
         self.assertEqual(self.call("POST", "/api/run/rm-rf", h)[0], 404)

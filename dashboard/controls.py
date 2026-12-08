@@ -116,7 +116,7 @@ JS = r"""
         : st.last ? `Last ${NAMES[st.last.job]} ${st.last.ok ? "finished" : "stopped"} at ${clock(st.last.ended)}.` : "Nothing run since the server started.";
       if (st.loop && !st.running && st.next_at) line += ` Next check in ${ago(st.next_at - st.now)}.`;
       status.innerHTML = line;
-      document.getElementById("runEvery").textContent = `Checks again every ${st.every} minutes while this server is running.`;
+      document.getElementById("runEvery").textContent = `Checks again every ${st.loop ? st.every : every()} minutes while this server is running. Change it in Settings.`;
       loopBox.checked = st.loop;
       panel.querySelectorAll("[data-job]").forEach(b => { b.disabled = !!st.running; b.classList.toggle("busy", st.running === b.dataset.job); });
       const live = document.getElementById("runLive");
@@ -135,6 +135,7 @@ JS = r"""
       try { st = await (await fetch("/api/run", { cache: "no-store" })).json(); } catch (e) { st = null; }
       draw();
       // a job that rewrites the page just ended: load the new page (the open tab and filters come back)
+      if (st && wasRunning && !st.running && st.last && st.last.ended !== seenEnd) notifyDone(st.last);
       if (st && wasRunning && !st.running && st.last && st.last.ended !== seenEnd && st.last.ok && st.last.job !== "news") {
         status.innerHTML = "<b>Done.</b> Loading the new page…";
         setTimeout(() => location.reload(), 900); return;
@@ -142,6 +143,13 @@ JS = r"""
       if (st && st.last) seenEnd = seenEnd ?? st.last.ended;
       wasRunning = st && st.running;
       timer = setTimeout(poll, st && (st.running || !panel.hidden) ? 1500 : 8000);
+    }
+
+    // Settings → "Notify me when a run finishes"
+    function notifyDone(last) {
+      if (!(window.SETTINGS || {}).runNotify || !("Notification" in window) || Notification.permission !== "granted") return;
+      const what = { check: "Check", news: "News fill-in", rebuild: "Rebuild" }[last.job] || "Run";
+      new Notification(`${what} ${last.ok ? "finished" : "stopped"}`, { body: (st.lines.slice(-1)[0] || "").slice(0, 140), tag: "crawler-run" });
     }
 
     async function send(action) {
@@ -160,7 +168,10 @@ JS = r"""
     btn.onclick = () => open(panel.hidden);
     document.getElementById("runX").onclick = () => { open(false); btn.focus(); };
     panel.querySelectorAll("[data-job]").forEach(b => b.onclick = () => send(b.dataset.job));
-    loopBox.onchange = () => send(loopBox.checked ? "loop-on" : "loop-off");
+    const every = () => +((window.SETTINGS || {}).runEvery) || 5;   // Settings → Run panel
+    loopBox.onchange = () => send(loopBox.checked ? `loop-on?every=${every()}` : "loop-off");
+    // a new interval in Settings takes effect right away if Keep checking is on
+    window.runEveryChanged = () => { if (st && st.loop) send(`loop-on?every=${every()}`); };
     document.getElementById("runStop").onclick = () => send("stop");
     document.addEventListener("keydown", ev => {
       if (ev.key === "Escape" && !panel.hidden) { open(false); btn.focus(); }
