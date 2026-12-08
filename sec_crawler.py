@@ -149,6 +149,17 @@ METRICS = [
     ("Cash", ["CashAndCashEquivalentsAtCarryingValue"], "USD", "instant"),
 ]
 
+# The lines some findings rest on (inventory, receivables, ...), read the same way but kept apart from "numbers",
+# which feed the filings list and the revenue rules. The tags match sources/xbrl_series.py, so the spider checks the
+# same values the accounting checks use.
+EVIDENCE_METRICS = [
+    ("Inventory", ["InventoryNet"], "USD", "instant"),
+    ("Receivables", ["AccountsReceivableNetCurrent", "ReceivablesNetCurrent"], "USD", "instant"),
+    ("Gross profit", ["GrossProfit"], "USD", "flow"),
+    ("Diluted shares", ["WeightedAverageNumberOfDilutedSharesOutstanding"], "shares", "flow"),
+    ("Long-term debt", ["LongTermDebt", "LongTermDebtNoncurrent", "LongTermDebtAndCapitalLeaseObligations"], "USD", "instant"),
+]
+
 TX_CODES = {"P": ("Buy", "buy"), "S": ("Sale", "sale"), "A": ("Stock grant", "other"),
             "M": ("Option exercise", "other"), "F": ("Shares withheld for taxes", "other"),
             "G": ("Gift", "other"), "C": ("Conversion", "other"), "D": ("Returned to company", "other")}
@@ -291,12 +302,12 @@ def days_between(a, b):
     return (date.fromisoformat(b) - date.fromisoformat(a)).days
 
 
-def read_numbers(f, facts):
-    """Before -> Now numbers for a 10-Q / 10-K, from the XBRL data the company tagged."""
+def read_numbers(f, facts, metrics=None):
+    """Before -> Now numbers for a 10-Q / 10-K, from the XBRL data the company tagged (METRICS unless told otherwise)."""
     want = (70, 110) if f["form"] == "10-Q" else (340, 380)
     gaap = facts.get("facts", {}).get("us-gaap", {})
     out = []
-    for label, concepts, unit, kind in METRICS:
+    for label, concepts, unit, kind in (metrics or METRICS):
         for concept in concepts:
             rows = gaap.get(concept, {}).get("units", {}).get(unit, [])
             if kind == "flow":
@@ -762,6 +773,13 @@ def run_check(ciks):
                 f["cik"] = cik
                 if f["accession"] in known and known[f["accession"]].get("read"):
                     old_f = known[f["accession"]]
+                    if old_f["form"] in ("10-Q", "10-K") and "evidence_numbers" not in old_f and doc_due(old_f):
+                        try:   # a report saved before evidence lines existed: get them before its document is re-read
+                            if facts is None:
+                                facts = get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json").json()
+                            old_f["evidence_numbers"] = read_numbers(old_f, facts, EVIDENCE_METRICS)
+                        except Exception as e:   # the document is still read, just without the evidence lines
+                            print(f"  couldn't get {ticker}'s evidence numbers: {e}")
                     fetch_document(old_f)   # older saved filings may not have their text read yet
                     continue
                 f["new"] = not first_run and f["accession"] not in known and f["form"] in known_forms
@@ -770,6 +788,7 @@ def run_check(ciks):
                         if facts is None:
                             facts = get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json").json()
                         f["numbers"] = read_numbers(f, facts)
+                        f["evidence_numbers"] = read_numbers(f, facts, EVIDENCE_METRICS)
                     elif f["form"] == "4":
                         f["insider"] = read_form4(f); f["f4v"] = F4_VERSION
                     elif f["form"] == "144":

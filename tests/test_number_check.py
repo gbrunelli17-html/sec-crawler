@@ -102,5 +102,23 @@ class FindHitsTests(unittest.TestCase):
         self.assertTrue(ni["check_note"])
 
 
+class EvidenceLinesTests(unittest.TestCase):
+    def test_inventory_line_is_found_and_checked(self):
+        from unittest import mock
+        html = ("<html><body><p>(In millions)</p><p>Total net sales 102,466 94,930</p>"
+                "<p>Inventories 5,718 7,286</p></body></html>")
+
+        class Reply:
+            text = html
+        f = {"form": "10-Q", "link": "https://www.sec.gov/r.htm",
+             "numbers": [{"label": "Revenue", "now": 102_466_000_000, "unit": "USD"}],
+             "evidence_numbers": [{"label": "Inventory", "now": 5_718_000_000, "unit": "USD"}]}
+        with mock.patch.object(sd, "get_document", return_value=Reply()):
+            out = sd.read_document(f)
+        inv = next(h for h in out["hits"] if h["word"] == "Inventory")
+        self.assertTrue(inv["verified"])
+        self.assertIn("Inventory", out["asked"])
+
+
 if __name__ == "__main__":
     unittest.main()

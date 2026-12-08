@@ -36,12 +36,20 @@ DOC_TERMS = {
     "Revenue under contract, not yet delivered": ["remaining performance obligation"],
     "Cash": ["cash and cash equivalents"],
     "Share repurchases": ["repurchase", "repurchased", "buyback"],
+    # evidence lines (EVIDENCE_METRICS in sec_crawler.py): what some findings rest on
+    "Inventory": ["inventories", "inventory"],
+    "Receivables": ["accounts receivable", "receivables"],
+    "Gross profit": ["gross margin", "gross profit"],
+    "Diluted shares": ["diluted"],
+    "Long-term debt": ["long-term debt", "term debt"],
+    "Impairment": ["impairment"],
 }
 BLOCK_TAGS = {"p", "div", "tr", "br", "li", "h1", "h2", "h3", "h4", "h5", "h6", "table", "section"}
 VOID_TAGS = {"br", "hr", "img", "meta", "link", "input", "col", "area", "base", "wbr"}
 
 
-NUMBER_CHECK_V = 2   # 2: the document's stated scale and real rounding (was: any of 3 scales, 0.5%, sign ignored).
+NUMBER_CHECK_V = 3   # 2: the document's stated scale and real rounding (was: any of 3 scales, 0.5%, sign ignored).
+                     # 3: also finds the evidence lines (inventory, receivables, gross profit, diluted shares, debt).
                      # Bump to re-read saved 10-Q/10-K documents with a new number check.
 DOC_VERSION = 3   # bump to re-read filings whose text couldn't be read before (3: Form 4s and older filings too)
 F4_RETRY = 1   # bump to give Form 4s that couldn't be read another try with an improved reader
@@ -209,9 +217,10 @@ def read_document(f):
         return None
     wanted = []   # (word, terms, value, unit)
     if f["form"] in ("10-Q", "10-K"):
-        for n in f.get("numbers") or []:
+        for n in (f.get("numbers") or []) + (f.get("evidence_numbers") or []):
             wanted.append((n["label"], DOC_TERMS.get(n["label"], [n["label"].lower()]), n["now"], n["unit"]))
         wanted.append(("Share repurchases", DOC_TERMS["Share repurchases"], None, None))
+        wanted.append(("Impairment", DOC_TERMS["Impairment"], None, None))   # quoted, not checked: the charge is year-to-date
     else:   # 8-K: find each item heading
         for c in [c.strip() for c in (f.get("items") or "").split(",") if c.strip()]:
             wanted.append((f"Item {c}", [f"item {c}"], None, None))
