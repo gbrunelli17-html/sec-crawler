@@ -9,7 +9,7 @@ sec_crawler.py pastes these strings into the page template.
 # don't visibly jump after the page loads.
 HEAD_JS = r"""<script>
   window.SETTING_DEFAULTS = {
-    order: ["findings", "tape", "crawl", "read", "companies", "filings", "coverage"],   // section order, top to bottom
+    order: ["big", "findings", "tape", "crawl", "read", "companies", "filings", "coverage"],   // section order, top to bottom
     hidden: [],                // sections switched off
     textSize: "m",             // s / m / l
     density: "roomy",          // roomy / compact
@@ -30,7 +30,9 @@ HEAD_JS = r"""<script>
     chartCols: "auto",         // overview charts per row: auto / 1 / 2 / 3
     popOnTop: false,           // new pop-outs float above other apps (Chrome/Edge, one at a time)
     notify: false,             // a system notification when new filings arrive
-    notifyPinned: false        // ...only for pinned companies
+    notifyPinned: false,       // ...only for pinned companies
+    layout: "tabs",            // tabs (one section at a time) / page (one long scroll)
+    tab: "big"                 // the tab that was open last
   };
   window.SETTINGS = (() => {
     const d = JSON.parse(JSON.stringify(SETTING_DEFAULTS));
@@ -43,6 +45,7 @@ HEAD_JS = r"""<script>
   document.documentElement.dataset.hero = SETTINGS.hero ? "on" : "off";
   document.documentElement.dataset.charts = SETTINGS.charts ? "on" : "off";
   document.documentElement.dataset.cols = SETTINGS.chartCols;
+  document.documentElement.dataset.layout = SETTINGS.layout;
 </script>"""
 
 BUTTON_HTML = '<button class="set-btn" id="setBtn" aria-haspopup="dialog" aria-controls="setPanel" title="Settings (,)"><span class="gear" aria-hidden="true"></span>Settings</button>'
@@ -77,6 +80,7 @@ PANEL_HTML = f"""
   </section>
 
   <section class="set-grp"><h3>Display</h3>
+    {seg("layout", "Layout", [("tabs", "Tabs"), ("page", "One long page")])}
     {seg("textSize", "Text size", [("s", "Small"), ("m", "Normal"), ("l", "Large")])}
     {seg("density", "Spacing", [("roomy", "Roomy"), ("compact", "Compact")])}
     {toggle("sticky", "Keep the section bar on screen")}
@@ -319,8 +323,8 @@ CSS = r"""
 JS = r"""
   // ---- settings: apply the saved choices and keep them in step with the drawer ----
   const S = window.SETTINGS;
-  const BLOCKS = { findings: "Findings", tape: "Tape", crawl: "Live crawl", read: "Read a document", companies: "Companies", filings: "Filings", coverage: "Coverage" };
-  const ANCHOR = { findings: "#findings", tape: "#tapeSec", crawl: "#stageWrap", read: "#readDoc", companies: "#companies", filings: "#filingsSec", coverage: "#coverageSec" };
+  const BLOCKS = { big: "Big picture", findings: "Findings", tape: "Tape", crawl: "Live crawl", read: "Read a document", companies: "Companies", filings: "Filings", coverage: "Coverage" };
+  const ANCHOR = { big: "#bigPicture", findings: "#findings", tape: "#tapeSec", crawl: "#stageWrap", read: "#readDoc", companies: "#companies", filings: "#filingsSec", coverage: "#coverageSec" };
   const saveSettings = () => { try { localStorage.setItem("crawler.settings", JSON.stringify(S)); } catch (e) {} };
   // tidy what was saved: only sections this page has, each once, and every section somewhere in the order;
   // and only pins for companies still on the watch list (the list in sec_crawler.py can change)
@@ -417,7 +421,7 @@ JS = r"""
   const PRESETS = {
     full: {},
     daily: { hero: false, charts: false, density: "compact", folded: ["crawl", "read"], findFirst: 12, coView: "compact", rows: 100 },
-    watch: { order: ["companies", "findings", "filings", "crawl", "read"], coSort: "findings", coView: "compact", hidden: ["read"], folded: ["crawl"], charts: false },
+    watch: { order: ["companies", "big", "findings", "filings", "crawl", "read"], coSort: "findings", coView: "compact", hidden: ["read"], folded: ["crawl"], charts: false },
   };
   $$("[data-preset]").forEach(b => b.onclick = () => { applyAll(PRESETS[b.dataset.preset]); document.getElementById("presetMsg").textContent = (`Using "${b.querySelector("b").textContent}". Change anything below to fine-tune it.`); });
   document.getElementById("setReset").onclick = () => { applyAll({}); setMsg("Back to the defaults. Pins and alerts kept."); };
@@ -838,6 +842,7 @@ JS = r"""
     n.onclick = () => { window.focus(); setNewOnly(true); goTo("filings"); n.close(); };
   }
 
+__TABS_JS__
   // start-up: put things where the settings say
   arrangeCompanies();
   layoutBlocks();
@@ -849,4 +854,10 @@ JS = r"""
   if (S.speed !== 1) APPLY.speed(S.speed);
   if (S.colors !== "lime") APPLY.colors(S.colors);
   if (!S.autoplay && !paused) document.getElementById("sbPause").click();
+__TABS_START__
 """
+
+# the tabs (dashboard/tabs.py) share this file's names, so their code goes inside this file's CSS and JS
+from dashboard import tabs as _tabs   # noqa: E402
+CSS = CSS + _tabs.CSS
+JS = JS.replace("__TABS_JS__", _tabs.JS).replace("__TABS_START__", _tabs.START_JS)

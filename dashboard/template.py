@@ -276,7 +276,7 @@ __SETTINGS_CSS__
 </style></head>
 <body><div class="wrap">
   <header class="top">
-    <div class="brand-row"><div class="logo"><span class="logo-mark" aria-hidden="true"></span>Crawler</div><div class="top-right"><div class="meta">__UPDATED__</div>__CMD_BTN__ __SETTINGS_BTN__</div></div>
+    <div class="brand-row"><div class="logo"><span class="logo-mark" aria-hidden="true"></span>Crawler</div><div class="top-right"><div class="meta">__UPDATED__</div>__RUN_BTN__ __CMD_BTN__ __SETTINGS_BTN__</div></div>
     <div class="hero">
       <div><h1>__HEADLINE__</h1>
         <p class="lede">From SEC filings, insider trades and public market data. Each finding says what happened and how strong the signal is, never why or what to do.</p></div>
@@ -294,6 +294,10 @@ __SETTINGS_CSS__
   </div>
 
   <div id="blocks">   <!-- each .blk is one section; Settings can hide them or change their order -->
+  <div class="blk" data-blk="big">
+  __BIG_PICTURE__
+  </div>
+
   <div class="blk" data-blk="findings">
   __FINDINGS__
   </div>
@@ -371,6 +375,7 @@ __SETTINGS_CSS__
   <footer>Data from SEC EDGAR, FINRA and GDELT. Open a filing for details, or use "source" to check a number on SEC.gov. Deadlines are estimates. Not investment advice.</footer>
 </div>
 __SETTINGS_PANEL__
+__RUN_PANEL__
 __CMD_HTML__
 <script>
   let t = "ALL", f = "ALL", sct = "ALL", q = "", newOnly = false;   // ticker, form type, sector, search words, only new filings

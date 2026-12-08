@@ -47,6 +47,8 @@ from findings import rules as findings   # the rules that spot what stands out (
 from findings import alerts as finding_alerts   # a Mac notification for new high-strength findings
 from findings import log as findings_log   # an append-only record of when findings first appeared
 from dashboard import view as findings_view   # draws them on the dashboard (dashboard/view.py)
+from dashboard import controls                     # the Run button and panel (dashboard/controls.py)
+from dashboard import big_picture                  # the Big picture tab (dashboard/big_picture.py)
 from dashboard import settings as dashboard_settings   # the Settings drawer and pop-out windows (dashboard/settings.py)
 from dashboard import tape as tape_view, heatmap as heatmap_view, coverage as coverage_view, command_bar
 from dashboard.template import TEMPLATE   # the page itself (dashboard/template.py)
@@ -1380,6 +1382,11 @@ def write_dashboard(filings, companies, updating=False, public=False):
     except Exception as ex:
         print(f"Couldn't draw the insider tape: {ex}")
         tape_html = f'<p class="muted">Couldn\'t draw the insider tape: {e(str(ex))}</p>'
+    try:   # the Big picture tab: a summary of everything above (dashboard/big_picture.py)
+        big_html = big_picture.render(found, fstats, filings, sector_of, list(SECTORS))
+    except Exception as ex:
+        print(f"Couldn't draw the Big picture: {ex}")
+        big_html = f'<div class="sec-h" id="bigPicture"><h2>Big picture</h2><p class="muted">Couldn\'t draw it: {e(str(ex))}</p></div>'
     try:
         coverage_html = coverage_view.coverage(filings, companies, outside_data(public), public,
                                                {"4": KEEP_PER_COMPANY, "144": KEEP_144, "13": KEEP_13})
@@ -1465,10 +1472,13 @@ def write_dashboard(filings, companies, updating=False, public=False):
             .replace("__FORMCHIPS__", form_chips)
             .replace("__STAGE__", json.dumps(stage).replace("</", "<\\/"))
             .replace("__FINDINGS_CSS__", findings_view.CSS)
-            .replace("__PANELS_CSS__", tape_view.CSS + heatmap_view.CSS + coverage_view.CSS + command_bar.CSS)
+            .replace("__PANELS_CSS__", tape_view.CSS + big_picture.CSS + ("" if public else controls.CSS) + heatmap_view.CSS + coverage_view.CSS + command_bar.CSS)
+            .replace("__RUN_BTN__", "" if public else controls.BUTTON_HTML)    # the public page can't run anything
+            .replace("__RUN_PANEL__", "" if public else controls.PANEL_HTML)
             .replace("__CMD_BTN__", command_bar.CMD_BTN)
             .replace("__CMD_HTML__", command_bar.CMD_HTML)
             .replace("__TAPE__", tape_html)
+            .replace("__BIG_PICTURE__", big_html)
             .replace("__COVERAGE__", coverage_html)
             .replace("__SETTINGS_HEAD__", dashboard_settings.HEAD_JS)
             .replace("__SETTINGS_BTN__", dashboard_settings.BUTTON_HTML)
@@ -1476,7 +1486,7 @@ def write_dashboard(filings, companies, updating=False, public=False):
             .replace("__SETTINGS_JS__", dashboard_settings.JS)
             .replace("__SETTINGS_PANEL__", dashboard_settings.PANEL_HTML)
             .replace("__FINDINGS__", findings_html)
-            .replace("__FINDINGS_JS__", findings_view.JS.replace("__FDOCS__", json.dumps(fdocs).replace("</", "<\\/")) + tape_view.JS + command_bar.JS)
+            .replace("__FINDINGS_JS__", findings_view.JS.replace("__FDOCS__", json.dumps(fdocs).replace("</", "<\\/")) + tape_view.JS + command_bar.JS + ("" if public else controls.JS))
             .replace("__ROWS__", "".join(rows) or '<div class="empty">No filings yet.</div>'))
     if public:
         page = page.replace("Data from SEC EDGAR, FINRA and GDELT.", 'Data from <a href="https://www.sec.gov/search-filings/edgar-application-programming-interfaces">SEC EDGAR</a> and '
@@ -1502,17 +1512,13 @@ def serve():
     saved = json.loads(DATA_FILE.read_text()) if DATA_FILE.exists() else None
     if not saved:
         raise SystemExit("Nothing saved yet: run python3 sec_crawler.py once first.")
-    write_dashboard(saved["filings"], {t: saved["companies"][t] for t in TICKERS if t in saved["companies"]},
-                    updating="--loop" in sys.argv)
-    url = server.start(DASHBOARD)
+    write_dashboard(saved["filings"], {t: saved["companies"][t] for t in TICKERS if t in saved["companies"]})
+    # the page's Run buttons do the checking now; --loop just starts "Keep checking" switched on
+    url = server.start(DASHBOARD, CHECK_EVERY_MINUTES, loop="--loop" in sys.argv)
     print(f"Dashboard: {url}  (only this computer can open it; Ctrl+C stops it)")
+    print("Use the Run button at the top of the page to check, keep checking, or fill in news.")
     webbrowser.open(url)
     try:
-        if "--loop" in sys.argv:
-            ciks = get_ciks(TICKERS)
-            while True:   # the page reloads itself after each check
-                check(ciks)
-                time.sleep(CHECK_EVERY_MINUTES * 60)
         while True:
             time.sleep(3600)
     except KeyboardInterrupt:
@@ -1538,6 +1544,13 @@ if __name__ == "__main__" and "--daily" in sys.argv:
     # the scheduled run (schedule.py): one check, no browser window; its output goes to logs/daily.log
     print(f"\n==== Daily check, {datetime.now():%Y-%m-%d %H:%M} ====")
     check(get_ciks(TICKERS))
+    sys.exit()
+
+if __name__ == "__main__" and "--rebuild" in sys.argv:
+    # the page again from saved data, findings worked out fresh (no SEC requests); the Run panel's "Rebuild" button
+    saved = json.loads(DATA_FILE.read_text())
+    write_dashboard(saved["filings"], {t: saved["companies"][t] for t in TICKERS if t in saved["companies"]})
+    print(f"Rebuilt {DASHBOARD.name} from saved data: {len(saved['filings'])} filings.")
     sys.exit()
 
 if __name__ == "__main__" and "--news" in sys.argv:
