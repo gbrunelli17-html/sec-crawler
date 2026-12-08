@@ -10,7 +10,7 @@ finds what stands out, shows it on `dashboard.html`, and exports Markdown notes.
 - `server.py`: `--serve`, the local server (127.0.0.1 only) that serves the dashboard and fresh FRED numbers
 - `notes.py`: the Markdown notes export (folder from `NOTES_FOLDER` in `.env`); borrows helpers from `sec_crawler.py`
 - `findings/`: `rules.py` (filing/insider rules, rarity, `build_findings`), `accounting.py` (quarterly checks),
-  `convergence.py` (independent kinds of source lining up; runs last), `__main__.py` (`python3 -m findings`)
+  `convergence.py` (independent kinds of source lining up; runs last), `alerts.py` (Mac notification for new high findings), `__main__.py` (`python3 -m findings`)
 - `dashboard/`: `template.py` (the page: HTML/CSS/JS, spider, live crawl), `view.py` (every chart, overview cards,
   company deep-dives), `settings.py` (Settings drawer, pop-outs, pins, folding, filings search; browser-only,
   choices live in localStorage)

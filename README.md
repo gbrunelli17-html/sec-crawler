@@ -168,6 +168,7 @@ Any notes app can open them. When it updates a company note, it only changes the
 - [x] Read the Form 4s laid out differently (the older layout Tesla, Deere and Lockheed use)
 - [x] Run one check every day by itself, never two at once
 - [x] Keep the company list in a plain text file (`watchlist.txt`)
+- [x] A Mac notification when a new high-strength finding turns up
 - [ ] Fill in news for every company (GDELT often turns requests away, so it fills in slowly; `--news` catches up)
 - [x] Economy data from FRED, fetched fresh each time through a local server and never saved
 
@@ -225,6 +226,7 @@ sec-crawler/
 │   ├── rules.py               # insider and filing rules, how rare each finding is, the findings list
 │   ├── accounting.py          # checks on quarterly numbers
 │   ├── convergence.py         # spotting independent sources lining up (runs last)
+│   ├── alerts.py              # a Mac notification for new high-strength findings
 │   └── __main__.py            # python3 -m findings: print the findings
 ├── dashboard/                 # the page you look at
 │   ├── template.py            # the page itself: layout, styles, the spider and the live crawl
@@ -237,7 +239,7 @@ sec-crawler/
 │   ├── shorts.py              # short volume from FINRA
 │   ├── macro.py               # economy numbers from FRED (in memory only)
 │   └── frames.py              # one number for every company: where the watched ones sit among all large ones
-├── tests/                     # 205 tests, all on made-up data
+├── tests/                     # 211 tests, all on made-up data
 ├── docs/
 │   ├── plan-next-stages.md    # the plan, and what was checked about each data source
 │   ├── archive/               # older planning notes, kept for the record
@@ -295,6 +297,10 @@ the `--serve` page starts with its own.
 what it prints goes to `logs/daily.log`. Pick another time with `python3 schedule.py install 6:30`, check on it with
 `python3 schedule.py status`, and stop it with `python3 schedule.py remove`. Two checks never ask the SEC at the
 same time: if one is already running, the other skips.
+
+**Alerts (Mac):** when a check finds a high-strength finding that wasn't there the check before, a notification
+pops up with the company and what happened. The first check ever sends none. Turn them off with `ALERTS=off` in `.env`.
+If none appear, allow notifications for "Script Editor" in System Settings → Notifications.
 
 **Changing the companies:** edit `watchlist.txt`. A `[Sector]` line starts a group, then one ticker per line.
 For a company the news search doesn't know yet, add its name: `ABNB = Airbnb`. Only companies that file 10-Qs and

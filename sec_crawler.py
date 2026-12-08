@@ -44,6 +44,7 @@ import watchlist  # reads watchlist.txt, the companies to watch
 
 sys.modules.setdefault("sec_crawler", sys.modules[__name__])   # see notes.py: one copy of this file, not two
 from findings import rules as findings   # the rules that spot what stands out (findings/rules.py)
+from findings import alerts as finding_alerts   # a Mac notification for new high-strength findings
 from dashboard import view as findings_view   # draws them on the dashboard (dashboard/view.py)
 from dashboard import settings as dashboard_settings   # the Settings drawer and pop-out windows (dashboard/settings.py)
 from dashboard.template import TEMPLATE   # the page itself (dashboard/template.py)
@@ -628,6 +629,9 @@ def run_check(ciks):
         print(f"Couldn't get SEC frames: {e}")
     try:   # findings are extra; if they break, the dashboard and notes still get made
         found, stats = findings.build_findings(filings, SECTOR_OF, FLAGGED_8K, companies, news=news, shorts=shorts, frames=frames)
+        # before saving over the old findings: alert about high-strength ones that weren't there last time
+        old = json.loads(FINDINGS_FILE.read_text())["findings"] if FINDINGS_FILE.exists() else None
+        finding_alerts.alert_new(old, found)
         FINDINGS_FILE.write_text(json.dumps({"findings": found, "sector_stats": stats}, indent=1))
         counts = {s: sum(1 for x in found if x["strength"] == s) for s in ("high", "medium", "low")}
         print(f"Findings: {len(found)} ({counts['high']} high, {counts['medium']} medium, {counts['low']} low). "
