@@ -21,13 +21,13 @@ CSS = r"""
                box-shadow:inset 0 1px 0 rgba(255,255,255,.06), 0 1px 0 rgba(0,0,0,.4), 0 4px 12px -4px rgba(0,0,0,.55); }
   /* the lit frame: the same amber cell as the logo, on the open tab only */
   .jump a.on::before { content:""; position:absolute; left:5px; top:5px; width:5px; height:4px; border-radius:1px;
-                       background:var(--amber); box-shadow:0 0 6px color-mix(in srgb, var(--amber) 70%, transparent); }
+                       background:var(--lit); box-shadow:0 0 6px color-mix(in srgb, var(--lit) 70%, transparent); }
   .jump a:focus-visible { outline:2px solid var(--act); outline-offset:1px; }
   .tab-n { min-width:20px; padding:0 6px; border-radius:999px; text-align:center; font:600 11.5px/18px var(--sans);
            font-variant-numeric:tabular-nums; color:var(--faint); background:color-mix(in srgb, var(--line) 75%, transparent);
            transition:color .15s, background-color .15s; }
   .jump a.on .tab-n { color:var(--text); background:var(--line2); }
-  .tab-n.new, .jump a.on .tab-n.new { color:#20160a; background:var(--amber); }
+  .tab-n.new, .jump a.on .tab-n.new { color:#14100a; background:var(--lit); }
   .tab-n:empty { display:none; }
   /* the strip gets its own row; the sector chips sit on the row under it */
   .filterbar .jump { flex:0 1 auto; max-width:100%; }

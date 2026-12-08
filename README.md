@@ -170,6 +170,9 @@ on one scrolling page instead. The tabs, in order:
   panel, `/` jumps to the filings search box, `,` opens Settings, and `?` shows all the keys.
 - The open tab is in the address (`#filings`, `#big`), so the back button and bookmarks work, and the page
   reopens on the tab you had last.
+- **Colors** (top bar, or `T`): 10 themes (Microfiche, Midnight, Slate, Ocean, Forest, Plum, Oxblood, Espresso,
+  Graphite, Ink) and 7 highlight colours for the lit tab, focus rings and "new" badges. Hover to preview, or press
+  **Surprise me**. Buys stay teal, sales orange and high findings amber in every theme. Pop-out windows follow it.
 - **Settings** has these groups:
   - **Tabs and layout**: tabs or one long page, which tab the page opens on, counts on the tabs, page width
     (normal, wide or full), and animations on or off.
@@ -389,6 +392,7 @@ sec-crawler/
 │   ├── tabs.py                # one section on screen at a time, the tab strip and its counts
 │   ├── big_picture.py         # the Big picture tab: where to look first, and across the market
 │   ├── controls.py            # the Run button and panel (asks server.py to run a check)
+│   ├── themes.py              # colour themes and the Colors button
 │   ├── tape.py                # the insider tape
 │   ├── heatmap.py             # findings by week, per company
 │   ├── coverage.py            # what each source has saved

@@ -42,9 +42,9 @@ CSS = r"""
   .run-btn { display:inline-flex; align-items:center; gap:8px; background:var(--text); color:var(--bg); border:0; border-radius:8px;
              padding:6px 13px 6px 11px; font:700 13px var(--sans); cursor:pointer; transition:transform .1s; }
   .run-btn:active { transform:translateY(1px); }
-  .run-btn:focus-visible { outline:2px solid var(--amber); outline-offset:2px; }
+  .run-btn:focus-visible { outline:2px solid var(--lit); outline-offset:2px; }
   .run-dot { width:8px; height:8px; border-radius:50%; background:var(--faint); box-shadow:0 0 0 2px color-mix(in srgb, var(--bg) 25%, transparent); }
-  .run-btn[data-state=running] .run-dot { background:var(--amber); animation:run-pulse 1.2s ease-in-out infinite; }
+  .run-btn[data-state=running] .run-dot { background:var(--lit); animation:run-pulse 1.2s ease-in-out infinite; }
   .run-btn[data-state=loop] .run-dot { background:var(--accent); }
   .run-btn[data-state=off] .run-dot { background:transparent; border:1.5px solid var(--faint); }
   @keyframes run-pulse { 50% { opacity:.35; } }
@@ -64,11 +64,11 @@ CSS = r"""
   .run-act b { font-size:14px; }
   .run-act span, .run-act > span > span { color:var(--faint); font-size:12.5px; line-height:1.4; }
   .run-act:hover:not(:disabled) { border-color:var(--faint); }
-  .run-act:focus-visible { outline:2px solid var(--amber); outline-offset:1px; }
+  .run-act:focus-visible { outline:2px solid var(--lit); outline-offset:1px; }
   .run-act:disabled { opacity:.45; cursor:not-allowed; }
   .run-act.run-main { background:var(--card2); border-color:var(--faint); }
-  .run-act.busy { border-color:var(--amber); }
-  .run-act.busy b::after { content:" · running"; color:var(--amber); font-weight:600; }
+  .run-act.busy { border-color:var(--lit); }
+  .run-act.busy b::after { content:" · running"; color:var(--lit); font-weight:600; }
   /* the loop switch: the same look as the Settings toggles */
   .run-loop { flex-direction:row; align-items:center; justify-content:space-between; gap:12px; }
   .run-loop > span { display:flex; flex-direction:column; gap:3px; }
@@ -78,7 +78,7 @@ CSS = r"""
   .run-loop i::after { content:""; position:absolute; left:3px; top:3px; width:14px; height:14px; border-radius:50%; background:var(--text); transition:transform .15s; }
   .run-loop input:checked + i { background:var(--accent); }
   .run-loop input:checked + i::after { transform:translateX(16px); }
-  .run-loop input:focus-visible + i { outline:2px solid var(--amber); outline-offset:2px; }
+  .run-loop input:focus-visible + i { outline:2px solid var(--lit); outline-offset:2px; }
   .run-live { margin-top:14px; border:1px solid var(--line); border-radius:var(--r-sm); overflow:hidden; }
   .run-live-h { display:flex; align-items:center; gap:10px; padding:8px 10px 8px 12px; background:var(--card2); font-size:13px; font-weight:600; }
   .run-time { color:var(--faint); font-weight:500; font-variant-numeric:tabular-nums; }

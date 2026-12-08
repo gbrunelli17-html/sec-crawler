@@ -41,7 +41,9 @@ HEAD_JS = r"""<script>
     bpSince: true,             // Big picture: "new since you last looked"
     bpPinned: true, bpNewest: true, bpGrowth: true, bpPlace: true, bpInsiders: true, bpKinds: true,   // its panels
     runEvery: 5,               // Run panel: minutes between checks when "Keep checking" is on
-    runNotify: false           // Run panel: a notification when a run finishes
+    runNotify: false,          // Run panel: a notification when a run finishes
+    theme: "microfiche",       // colour theme (dashboard/themes.py)
+    lit: "amber"               // highlight colour: the open tab's lamp, focus rings, "new" badges
   };
   window.SETTINGS = (() => {
     const d = JSON.parse(JSON.stringify(SETTING_DEFAULTS));
@@ -61,6 +63,7 @@ HEAD_JS = r"""<script>
   // Big picture panels you switched off, as one list the CSS can match ("growth insiders")
   document.documentElement.dataset.bphide = ["Since", "Pinned", "Newest", "Growth", "Place", "Insiders", "Kinds"]
     .filter(k => !SETTINGS["bp" + k]).map(k => k.toLowerCase()).join(" ");
+__THEMES_HEAD__
 </script>"""
 
 BUTTON_HTML = '<button class="set-btn" id="setBtn" aria-haspopup="dialog" aria-controls="setPanel" title="Settings (,)"><span class="gear" aria-hidden="true"></span>Settings</button>'
@@ -94,6 +97,7 @@ PANEL_HTML = f"""
     <ol class="set-secs" id="setSecs"></ol>
   </section>
 
+__THEMES_SETTINGS__
   <section class="set-grp"><h3>Tabs and layout</h3>
     {seg("layout", "Layout", [("tabs", "Tabs"), ("page", "One long page")])}
     {seg("startTab", "Open on", [("last", "Last tab"), ("big", "Big picture"), ("findings", "Findings"), ("filings", "Filings")])}
@@ -168,6 +172,7 @@ PANEL_HTML = f"""
       <dt><kbd>1</kbd>–<kbd>8</kbd></dt><dd>Open a tab (or jump to a section), in the order shown</dd>
       <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Next or previous tab, when a tab has focus</dd>
       <dt><kbd>R</kbd></dt><dd>Open the Run panel</dd>
+      <dt><kbd>T</kbd></dt><dd>Open Colors</dd>
       <dt><kbd>/</kbd></dt><dd>Search the filings</dd>
       <dt><kbd>⌘K</kbd> or <kbd>Ctrl K</kbd></dt><dd>Jump to a company, section, sector or kind of finding</dd>
       <dt><kbd>Space</kbd></dt><dd>Pause or play the live crawl (when nothing else has focus)</dd>
@@ -901,5 +906,10 @@ __TABS_START__
 # the tabs (dashboard/tabs.py) share this file's names, so their code goes inside this file's CSS and JS
 from dashboard import tabs as _tabs   # noqa: E402
 from dashboard import big_picture as _big   # noqa: E402
+from dashboard import themes as _themes   # noqa: E402
+HEAD_JS = HEAD_JS.replace("__THEMES_HEAD__", _themes.HEAD_JS)
+PANEL_HTML = PANEL_HTML.replace("__THEMES_SETTINGS__", _themes.SETTINGS_HTML) + _themes.POP_HTML
+BUTTON_HTML = _themes.BUTTON_HTML + " " + BUTTON_HTML   # the Colors button sits just before Settings
+CSS = CSS + _themes.CSS
 CSS = CSS + _tabs.CSS
-JS = JS.replace("__TABS_JS__", _tabs.JS + _big.JS).replace("__TABS_START__", _tabs.START_JS)
+JS = JS.replace("__TABS_JS__", _tabs.JS + _big.JS + _themes.JS).replace("__TABS_START__", _tabs.START_JS)

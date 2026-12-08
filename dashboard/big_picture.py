@@ -274,8 +274,8 @@ CSS = r"""
   .bp-co { display:flex; flex-direction:column; gap:8px; background:var(--card); border:1px solid var(--line); border-radius:var(--r); padding:14px 16px 12px; }
   /* the first one gets the lit corner, the same amber frame as the logo and the open tab */
   .bp-lead { position:relative; border-color:var(--line2); background:linear-gradient(180deg, var(--card2), var(--card) 70%); }
-  .bp-lead::before { content:""; position:absolute; left:10px; top:10px; width:6px; height:5px; border-radius:1px; background:var(--amber);
-                     box-shadow:0 0 7px color-mix(in srgb, var(--amber) 70%, transparent); }
+  .bp-lead::before { content:""; position:absolute; left:10px; top:10px; width:6px; height:5px; border-radius:1px; background:var(--lit);
+                     box-shadow:0 0 7px color-mix(in srgb, var(--lit) 70%, transparent); }
   .bp-co header { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
   .bp-t { background:none; border:0; padding:0 0 0 12px; color:var(--text); font:800 22px/1 var(--sans); letter-spacing:-.02em; cursor:pointer; }
   .bp-t:hover { text-decoration:underline; text-underline-offset:4px; text-decoration-thickness:2px; }
@@ -325,8 +325,8 @@ CSS = r"""
   .bp-dim { color:var(--faint); }
   .bp-foot { margin:0; padding:14px 16px; border:1px dashed var(--line2); border-radius:var(--r-sm); color:var(--faint); font-size:12.5px; max-width:none; }
   /* new since you last looked: a lit strip, the one place on the tab that asks for attention */
-  .bp-since { position:relative; border:1px solid color-mix(in srgb, var(--amber) 45%, var(--line)); border-radius:var(--r);
-              background:linear-gradient(90deg, color-mix(in srgb, var(--amber) 9%, var(--card)), var(--card) 60%); padding:14px 16px; }
+  .bp-since { position:relative; border:1px solid color-mix(in srgb, var(--lit) 45%, var(--line)); border-radius:var(--r);
+              background:linear-gradient(90deg, color-mix(in srgb, var(--lit) 9%, var(--card)), var(--card) 60%); padding:14px 16px; }
   .bp-since-h { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:8px; }
   .bp-since-h h3 { margin:0; font-size:16px; }
   .bp-since-h span { color:var(--dim); font-size:13px; }

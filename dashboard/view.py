@@ -1238,7 +1238,7 @@ CSS = r"""
   .jump { display:flex; gap:2px; margin-bottom:4px; }
   .jump a { color:var(--dim); text-decoration:none; font-weight:600; font-size:13px; padding:5px 10px; border-radius:7px; white-space:nowrap; }
   .jump a:hover { color:var(--text); background:var(--card2); }
-  #stageWrap, #findings, #list, #readDoc, #companies, #filingsSec { scroll-margin-top:calc(var(--bar-h, 96px) + 14px); }   /* jumping to a section shouldn't hide its top under the sticky bar */
+  #stageWrap, #findings, #list, #readDoc, #companies, #filingsSec, #tapeSec, #coverageSec, #bigPicture { scroll-margin-top:calc(var(--bar-h, 96px) + 14px); }   /* jumping to a section shouldn't hide its top under the sticky bar */
   .filterbar .fb-label { color:var(--faint); font-size:12.5px; font-weight:600; margin-right:2px; align-self:center; }
   .sec-first { margin-top:30px; border-top:0; padding-top:0; }
   .h2-sub { font-weight:400; margin-left:8px; color:var(--dim); font-size:13px; }
