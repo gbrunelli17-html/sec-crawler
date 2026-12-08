@@ -13,7 +13,9 @@ finds what stands out, shows it on `dashboard.html`, and exports Markdown notes.
   `convergence.py` (independent kinds of source lining up; runs last), `alerts.py` (Mac notification for new high findings), `__main__.py` (`python3 -m findings`)
 - `dashboard/`: `template.py` (the page: HTML/CSS/JS, spider, live crawl), `view.py` (every chart, overview cards,
   company deep-dives), `settings.py` (Settings drawer, pop-outs, pins, folding, filings search; browser-only,
-  choices live in localStorage)
+  choices live in localStorage), `tape.py` (insider tape), `heatmap.py` (findings by week), `coverage.py` (what each source saved),
+  `command_bar.py` (Jump to…, ⌘K; `/` stays "search the filings"). A new section needs BLOCKS/ANCHOR in settings.py and
+  a place in SETTING_DEFAULTS.order
 - `sources/`: `sec_documents.py` (reads the actual filing documents; fetches via `sec_crawler.get`), `sec_text.py` (press releases, risk factors, red flags), `xbrl_series.py` (quarterly history),
   `news.py` (GDELT), `shorts.py` (FINRA off-exchange short volume), `short_interest.py` (FINRA short interest, twice a month), `macro.py` (FRED, needs `FRED_API_KEY`; in memory only),
   `frames.py` (SEC frames: every large company's revenue and margins, to place the watched ones)

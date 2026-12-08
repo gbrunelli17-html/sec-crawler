@@ -136,7 +136,9 @@ Everything shows up on one page, `dashboard.html`:
 - **Overview charts** above the findings, including:
   - an insider-trade calendar, with one row per sector and one square per week, teal where more was bought and
     orange where more was sold;
-  - each sector's operating margins side by side, against the middle of all large companies.
+  - each sector's operating margins side by side, against the middle of all large companies;
+  - findings by week: the busiest companies over the last 12 weeks, each square shaded by that week's strongest
+    finding. Click a square to open the company.
 - **Company panels**: besides the charts of its numbers and insider trades, each one shows who owns 5% or more and
   where the company sits among all large companies.
 
@@ -144,10 +146,16 @@ Everything shows up on one page, `dashboard.html`:
 
 <p align="center"><img src="docs/images/company.jpg" alt="Micron's company panel: findings timeline, quarterly trends, 5%+ owners, and its place among all large companies" width="900"></p>
 
+- **Insider tape**: every saved open-market buy and sale across all companies, newest first, in a dense table.
+  A bar on each row shows its size (on a log scale, since trades run from thousands to hundreds of millions).
+  It follows the sector filter, and Buys / Sales narrows it further.
 - **Live crawl**: a spider walks down the real filing and highlights each line it uses. A report beside it shows
   each number and whether it matched.
 - **Read a document**: upload your own document and watch the spider read it.
 - **Companies** and **Filings**: everything saved, with search and paging.
+- **Data coverage**: what each source has saved, as bars on one time axis, with counts and limits (like the cap on
+  saved Form 4s).
+- **Jump to…** (⌘K, or Ctrl+K): type a ticker, a section, a sector or a kind of finding and go straight there.
 - **Settings**: choose which sections show, pop any section out into its own window, pin companies, and turn on
   alerts for new filings.
 
@@ -178,6 +186,7 @@ Any notes app can open them. When it updates a company note, it only changes the
 - [x] A Mac notification when a new high-strength finding turns up
 - [x] Short interest from FINRA (twice a month), kept separate from daily short volume
 - [x] A public copy of the dashboard, ready for Vercel (without FINRA or FRED data)
+- [x] An insider tape, a findings-by-week heatmap, a data coverage table and a Jump to… bar
 - [ ] Put it online (needs your Vercel account: see docs/public-site.md)
 - [ ] Fill in news for every company (GDELT often turns requests away, so it fills in slowly; `--news` catches up)
 - [x] Economy data from FRED, fetched fresh each time through a local server and never saved
@@ -244,7 +253,11 @@ sec-crawler/
 ├── dashboard/                 # the page you look at
 │   ├── template.py            # the page itself: layout, styles, the spider and the live crawl
 │   ├── view.py                # charts, overview cards, company deep-dive panels
-│   └── settings.py            # settings drawer, pop-out windows, pins, filings search
+│   ├── settings.py            # settings drawer, pop-out windows, pins, filings search
+│   ├── tape.py                # the insider tape
+│   ├── heatmap.py             # findings by week, per company
+│   ├── coverage.py            # what each source has saved
+│   └── command_bar.py         # Jump to… (⌘K)
 ├── sources/
 │   ├── sec_documents.py       # reads the actual filing documents line by line and checks the numbers
 │   ├── sec_text.py            # the words in filings: press releases, risk factors, red flags
@@ -254,7 +267,7 @@ sec-crawler/
 │   ├── short_interest.py      # short interest from FINRA (twice a month)
 │   ├── macro.py               # economy numbers from FRED (in memory only)
 │   └── frames.py              # one number for every company: where the watched ones sit among all large ones
-├── tests/                     # 222 tests, all on made-up data
+├── tests/                     # 229 tests, all on made-up data
 ├── docs/
 │   ├── how-it-works.md        # a plain-words tour of one check through the code
 │   ├── public-site.md         # putting the dashboard online (Vercel): what's left out and why

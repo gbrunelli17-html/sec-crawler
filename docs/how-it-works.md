@@ -161,6 +161,9 @@ If any high-strength finding is new, it shows one Mac notification. The very fir
   crawl.
 - `dashboard/settings.py` adds the Settings drawer, pop-out windows and pins. Your choices are saved in the
   browser only (`localStorage`), never in a file.
+- `dashboard/tape.py`, `heatmap.py`, `coverage.py` and `command_bar.py` each draw one part of the page (the insider
+  tape, findings by week, data coverage, and the Jump to… bar). Each file holds its own HTML, CSS and
+  JavaScript, so you can read one feature from top to bottom in one place.
 
 The result is one file, `dashboard.html`, that opens with no server. With `--serve`, `server.py` also serves it
 at http://127.0.0.1:8000 and adds the fresh FRED numbers.
