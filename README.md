@@ -146,22 +146,22 @@ write in the rest of the note is kept.
 ## What it found
 
 <!-- numbers:start -->
-From the checks up to **December 7, 2026**, with 2,330 saved filings from 61 companies (including 553 Form 144s and
+From the checks up to **December 7, 2026**, with 2,653 saved filings from 61 companies (including 553 Form 144s and
 310 Schedule 13G / 13D filings):
 
-- **161 findings** stood out: 25 high, 61 medium and 75 low strength.
-- In **18 companies**, several independent kinds of source had findings around the same time.
-- The crawler has read the actual documents for 1,193 saved filings. In the Form 4s, it checked
-  **1,555 trade rows, and every one matched** the shares and price in the SEC's data.
+- **197 findings** stood out: 32 high, 82 medium and 83 low strength.
+- In **19 companies**, several independent kinds of source had findings around the same time.
+- The crawler has read the actual documents for 1,745 saved filings. In the Form 4s, it checked
+  **1,886 trade rows, and every one matched** the shares and price in the SEC's data.
 <!-- numbers:end -->
 
 Some of the high-strength findings:
 
 | Company | Date | What happened |
 | --- | --- | --- |
-| NVDA | Sep 2, 2026 | A director sold $410.8M of stock, 57x the median of the company's 6 other saved insider sales |
-| AAPL | Nov 27, 2026 | The COO sold $38.8M of stock, 47x the median of the company's 16 other saved insider sales |
+| DIS | Nov 18, 2026 | A director sold $39.5M of stock, 103x the median of the company's 23 earlier insider sales |
 | BA | Nov 17, 2026 | 3 different insiders bought shares on the open market within 3 weeks, $2.0M in total |
+| AXP | Nov 4, 2026 | The chairman and CEO sold $99.4M of stock, 28x the median of the company's 57 earlier insider sales |
 | AAPL | Nov 3, 2026 | Inventory grew 154.3% in a year, while quarterly revenue grew 11.7% |
 | META | Oct 22, 2026 | Revenue rose 26.1% from a year earlier, while operating income fell 36.8% |
 | MU | Oct 9, 2026 | Revenue was up 256.3% from a year earlier, 171 points above the Chips & AI median (+85.5%) |
@@ -279,7 +279,7 @@ python3 sec_crawler.py --public   # a copy for a public website, without FINRA o
 python3 schedule.py install       # on a Mac: run one check every day at 7:00 by itself (status / remove too)
 python3 -m findings               # print the findings from saved data, no internet needed
 python3 readme_numbers.py         # update the numbers in "What it found" from saved data
-python3 -m unittest discover tests -v   # run the tests (242 of them, all on made-up data)
+python3 -m unittest discover tests -v   # run the tests (339 of them, all on made-up data)
 ```
 
 **`--serve`** runs a small server that only this computer can reach. It hands out the dashboard and the economy
@@ -350,8 +350,9 @@ sec-crawler/
 │   ├── shorts.py              # short volume from FINRA (daily)
 │   ├── short_interest.py      # short interest from FINRA (twice a month)
 │   ├── macro.py               # economy numbers from FRED (in memory only)
-│   └── frames.py              # one number for every company: where the watched ones sit among all large ones
-├── tests/                     # 242 tests, all on made-up data
+│   ├── frames.py              # one number for every company: where the watched ones sit among all large ones
+│   └── insider_history.py     # the SEC's quarterly insider data sets: three years of Form 4s to compare with
+├── tests/                     # 339 tests, all on made-up data
 ├── docs/
 │   ├── how-it-works.md        # a plain-words tour of one check through the code
 │   ├── public-site.md         # putting the dashboard online (Vercel): what's left out and why
@@ -370,8 +371,9 @@ sec-crawler/
 
 ## Limits
 
-- **Insider history is capped.** The crawler saves up to 15 Form 4s per company, so insider totals cover the saved
-  trades, not a company's full history.
+- **Insider history covers about three years.** The insider rules compare with the SEC's insider data sets for the
+  last 12 quarters plus every Form 4 since; older trades aren't included. The tape and company charts show only the
+  Form 4s the daily check saved (all of them since the newest data set, fewer before).
 - **News fills in slowly.** GDELT often turns requests away (HTTP 429, too many requests), so news fills in over
   several checks. A company with no news counted yet is shown as not fetched, not as "no news".
   `python3 sec_crawler.py --news` catches up.

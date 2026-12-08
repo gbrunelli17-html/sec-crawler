@@ -18,9 +18,10 @@ finds what stands out, shows it on `dashboard.html`, and exports Markdown notes.
   a place in SETTING_DEFAULTS.order
 - `sources/`: `sec_documents.py` (reads the actual filing documents; fetches via `sec_crawler.get`), `sec_text.py` (press releases, risk factors, red flags), `xbrl_series.py` (quarterly history),
   `news.py` (GDELT), `shorts.py` (FINRA off-exchange short volume), `short_interest.py` (FINRA short interest, twice a month), `macro.py` (FRED, needs `FRED_API_KEY`; in memory only),
-  `frames.py` (SEC frames: every large company's revenue and margins, to place the watched ones)
+  `frames.py` (SEC frames: every large company's revenue and margins, to place the watched ones),
+  `insider_history.py` (SEC insider data sets, 12 quarters, watched companies only; history for the insider rules)
 - Caches (git-ignored) in `data/`: `filings.json`, `findings.json`, `news.json`, `shorts.json`, `short_interest.json`, `frames.json`,
-  `tickers_cache.json`, `crawler.lock`, `findings_log.jsonl` (append-only, never rewritten). Paths are set once near the top of `sec_crawler.py`.
+  `tickers_cache.json`, `insider_history.json`, `crawler.lock`, `findings_log.jsonl` (append-only, never rewritten). Paths are set once near the top of `sec_crawler.py`.
 The plan and what was checked about each API are in `docs/plan-next-stages.md`.
 
 ## How the owner works
@@ -42,7 +43,8 @@ The plan and what was checked about each API are in `docs/plan-next-stages.md`.
 - Every finding: ticker, date, one plain-English sentence, the actual numbers, a source link, strength low/medium/high with the rule that set it.
 - FRED numbers are never saved: no cache file, nothing in findings.json, dashboard.html or notes. Fetched fresh
   by `server.py` when the page is viewed, kept in memory only. Keep FRED's notice on the page; the key never reaches it.
-- Saved Form 4s are capped per company: never describe them as a complete history.
+- Insider history is the SEC data sets' last 12 quarters plus every Form 4 since; saved Form 4s (tape, charts) are
+  fewer before that. Never describe either as a complete history.
 - Secrets live in `.env` only (git-ignored). Never put the owner's email or keys in code, commands or commits.
 
 ## Commands

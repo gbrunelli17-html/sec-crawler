@@ -85,7 +85,7 @@ def insider_tape(filings, sector_of):
     <p class="tp-empty muted" id="tpEmpty" hidden>No buys or sales match these filters.</p>
     <div class="fmore"><button type="button" id="tpMore">Show more</button></div>
     <p class="fdisc">One row per Form 4 and side: the filing's lines added up. "10b5-1" = the filing says the trade was made under a
-      plan set up in advance. Saved Form 4s are capped per company, so this is not every trade.</p>'''
+      plan set up in advance. These are the Form 4s the daily check saved: all of them since the newest SEC insider data set, fewer before, so this is not every trade.</p>'''
 
 
 CSS = """

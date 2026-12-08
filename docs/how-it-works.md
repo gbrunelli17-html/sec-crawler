@@ -88,9 +88,9 @@ This is the main loop. It loads what was saved last time (`data/filings.json`), 
 1. `company_info()` fetches the company's filing list from the SEC.
 2. `pick_filings()` keeps a limited number of each form: the latest 10-Q/10-K, a few 8-Ks, and capped numbers of
    Form 4s, Form 144s and 13G/13Ds, **plus everything filed since that company's last complete check** (`last_ok`
-   in its record). So a long break doesn't leave a gap, but filings from before the first check are still capped,
-   which is why the saved Form 4s are never a complete history. `last_ok` only moves forward when every kept filing
-   was read; if one failed, the next check looks back that far again.
+   in its record), **plus every Form 4 filed after the newest SEC insider data set** (see section 5). So a long
+   break doesn't leave a gap. `last_ok` only moves forward when every kept filing was read; if one failed, the next
+   check looks back that far again.
 3. For each filing it hasn't read yet, it calls the right reader:
 
 | Form | What it is | Reader |
@@ -133,10 +133,23 @@ At the end of the loop, everything is written to `data/filings.json`.
 | Short volume (FINRA) | `sources/shorts.py` | `shorts.json` | each trading day |
 | Short interest (FINRA) | `sources/short_interest.py` | `short_interest.json` | twice a month |
 | All large companies (SEC frames) | `sources/frames.py` | `frames.json` | once a day is enough |
+| Insider history (SEC data sets) | `sources/insider_history.py` | `insider_history.json` | a new file each quarter |
 
 Each one has a `refresh(cache, ...)` function that only fetches what isn't saved yet, then the check writes the
 cache back. FRED is missing from this list on purpose: its numbers are never saved. `server.py` fetches them
 fresh each time you view the page with `--serve`.
+
+**Insider history.** The SEC publishes every Form 3, 4 and 5 as one zip per quarter (the "Insider Transactions
+Data Sets"). `insider_history.refresh()` runs before the company loop: it reads the SEC's page for the links,
+downloads each of the latest 12 quarters once (about 9 MB each, through `get()`), and keeps only Form 4s and 4/As
+about watched companies. The daily check then reads every Form 4 filed after the newest quarter, so the two join
+up: three years of trades, plus everything since. If the watch list changes, the history is read again.
+
+The history is only used by the insider rules, as **earlier trades to compare with**. `with_history()` gives them
+copies of the saved Form 4s plus the history; a filing saved by the daily check wins over the same accession
+number, and a 4/A replaces the Form 4 it amends, so no trade counts twice. The rules still only report trades from
+the last 180 days (`INSIDER_RECENT`), so three years of old trades never turn into findings. The insider tape and
+company charts show the saved Form 4s only.
 
 ## 6. Finding what stands out
 

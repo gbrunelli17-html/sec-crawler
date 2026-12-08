@@ -1022,7 +1022,7 @@ def render(found, stats, filings, sector_of, sector_order, watchable):
           "Several sources lined up" isn't counted again here. Click a square to open the company.{heatmap.heat_legend()}</span></figcaption>{hm_svg}
           <details><summary>Show as a table</summary>{hm_table}</details></figure>''' if hm_svg else "")
     calcard = (f'''<figure class="vcard vwide"><figcaption><b>Insider trades by week</b><span>Open-market buys minus sales in the saved
-          Form 4s, by sector, for the last 12 months. Saved Form 4s are capped per company, so this is not every trade.</span></figcaption>{cal_svg}
+          Form 4s, by sector, for the last 12 months. Saved Form 4s: all since the newest SEC insider data set, fewer before, so this is not every trade.</span></figcaption>{cal_svg}
           <details><summary>Show as a table</summary>{cal_table}</details></figure>''' if cal_svg else "")
     mgcard = (f'''<figure class="vcard vwide"><figcaption><b>Operating margin, sector by sector</b><span>Each company's latest quarter in the
           SEC's frames data, all panels on the same scale. Dashed line: the middle of all companies with $1B+ revenue; amber: in the top or
@@ -1079,7 +1079,7 @@ def render(found, stats, filings, sector_of, sector_order, watchable):
   <p class="fempty" id="fEmpty" hidden>No findings match these filters.</p>
   <div class="fmore"><button id="fMore" hidden></button></div>
   <p class="fdisc">Findings say what's in the filings, not why it happened or what to do about it. Insider numbers come from the Form 4s
-    the crawler saved, which are capped per company, so they're not a complete history.</p>
+    the crawler saved (all since the newest SEC insider data set, fewer before), so they're not a complete history.</p>
   <script>const INSIDER_TOTALS = {json.dumps(totals)};</script>
   </section>'''
 
@@ -1155,7 +1155,7 @@ def deep_dive(t, company, found, stats, filings, news, sector_of):
             trs += (f'<tr><td>{e(r["date"])}</td><td>{e(r["owner"])}<small>{e(r["role"])}</small></td>'
                     f'<td class="{"up" if r["kind"] == "Buy" else "down"}">{r["kind"]}</td><td>{e(fd.money(r["value"]))}</td>'
                     f'<td>{stake}</td><td>{plan}</td><td><a href="{e(r["link"])}" target="_blank" rel="noopener">Form 4 ↗</a></td></tr>')
-        blocks.append('<div class="dd-b dd-wide"><h4>Insider buys and sales <small>saved Form 4s (capped per company, not a complete history)</small></h4>'
+        blocks.append('<div class="dd-b dd-wide"><h4>Insider buys and sales <small>saved Form 4s (all since the newest SEC insider data set, fewer before; not a complete history)</small></h4>'
                       '<table class="vtable dd-t"><thead><tr><th>Date</th><th>Insider</th><th>Type</th><th>Value</th><th title="Sales: share of the direct holding sold. Buys: added vs what they held after.">Share of holding</th><th>10b5-1 plan</th><th></th></tr></thead>'
                       f'<tbody>{trs}</tbody></table></div>')
     else:
