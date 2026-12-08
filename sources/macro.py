@@ -43,11 +43,14 @@ def observations(payload):
 
 
 def summary(points):
-    """Latest value and its change vs about a year earlier (the closest observation 330-400 days before)."""
+    """Latest value and its change vs a year earlier: the observation closest to 365 days before, if one is
+    within 330-400 days (monthly series land on the same month a year back, daily ones on the nearest day)."""
     if not points:
         return None
     d, v = points[-1]
-    then = next((p for p in reversed(points) if 330 <= (date.fromisoformat(d) - date.fromisoformat(p[0])).days <= 400), None)
+    gap = lambda p: (date.fromisoformat(d) - date.fromisoformat(p[0])).days
+    near = [p for p in points if 330 <= gap(p) <= 400]
+    then = min(near, key=lambda p: abs(gap(p) - 365)) if near else None
     return {"date": d, "value": v, "year_ago": then[1] if then else None, "year_ago_date": then[0] if then else None}
 
 
@@ -62,6 +65,15 @@ def fetch(say=print):
     start = (date.today() - timedelta(days=430)).isoformat()
     for sid, name, unit, sectors in SERIES:
         try:
+            # FRED's terms: series owned by someone else may be copyrighted ("Copyright" in the notes) and need
+            # the owner's permission beyond personal use. Checked each time; none of these five were on 2026-12-07.
+            info = requests.get("https://api.stlouisfed.org/fred/series",
+                                params={"series_id": sid, "api_key": key, "file_type": "json"}, timeout=30)
+            info.raise_for_status()
+            notes = ((info.json().get("seriess") or [{}])[0].get("notes") or "")
+            if "copyright" in notes.lower():
+                say(f"  FRED {sid} skipped: its notes say it's copyrighted")
+                continue
             r = requests.get(URL, params={"series_id": sid, "api_key": key, "file_type": "json",
                                           "observation_start": start}, timeout=30)
             r.raise_for_status()

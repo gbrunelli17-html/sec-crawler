@@ -75,6 +75,10 @@ class Fred(unittest.TestCase):
     def test_no_year_ago_is_said_not_guessed(self):
         self.assertIsNone(macro.summary([("2026-11-01", 4.0), ("2026-12-01", 4.5)])["year_ago"])
 
+    def test_year_ago_is_the_same_month_a_year_back(self):
+        s = macro.summary([("2025-10-01", 300.0), ("2025-11-01", 301.0), ("2026-10-01", 330.0)])
+        self.assertEqual((s["year_ago_date"], s["year_ago"]), ("2025-10-01", 300.0))
+
     def test_no_key_does_nothing(self):
         import os
         saved = os.environ.pop("FRED_API_KEY", None)

@@ -19,6 +19,8 @@ Setup:
 Run:
   python sec_crawler.py            # check once and open the dashboard
   python sec_crawler.py --loop     # keep checking; dashboard refreshes itself
+  python sec_crawler.py --serve    # show the saved dashboard at http://127.0.0.1:8000 with fresh FRED economy numbers
+                                   # (add --loop to keep checking too). Ctrl+C stops it.
 The first run takes a minute or two because it reads every recent filing.
 """
 
@@ -1372,6 +1374,34 @@ def read_form4_document(f):
         return None   # no trade rows found: better to show nothing than a half-read form
     return build_view(lines, pages, hits, missing, asked)
 
+
+def serve():
+    """--serve: show the saved dashboard through the local server (server.py), which adds fresh FRED numbers.
+    No SEC check unless --loop is given too."""
+    import server   # only needed here
+    saved = json.loads(DATA_FILE.read_text()) if DATA_FILE.exists() else None
+    if not saved:
+        raise SystemExit("Nothing saved yet: run python3 sec_crawler.py once first.")
+    write_dashboard(saved["filings"], {t: saved["companies"][t] for t in TICKERS if t in saved["companies"]},
+                    updating="--loop" in sys.argv)
+    url = server.start(DASHBOARD)
+    print(f"Dashboard: {url}  (only this computer can open it; Ctrl+C stops it)")
+    webbrowser.open(url)
+    try:
+        if "--loop" in sys.argv:
+            ciks = get_ciks(TICKERS)
+            while True:   # the page reloads itself after each check
+                check(ciks)
+                time.sleep(CHECK_EVERY_MINUTES * 60)
+        while True:
+            time.sleep(3600)
+    except KeyboardInterrupt:
+        print("\nStopped. The economy numbers were only in memory, so nothing about them was saved.")
+
+
+if __name__ == "__main__" and "--serve" in sys.argv:
+    serve()
+    sys.exit()
 
 if __name__ == "__main__":
     opened = False
