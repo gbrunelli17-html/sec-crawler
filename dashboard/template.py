@@ -192,7 +192,7 @@ __SETTINGS_HEAD__
   .live { color:#ff5f5f; font-weight:700; font-size:11px; } .live::before { content:"●"; margin-right:4px; animation:blink 1.2s infinite; }
   /* a replay of a saved reading: no blinking red dot, so it never looks like something happening right now */
   .live.replay { color:#b9b4a6; } .live.replay::before { content:"↻"; animation:none; }
-  .rp-calc { margin:4px 0 0; padding-left:18px; color:#cfcab9; font-size:12px; } .rp-calc li { margin:2px 0; }
+  .rp-calc { margin:4px 0 0; padding-left:18px; color:#5d584a; font-size:12px; }   /* 6:1 on the cream report panel */ .rp-calc li { margin:2px 0; }
   @keyframes blink { 50% { opacity:.3; } }
   .sbar .sw { width:22px; height:16px; padding:0 !important; margin:0; vertical-align:middle; } .sbar .sw i { display:block; height:100%; border-radius:4px; }
   .spacer { flex:1; }
