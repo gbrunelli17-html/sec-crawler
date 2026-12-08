@@ -9,6 +9,7 @@ Five checks, each comparing the latest quarter with the same quarter a year earl
   4. Long-term debt up while cash is down
   5. Gross or operating margin below its year-earlier level several quarters in a row
   6. A large impairment charge (a write-down of goodwill or other assets) in the fiscal year so far
+  7. Net income up while operating cash flow is down (latest four quarters against the four before); not for banks
 
 These say what the numbers did. They don't say why, and they aren't a verdict on the company.
 Like rules.py, nothing here downloads anything, so the tests can use made-up histories.
@@ -25,7 +26,15 @@ SHARES = (3, 6, 10)                      # diluted share count change in a year,
 DEBT_CASH = (10, 25, 50)                 # debt up AND cash down by at least this %: low, medium, high
 MARGIN_RUN, MARGIN_HIGH_RUN, MARGIN_HIGH_DROP = 3, 4, 2   # quarters in a row below a year earlier; high = 4+ and 2+ pts lower
 IMPAIRMENT = (2, 5, 10)                  # impairment charges as % of revenue over the same months: low, medium, high
-CHECKS = ["Receivables vs revenue", "Inventory vs revenue", "Share count", "Debt vs cash", "Margins", "Impairment"]
+# Net income up and operating cash flow down, each by at least CASH_MOVE % (latest four quarters vs the four before);
+# strength from the gap between the two changes. Chosen after looking at the 52 watched non-bank companies on
+# 2026-12-07: their four-quarter cash flow changes ran from about -27% to +400%, and moves under 10% either way
+# were common, so both have to move 10%+. With these cuts 2 of 52 flagged (one low, one high).
+CASH_MOVE = 10
+CASH_GAP = (0, 50, 100)                  # profit growth minus cash flow growth, in % points: low (any), medium, high
+NO_CASH_CHECK = {"Banks"}                # a bank's operating cash flow includes its trading and lending, so it isn't comparable
+CHECKS = ["Receivables vs revenue", "Inventory vs revenue", "Share count", "Debt vs cash", "Margins", "Impairment",
+          "Profit vs cash"]
 NOTE = "From the numbers the company tagged in its filings (XBRL). Points marked hollow are 4th quarters worked out as the full year minus the first nine months."
 # ---------------------
 
@@ -157,6 +166,53 @@ def debt_vs_cash(t, h, sector_of):
                 "Cash here is cash and cash equivalents only; short-term investments aren't included."), calc, ["Long-term debt", "Cash"]), "flag"
 
 
+def cash_vs_profit(t, h, sector_of):
+    """Net income over the latest four quarters against the four before, and the same for operating cash flow.
+    Profit rising while the cash it brings in falls is worth a look (it can be timing, working capital, or
+    non-cash income). Sums of four quarters, so seasons cancel out."""
+    if sector_of.get(t) in NO_CASH_CHECK:
+        return None, "skipped for banks"
+    s = h["series"]
+    ni, ocf = s.get("Net income", []), s.get("Operating cash flow", [])
+    pairs = last_common(ni, ocf)
+    if len(pairs) < 8:
+        return None, "not reported" if len(ni) < 8 or len(ocf) < 8 else "not enough history"
+    before, now = pairs[:4], pairs[4:]
+    ni0, ni1 = sum(p[1] for p, _ in before), sum(p[1] for p, _ in now)
+    cf0, cf1 = sum(q[1] for _, q in before), sum(q[1] for _, q in now)
+    if ni0 <= 0 or ni1 <= 0 or cf0 <= 0:
+        return None, "not comparable (a loss)"
+    g_ni, g_cf = growth(ni1, ni0), growth(cf1, cf0)
+    if g_ni < CASH_MOVE or g_cf > -CASH_MOVE:
+        return None, "checked"
+    gap = g_ni - g_cf
+    lv = level(gap, CASH_GAP)
+    first, last = now[0][0][0], now[-1][0][0]
+    derived = [q[0] for _, q in pairs if q[2]] + [p[0] for p, _ in pairs if p[2]]
+    calc = [f"Net income, 4 quarters to {last}: {money(ni1)}; the 4 quarters before: {money(ni0)} = {pct(g_ni)}",
+            f"Operating cash flow, same quarters: {money(cf1)} vs {money(cf0)} = {pct(g_cf)}",
+            f"Gap: {g_ni:.1f}% − ({g_cf:.1f}%) = {gap:.1f} points"]
+    if derived:
+        calc.append(f"{len(set(derived))} of these quarters are worked out from year-to-date numbers (a cash flow "
+                    f"statement is year to date, so a quarter is that number minus the one three months shorter).")
+    calc.append("The report itself prints operating cash flow year to date, so its line won't equal one quarter.")
+    return explain(make("profit_vs_cash", f"net income up {CASH_MOVE}%+ while operating cash flow fell {CASH_MOVE}%+ "
+                        "(latest four quarters against the four before)",
+                t, sector_of, last,
+                f"{t}'s net income over the four quarters to {last} {moved(g_ni)} on the four before, while its "
+                f"operating cash flow {moved(g_cf)}.",
+                [["Net income, last 4 quarters", money(ni1)], ["The 4 before", money(ni0)],
+                 ["Operating cash flow, last 4 quarters", money(cf1)], ["The 4 before", money(cf0)],
+                 ["Cash flow ÷ net income now", f"{cf1 / ni1:.2f}"]],
+                "", lv, f"{lv}: net income growth minus cash flow growth = {gap:.0f} points "
+                f"({CASH_GAP[2]}+ = high, {CASH_GAP[1]}+ = medium; both moving {CASH_MOVE}%+ = low)",
+                {"type": "lines", "unit": "USD per quarter",
+                 "series": [{"name": "Net income", "hl": True, "points": [p for p, _ in pairs]},
+                            {"name": "Operating cash flow", "hl": False, "points": [q for _, q in pairs]}]},
+                f"Quarters from {first} on are the latest four. " + NOTE.replace("Points marked hollow are 4th quarters worked out as the full year minus the first nine months.", "Points marked hollow are worked out by subtraction.")),
+                calc, ["Net income", "Operating cash flow"]), "flag"
+
+
 def margin_series(rev, top):
     """[[end, margin %, derived]] for quarters where both numbers exist and revenue is positive."""
     out = []
@@ -266,7 +322,7 @@ def accounting_findings(companies, sector_of, coverage=None):
             growth_vs_revenue(t, h, sector_of, "Receivables", "receivables_vs_revenue", "Receivables"),
             growth_vs_revenue(t, h, sector_of, "Inventory", "inventory_vs_revenue", "Inventory"),
             share_count(t, h, sector_of), debt_vs_cash(t, h, sector_of), margins(t, h, sector_of),
-            impairment(t, h, sector_of)]
+            impairment(t, h, sector_of), cash_vs_profit(t, h, sector_of)]
         row = {}
         for name, (f, status) in zip(CHECKS, results):
             if f:

@@ -93,6 +93,7 @@ class Checks(unittest.TestCase):
         h["impairment"] = {"status": "not tagged"}
         found, cov = run(h, "BNK")
         self.assertEqual(found, [])
+        self.assertEqual(cov.pop("Profit vs cash"), "skipped for banks")   # a bank's cash flow isn't comparable
         self.assertEqual(set(cov.values()), {"not reported"})
 
     def test_share_count_both_directions(self):

@@ -1139,6 +1139,21 @@ def deep_dive(t, company, found, stats, filings, news, sector_of):
     for name, unit, pts in trends:
         blocks.append(f'<div class="dd-b"><h4>{e(name)} <small>by quarter</small></h4>'
                       + chart_lines({"unit": unit, "series": [{"name": name, "hl": False, "points": pts}]}) + "</div>")
+    # free cash flow = operating cash flow - capital spending, for quarters that have both (hollow = worked out
+    # from year-to-date numbers). Not for banks: their operating cash flow includes trading and lending.
+    if sector_of.get(t) in fa.NO_CASH_CHECK:
+        blocks.append('<div class="dd-b"><h4>Free cash flow</h4><p class="muted small">Not shown for banks: a bank\'s '
+                      'operating cash flow includes its trading and lending, so it says little about the business.</p></div>')
+    elif ser.get("Operating cash flow") and ser.get("Capital spending"):
+        capex = {p_[0]: p_ for p_ in ser["Capital spending"]}
+        fcf = [[e_, round((v - capex[e_][1]) / 1e9, 2), d or capex[e_][2]] for e_, v, d in ser["Operating cash flow"] if e_ in capex]
+        if len(fcf) >= 2:
+            blocks.append('<div class="dd-b"><h4>Free cash flow <small>by quarter: operating cash flow minus capital spending</small></h4>'
+                          + chart_lines({"unit": "$ billions", "series": [{"name": "Free cash flow", "hl": False, "points": fcf[-8:]}]})
+                          + '<p class="muted small">Hollow points are worked out from year-to-date cash flow numbers.</p></div>')
+    elif h:
+        blocks.append('<div class="dd-b"><h4>Free cash flow</h4><p class="muted small">Not reported: this company doesn\'t '
+                      'tag operating cash flow and capital spending in a usable way.</p></div>')
     if not trends:
         blocks.append('<div class="dd-b"><h4>Quarterly trends</h4><p class="muted small">'
                       + ("Not reported: this company doesn't tag revenue, operating income or share count in a usable way." if h else "No quarterly history saved yet.") + "</p></div>")

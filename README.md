@@ -108,7 +108,7 @@ applies to the whole page. Then come these sections, in this order:
    - each sector's operating margins side by side, against the middle of all large companies;
    - revenue growth by sector, revenue against net income, accounting checks, news and short volume.
 
-   Click a company to open its panel: a findings timeline, quarterly trends, insider trades, who owns 5% or more,
+   Click a company to open its panel: a findings timeline, quarterly trends, free cash flow, insider trades, who owns 5% or more,
    and where it sits among all large companies.
 2. **Insider tape**. Every saved open-market buy and sale across all companies, newest first, in a dense table.
    A bar on each row shows the trade's size on a log scale (each step is 10x more money), since trades run from

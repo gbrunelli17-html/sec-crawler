@@ -161,7 +161,11 @@ EVIDENCE_METRICS = [
     ("Gross profit", ["GrossProfit"], "USD", "flow"),
     ("Diluted shares", ["WeightedAverageNumberOfDilutedSharesOutstanding"], "shares", "flow"),
     ("Long-term debt", ["LongTermDebt", "LongTermDebtNoncurrent", "LongTermDebtAndCapitalLeaseObligations"], "USD", "instant"),
+    # a 10-Q's cash flow statement is year to date, so this is the year-to-date number the report prints
+    ("Operating cash flow", ["NetCashProvidedByUsedInOperatingActivities",
+                             "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations"], "USD", "ytd"),
 ]
+EVIDENCE_V = 2   # bump when EVIDENCE_METRICS changes, so saved reports get the new lines once. 2: operating cash flow
 
 TX_CODES = {"P": ("Buy", "buy"), "S": ("Sale", "sale"), "A": ("Stock grant", "other"),
             "M": ("Option exercise", "other"), "F": ("Shares withheld for taxes", "other"),
@@ -315,14 +319,19 @@ def read_numbers(f, facts, metrics=None):
             rows = gaap.get(concept, {}).get("units", {}).get(unit, [])
             if kind == "flow":
                 ok = lambda x: "start" in x and want[0] <= days_between(x["start"], x["end"]) <= want[1]
+            elif kind == "ytd":   # any period; the longest one ending on the report date is the year to date
+                ok = lambda x: "start" in x
             else:
                 ok = lambda x: "start" not in x
             mine = [x for x in rows if x.get("accn") == f["accession"] and ok(x)]
             if not mine:
                 continue
-            now = max(mine, key=lambda x: x["end"])
+            now = max(mine, key=lambda x: (x["end"], days_between(x["start"], x["end"]) if "start" in x else 0))
             target = date.fromisoformat(now["end"]) - timedelta(days=365)
             older = [x for x in rows if ok(x) and abs((date.fromisoformat(x["end"]) - target).days) <= 20]
+            if kind == "ytd":   # the same number of months, a year earlier
+                length = days_between(now["start"], now["end"])
+                older = [x for x in older if abs(days_between(x["start"], x["end"]) - length) <= 10]
             before = None
             if older:  # prefer the number printed in this same filing, else the latest filing that reported it
                 before = max(older, key=lambda x: (x.get("accn") == f["accession"], x.get("filed", "")))
@@ -809,11 +818,13 @@ def run_check(ciks):
                 f["cik"] = cik
                 if f["accession"] in known and known[f["accession"]].get("read"):
                     old_f = known[f["accession"]]
-                    if old_f["form"] in ("10-Q", "10-K") and "evidence_numbers" not in old_f and doc_due(old_f):
+                    if old_f["form"] in ("10-Q", "10-K") and old_f.get("evidence_v") != EVIDENCE_V:
                         try:   # a report saved before evidence lines existed: get them before its document is re-read
                             if facts is None:
                                 facts = get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json").json()
                             old_f["evidence_numbers"] = read_numbers(old_f, facts, EVIDENCE_METRICS)
+                            old_f["evidence_v"] = EVIDENCE_V
+                            old_f["number_check_v"] = None   # read the document again, to find the new lines
                         except Exception as e:   # the document is still read, just without the evidence lines
                             print(f"  couldn't get {ticker}'s evidence numbers: {e}")
                     fetch_document(old_f)   # older saved filings may not have their text read yet
@@ -826,6 +837,7 @@ def run_check(ciks):
                             facts = get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json").json()
                         f["numbers"] = read_numbers(f, facts)
                         f["evidence_numbers"] = read_numbers(f, facts, EVIDENCE_METRICS)
+                        f["evidence_v"] = EVIDENCE_V
                     elif f["form"] == "4":
                         f["insider"] = read_form4(f); f["f4v"] = F4_VERSION
                     elif f["form"] == "144":

@@ -111,7 +111,11 @@ must not replace the full report.
 
 4. `fetch_document()` reads the actual filing document line by line (`sources/sec_documents.py`) and checks its
    numbers against the SEC's.
-5. `xbrl_series.build()` makes the quarter-by-quarter history the accounting checks need.
+5. `xbrl_series.build()` makes the quarter-by-quarter history the accounting checks need. Cash flow statements
+   are year to date (3, 6, 9, 12 months), so net income, operating cash flow and capital spending use the kind
+   `"ytd"`: each quarter is the year-to-date number minus the one three months shorter, marked derived (hollow
+   on the charts). `findings/accounting.py` `cash_vs_profit()` compares the latest four quarters of net income and
+   operating cash flow with the four before (not for banks: their cash flow includes trading and lending).
 6. `scan_company_text()` reads the words: press releases, risk factors, red-flag phrases (`sources/sec_text.py`).
 
 Each of these is wrapped in `try: ... except Exception as e: print(...)`. If one filing can't be read, it's

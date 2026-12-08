@@ -789,7 +789,7 @@ def build_findings(filings, sector_of, flagged_items, companies=None, news=None,
 
 ACCOUNTING_RULES = {"receivables_vs_revenue": "Receivables vs revenue", "inventory_vs_revenue": "Inventory vs revenue",
                     "share_count": "Share count", "debt_vs_cash": "Debt vs cash", "margins": "Margins",
-                    "impairment": "Impairment"}
+                    "impairment": "Impairment", "profit_vs_cash": "Profit vs cash"}
 
 
 def mark_common_rules(found, n_companies, coverage):

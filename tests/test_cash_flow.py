@@ -46,5 +46,44 @@ class YearToDateTests(unittest.TestCase):
         self.assertEqual(built["series"]["Net income"], [["2025-03-31", 7, False]])
 
 
+
+from findings import accounting as fa   # noqa: E402
+
+
+def quarters(values, derived=False):
+    ends = ["2024-03-31", "2024-06-30", "2024-09-30", "2024-12-31", "2025-03-31", "2025-06-30", "2025-09-30", "2025-12-31"]
+    return [[e, v, derived] for e, v in zip(ends, values)]
+
+
+def history(ni, ocf):
+    return {"series": {"Net income": quarters(ni), "Operating cash flow": quarters(ocf, derived=True)}}
+
+
+class CashVsProfitTests(unittest.TestCase):
+    def check(self, ni, ocf, sector="Tech"):
+        return fa.cash_vs_profit("AAA", history(ni, ocf), {"AAA": sector})
+
+    def test_profit_up_and_cash_down_is_flagged(self):
+        f, status = self.check([10] * 4 + [25] * 4, [10] * 4 + [8] * 4)   # profit +150%, cash -20%
+        self.assertEqual(status, "flag")
+        self.assertEqual(f["strength"], "high")                              # a 170-point gap
+        self.assertIn("Operating cash flow", f["evidence"])
+        self.assertTrue(any("worked out" in c for c in f["calc"]))           # the year-to-date subtraction is said
+
+    def test_small_moves_are_not_flagged(self):
+        self.assertEqual(self.check([10] * 4 + [10.5] * 4, [10] * 4 + [8] * 4)[1], "checked")   # profit only +5%
+        self.assertEqual(self.check([10] * 4 + [20] * 4, [10] * 4 + [9.5] * 4)[1], "checked")   # cash only -5%
+
+    def test_a_loss_is_not_compared_as_a_percent(self):
+        self.assertEqual(self.check([-10] * 4 + [5] * 4, [10] * 4 + [5] * 4)[1], "not comparable (a loss)")
+
+    def test_banks_are_skipped(self):
+        self.assertEqual(self.check([10] * 4 + [25] * 4, [10] * 4 + [8] * 4, sector="Banks")[1], "skipped for banks")
+
+    def test_too_few_quarters(self):
+        f, status = fa.cash_vs_profit("AAA", {"series": {"Net income": quarters([1] * 5)}}, {"AAA": "Tech"})
+        self.assertEqual(status, "not reported")
+
+
 if __name__ == "__main__":
     unittest.main()
