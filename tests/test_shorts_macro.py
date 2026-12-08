@@ -79,9 +79,7 @@ class Fred(unittest.TestCase):
         import os
         saved = os.environ.pop("FRED_API_KEY", None)
         try:
-            cache = {}
-            self.assertEqual(macro.refresh(cache), 0)
-            self.assertEqual(cache["status"], "no key")
+            self.assertEqual(macro.fetch(), {"status": "no key", "series": {}})
         finally:
             if saved is not None:
                 os.environ["FRED_API_KEY"] = saved

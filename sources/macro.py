@@ -7,6 +7,10 @@ the value a string, "." when missing.
 
 Needs a free key (fredaccount.stlouisfed.org) in .env as FRED_API_KEY. Without one this does nothing
 and the dashboard says so. These numbers are never used to explain a company's findings: no "because".
+
+NEVER SAVED: the owner's rule is that FRED values are fetched when the dashboard is viewed and kept in memory
+only. Nothing here writes a file, and nothing that calls fetch() may write its result to one (no JSON cache,
+nothing in findings.json, dashboard.html or the notes). See docs/plan-next-stages.md, stage H.
 """
 
 import os
@@ -15,7 +19,8 @@ from datetime import date, datetime, timedelta
 import requests
 
 URL = "https://api.stlouisfed.org/fred/series/observations"
-REFRESH_HOURS = 24
+NOTICE = "This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis."
+TERMS = "https://fred.stlouisfed.org/docs/api/terms_of_use.html"
 # (series id, name, unit, sectors it's shown next to)
 SERIES = [
     ("DFF", "Fed funds rate", "%", ["Banks", "Finance"]),
@@ -46,15 +51,13 @@ def summary(points):
     return {"date": d, "value": v, "year_ago": then[1] if then else None, "year_ago_date": then[0] if then else None}
 
 
-def refresh(cache, say=print):
-    """Fetch every series once a day. cache is changed in place. Never raises."""
+def fetch(say=print):
+    """Fetch every series fresh and return {"status", "fetched", "series"}, in memory only. Never raises.
+    status: "no key" (nothing asked), "ok" (at least one series came back) or "failed"."""
     key = os.environ.get("FRED_API_KEY", "").strip()
     if not key:
-        cache["status"] = "no key"
-        return 0
-    last = cache.get("fetched")
-    if last and datetime.now() - datetime.fromisoformat(last) < timedelta(hours=REFRESH_HOURS):
-        return 0
+        return {"status": "no key", "series": {}}
+    out = {"series": {}}
     got = 0
     start = (date.today() - timedelta(days=430)).isoformat()
     for sid, name, unit, sectors in SERIES:
@@ -63,12 +66,11 @@ def refresh(cache, say=print):
                                           "observation_start": start}, timeout=30)
             r.raise_for_status()
             pts = observations(r.json())
-            cache.setdefault("series", {})[sid] = {"name": name, "unit": unit, "sectors": sectors,
-                                                   "points": pts[-400:], "summary": summary(pts)}
+            out["series"][sid] = {"name": name, "unit": unit, "sectors": sectors,
+                                  "points": pts[-400:], "summary": summary(pts)}
             got += 1
         except Exception as e:   # the key never goes in the printed message
             say(f"  FRED {sid} not fetched: {type(e).__name__}")
-    cache["status"] = "ok" if got else "failed"
-    if got:
-        cache["fetched"] = datetime.now().isoformat()
-    return got
+    out["status"] = "ok" if got else "failed"
+    out["fetched"] = datetime.now().isoformat(timespec="seconds")
+    return out

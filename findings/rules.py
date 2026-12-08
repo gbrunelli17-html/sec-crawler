@@ -671,7 +671,7 @@ def rank(found):
     return sorted(found, key=lambda f: (STRENGTH_RANK[f["strength"]], f["date"]), reverse=True)
 
 
-def build_findings(filings, sector_of, flagged_items, companies=None, news=None, shorts=None, macro=None, frames=None):
+def build_findings(filings, sector_of, flagged_items, companies=None, news=None, shorts=None, frames=None):
     """Run every rule on the watched companies. Returns (ranked findings, stats).
     companies (saved company records, with their quarterly "history") adds the accounting checks;
     stats["accounting"] then says, per company and check, whether it flagged, passed, or couldn't run.
@@ -696,8 +696,6 @@ def build_findings(filings, sector_of, flagged_items, companies=None, news=None,
         from sources import shorts as short_source
         rules.append(("short volume", lambda: short_source.short_findings(shorts, sector_of, make)))
         stats["shorts"] = {t: short_source.series(shorts, t)[-21:] for t in sector_of}
-    if macro:
-        stats["macro"] = macro   # context only: shown next to sectors, never used in a finding
     if frames and companies:
         from sources import frames as frames_source
         ciks = {t: c["cik"] for t, c in companies.items() if t in sector_of and c.get("cik")}

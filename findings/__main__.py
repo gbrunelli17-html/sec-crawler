@@ -12,7 +12,7 @@ from findings.rules import build_findings, pct
 from sec_crawler import DATA_FILE, FLAGGED_8K, SECTOR_OF
 saved = json.loads(Path(DATA_FILE).read_text())
 from sec_crawler import outside_data
-found, stats = build_findings(saved["filings"], SECTOR_OF, FLAGGED_8K, saved.get("companies"), *outside_data().values())
+found, stats = build_findings(saved["filings"], SECTOR_OF, FLAGGED_8K, saved.get("companies"), **outside_data())
 by_rule = {}
 for f in found:
     by_rule.setdefault(f["rule"], {"high": 0, "medium": 0, "low": 0})[f["strength"]] += 1

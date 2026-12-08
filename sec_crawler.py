@@ -45,7 +45,6 @@ from sources import sec_text   # reads the words in filings: press releases, ris
 from sources import xbrl_series   # quarter-by-quarter history from the XBRL numbers
 from sources import news as news_source   # news volume from GDELT
 from sources import shorts as short_source   # off-exchange short volume from FINRA
-from sources import macro as macro_source   # economy context from FRED
 from sources import frames as frames_source   # one number for every company, to place the watched ones among all
 
 # ---- settings you change ----
@@ -85,7 +84,6 @@ DASHBOARD = HERE / "dashboard.html"
 FINDINGS_FILE = HERE / "findings.json"
 SHORTS_FILE = HERE / "shorts.json"      # FINRA off-exchange short volume, watched tickers only
 FRAMES_FILE = HERE / "frames.json"      # SEC frames: every large company's revenue and profit, last two quarters
-MACRO_FILE = HERE / "macro.json"        # FRED economy numbers (only with FRED_API_KEY in .env)
 NEWS_FILE = HERE / "news.json"          # GDELT headline counts per company (sources/news.py)
 NEWS_BUDGET_MIN = 12                     # most minutes one check spends on news; the rest waits for the next check
 HEADERS = {"User-Agent": USER_AGENT}
@@ -510,8 +508,8 @@ def load_news():
 
 def outside_data():
     """The saved outside sources, for the findings and the dashboard."""
-    return {"news": load_news(), "shorts": load_cache(SHORTS_FILE), "macro": load_cache(MACRO_FILE),
-            "frames": load_cache(FRAMES_FILE)}
+    # FRED isn't here on purpose: its numbers are never saved (fetched fresh by --serve instead)
+    return {"news": load_news(), "shorts": load_cache(SHORTS_FILE), "frames": load_cache(FRAMES_FILE)}
 
 
 def check(ciks):
@@ -595,19 +593,13 @@ def check(ciks):
         print(f"News: {done} companies updated" + (f", {failed} couldn't be fetched" if failed else "") + ".")
     except Exception as e:
         print(f"Couldn't check news: {e}")
-    shorts, macro = load_cache(SHORTS_FILE), load_cache(MACRO_FILE)
+    shorts = load_cache(SHORTS_FILE)
     try:
         got = short_source.refresh(shorts, list(ciks))
         SHORTS_FILE.write_text(json.dumps(shorts))
         print(f"Short volume (FINRA): {got} new trading day{'s' if got != 1 else ''} saved.")
     except Exception as e:
         print(f"Couldn't check FINRA short volume: {e}")
-    try:
-        got = macro_source.refresh(macro)
-        MACRO_FILE.write_text(json.dumps(macro))
-        print("Economy (FRED): " + ("skipped, no FRED_API_KEY in .env." if macro.get("status") == "no key" else f"{got} series updated."))
-    except Exception as e:
-        print(f"Couldn't check FRED: {type(e).__name__}")
     frames = load_cache(FRAMES_FILE)
     try:   # an SEC source, so it goes through get(); once a day is enough
         got = frames_source.refresh(frames, get)
@@ -616,7 +608,7 @@ def check(ciks):
     except Exception as e:
         print(f"Couldn't get SEC frames: {e}")
     try:   # findings are extra; if they break, the dashboard and notes still get made
-        found, stats = findings.build_findings(filings, SECTOR_OF, FLAGGED_8K, companies, news, shorts, macro, frames)
+        found, stats = findings.build_findings(filings, SECTOR_OF, FLAGGED_8K, companies, news=news, shorts=shorts, frames=frames)
         FINDINGS_FILE.write_text(json.dumps({"findings": found, "sector_stats": stats}, indent=1))
         counts = {s: sum(1 for x in found if x["strength"] == s) for s in ("high", "medium", "low")}
         print(f"Findings: {len(found)} ({counts['high']} high, {counts['medium']} medium, {counts['low']} low). "
@@ -999,7 +991,7 @@ def write_dashboard(filings, companies, updating=False):
 
     # findings: worked out fresh from the saved filings every time (it takes a few milliseconds)
     try:
-        found, fstats = findings.build_findings(filings, {t: SECTOR_OF.get(t, "Other") for t in companies}, FLAGGED_8K, companies, *outside_data().values())
+        found, fstats = findings.build_findings(filings, {t: SECTOR_OF.get(t, "Other") for t in companies}, FLAGGED_8K, companies, **outside_data())
     except Exception as ex:   # never let findings stop the dashboard
         print(f"Couldn't build findings for the dashboard: {ex}")
         found, fstats = [], {}

@@ -482,29 +482,12 @@ def overview_shorts(sstats, found, sector_of):
     return svg(W, h, "Off-exchange short volume share vs each company's average", out), table
 
 
-def economy_strip(macro):
-    """Five small tiles: the latest value, its change vs a year earlier and a sparkline. Context only."""
-    if not macro or macro.get("status") == "no key":
-        return ('<div class="econ econ-off">Economy context (fed funds, 10-year yield, CPI, unemployment, oil) is off: '
-                'add a free FRED key to <code>.env</code> as <code>FRED_API_KEY=...</code> (fredaccount.stlouisfed.org).</div>')
-    tiles = []
-    for sid, x in (macro.get("series") or {}).items():
-        sm, pts = x.get("summary"), x.get("points") or []
-        if not sm or len(pts) < 2:
-            continue
-        vs = [v for _, v in pts]
-        lo, hi = min(vs), max(vs)
-        line = " ".join(f"{'M' if i == 0 else 'L'}{scale(i, 0, len(vs) - 1, 2, 118):.1f},{scale(v, lo, hi or 1, 30, 4) if hi > lo else 17:.1f}"
-                        for i, v in enumerate(vs))
-        chg = (f"{sm['value'] - sm['year_ago']:+.2f} pts" if x["unit"] == "%" else f"{(sm['value'] / sm['year_ago'] - 1) * 100:+.1f}%") if sm["year_ago"] else "—"
-        tiles.append(f'<div class="etile" title="{e(x["name"])} from FRED ({e(sid)}), latest {e(sm["date"])}. Shown next to: {e(", ".join(x["sectors"]))}">'
-                     f'<span>{e(x["name"])}</span><b>{sm["value"]:,.2f}{"%" if x["unit"] == "%" else ""}</b>'
-                     f'<small>{e(chg)} vs a year ago · {e(nice(sm["date"]))}</small>'
-                     f'<svg viewBox="0 0 120 34" class="spark"><path d="{line}" fill="none" stroke="{OTHER}" stroke-width="1.5"/></svg></div>')
-    if not tiles:
-        return '<div class="econ econ-off">Economy context: FRED didn\'t answer on the last check.</div>'
-    return ('<div class="econ"><div class="econ-h">Economy, for context <span>(FRED; not a cause of any finding)</span></div>'
-            f'<div class="etiles">{"".join(tiles)}</div></div>')
+def economy_slot():
+    """Where the economy numbers go. It's empty in the saved page on purpose: FRED numbers are never saved,
+    so the page asks the local server (python3 sec_crawler.py --serve) for fresh ones when it opens."""
+    return ('<div class="econ econ-off" id="econ">Economy numbers from FRED (fed funds, 10-year yield, CPI, '
+            'unemployment, oil) show here when the dashboard is opened with <code>python3 sec_crawler.py --serve</code>. '
+            "They're fetched fresh each time and never saved.</div>")
 
 
 def chart_stack(c):
@@ -1026,7 +1009,7 @@ def render(found, stats, filings, sector_of, sector_order, watchable):
   <section id="findings">
   <div class="sec-h sec-first"><h2>What stands out</h2><p>Strongest first, then newest. Filter by kind of finding below, or by sector above.</p></div>
   <div class="ftiles">{tiles}</div>
-  {economy_strip(stats.get("macro"))}
+  {economy_slot()}
   <div class="vgrid">
     {convcard}
     {calcard}
