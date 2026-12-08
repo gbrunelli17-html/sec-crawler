@@ -3,7 +3,7 @@
 Claude Code reads this file at the start of every session in this folder. Keep it short and true.
 
 ## What this is
-A Python tool that watches 61 companies (`SECTORS` in `sec_crawler.py`), reads their SEC filings and outside data,
+A Python tool that watches 61 companies (`watchlist.txt`, read by `watchlist.py` into `SECTORS`), reads their SEC filings and outside data,
 finds what stands out, shows it on `dashboard.html`, and exports Markdown notes.
 - `sec_crawler.py`: fetching (SEC via `get()`), the main check, reading filing documents, `write_dashboard()`
 - `schedule.py`: `install`/`status`/`remove` a daily launchd job (Mac) that runs `sec_crawler.py --daily`; logs in `logs/`

@@ -167,6 +167,7 @@ Any notes app can open them. When it updates a company note, it only changes the
 - [x] More charts: an insider-trade calendar, sector side-by-sides, 5%+ owners and the all-company place per company
 - [x] Read the Form 4s laid out differently (the older layout Tesla, Deere and Lockheed use)
 - [x] Run one check every day by itself, never two at once
+- [x] Keep the company list in a plain text file (`watchlist.txt`)
 - [ ] Fill in news for every company (GDELT often turns requests away, so it fills in slowly; `--news` catches up)
 - [x] Economy data from FRED, fetched fresh each time through a local server and never saved
 
@@ -213,7 +214,9 @@ sec-crawler/
 ├── README.md
 ├── CLAUDE.md                  # rules for AI coding sessions on this project
 ├── requirements.txt           # the one library it needs (requests)
+├── watchlist.txt              # the companies to watch, by sector: edit this to change them
 ├── sec_crawler.py             # run this: checks the SEC, reads the documents, builds the dashboard
+├── watchlist.py               # reads watchlist.txt
 ├── server.py                  # --serve: shows the dashboard on this computer, with fresh FRED numbers
 ├── schedule.py                # run one check every day by itself (Mac)
 ├── notes.py                   # exports the Markdown notes
@@ -234,7 +237,7 @@ sec-crawler/
 │   ├── shorts.py              # short volume from FINRA
 │   ├── macro.py               # economy numbers from FRED (in memory only)
 │   └── frames.py              # one number for every company: where the watched ones sit among all large ones
-├── tests/                     # 199 tests, all on made-up data
+├── tests/                     # 205 tests, all on made-up data
 ├── docs/
 │   ├── plan-next-stages.md    # the plan, and what was checked about each data source
 │   ├── archive/               # older planning notes, kept for the record
@@ -292,6 +295,10 @@ the `--serve` page starts with its own.
 what it prints goes to `logs/daily.log`. Pick another time with `python3 schedule.py install 6:30`, check on it with
 `python3 schedule.py status`, and stop it with `python3 schedule.py remove`. Two checks never ask the SEC at the
 same time: if one is already running, the other skips.
+
+**Changing the companies:** edit `watchlist.txt`. A `[Sector]` line starts a group, then one ticker per line.
+For a company the news search doesn't know yet, add its name: `ABNB = Airbnb`. Only companies that file 10-Qs and
+10-Ks with the SEC work; foreign companies like TSMC file other forms.
 
 Heads-up: the first check takes about 10 minutes because it reads every recent filing. After that, each check
 only reads what's new. Saved data goes into the `data/` folder. Delete it to start fresh.

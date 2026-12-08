@@ -40,6 +40,7 @@ from pathlib import Path
 import requests
 
 import envfile    # loads private settings from .env (envfile.py)
+import watchlist  # reads watchlist.txt, the companies to watch
 
 sys.modules.setdefault("sec_crawler", sys.modules[__name__])   # see notes.py: one copy of this file, not two
 from findings import rules as findings   # the rules that spot what stands out (findings/rules.py)
@@ -53,21 +54,10 @@ from sources import shorts as short_source   # off-exchange short volume from FI
 from sources import frames as frames_source   # one number for every company, to place the watched ones among all
 
 # ---- settings you change ----
-# Companies to watch, by sector. Add or remove tickers freely (use "BRK-B" style for share classes).
-# Only companies that file 10-Qs/10-Ks with the SEC work here; foreign filers (TSMC, ASML, Toyota) use other forms.
-SECTORS = {
-    "Big tech":        ["AAPL", "MSFT", "GOOGL", "AMZN", "META", "NFLX", "ORCL", "CRM", "ADBE"],
-    "Chips & AI":      ["NVDA", "AVGO", "AMD", "INTC", "MU", "QCOM", "PLTR"],
-    "Banks":           ["JPM", "BAC", "WFC", "C", "GS", "MS"],
-    "Finance":         ["BRK-B", "BLK", "SCHW", "V", "MA", "AXP"],
-    "Crypto & trading": ["COIN", "HOOD", "MSTR"],
-    "Healthcare":      ["UNH", "LLY", "JNJ", "PFE", "MRK", "ABBV"],
-    "Energy":          ["XOM", "CVX", "COP"],
-    "Consumer":        ["WMT", "COST", "HD", "MCD", "KO", "PEP", "NKE", "SBUX", "DIS"],
-    "Autos":           ["TSLA", "F", "GM"],
-    "Industrials & defense": ["CAT", "BA", "GE", "LMT", "RTX", "UPS", "DE"],
-    "Telecom":         ["T", "VZ"],
-}
+# Companies to watch, by sector: they live in watchlist.txt (read by watchlist.py), so changing the list never
+# means editing Python. A "TICKER = Name" line there also tells the news search what to look for.
+SECTORS, NEWS_NAMES = watchlist.load(Path(__file__).parent / "watchlist.txt")
+news_source.add_names(NEWS_NAMES)
 TICKERS = [t for group in SECTORS.values() for t in group]
 SECTOR_OF = {t: name for name, group in SECTORS.items() for t in group}
 FORMS = {"10-K", "10-Q", "8-K", "4", "144", "13G", "13D"}   # filing types you care about (144 = notice of a planned

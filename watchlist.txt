@@ -1,0 +1,89 @@
+# The companies the crawler watches, grouped by sector.
+#
+# [Sector name] starts a group; then one ticker per line. Add or remove companies freely.
+# Only companies that file 10-Qs/10-Ks with the SEC work (foreign filers like TSMC use other forms).
+# Share classes use a dash: BRK-B.
+# News: companies the crawler doesn't know yet need a name to search for, written as  TICKER = Name
+
+[Big tech]
+AAPL
+MSFT
+GOOGL
+AMZN
+META
+NFLX
+ORCL
+CRM
+ADBE
+
+[Chips & AI]
+NVDA
+AVGO
+AMD
+INTC
+MU
+QCOM
+PLTR
+
+[Banks]
+JPM
+BAC
+WFC
+C
+GS
+MS
+
+[Finance]
+BRK-B
+BLK
+SCHW
+V
+MA
+AXP
+
+[Crypto & trading]
+COIN
+HOOD
+MSTR
+
+[Healthcare]
+UNH
+LLY
+JNJ
+PFE
+MRK
+ABBV
+
+[Energy]
+XOM
+CVX
+COP
+
+[Consumer]
+WMT
+COST
+HD
+MCD
+KO
+PEP
+NKE
+SBUX
+DIS
+
+[Autos]
+TSLA
+F
+GM
+
+[Industrials & defense]
+CAT
+BA
+GE
+LMT
+RTX
+UPS
+DE
+
+[Telecom]
+T
+VZ

@@ -74,6 +74,13 @@ TERMS = {
 
 # ---------------- plain functions (tested with made-up articles) ----------------
 
+def add_names(names):
+    """Search words from watchlist.txt ("ABNB = Airbnb"): the name is searched for and must appear in a headline.
+    Companies without a name there keep their hand-checked words in TERMS (or get no news if they have none)."""
+    for ticker, name in names.items():
+        TERMS[ticker] = ([name], [name])
+
+
 def query(ticker):
     phrases = TERMS[ticker][0]
     inner = " OR ".join(f'"{p}"' for p in phrases)
