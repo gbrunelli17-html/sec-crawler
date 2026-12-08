@@ -190,6 +190,9 @@ __SETTINGS_HEAD__
   .sbar button:hover { color:var(--text); border-color:#4a5562; }
   .sbar button.on { border-color:var(--spider); color:var(--spider); }
   .live { color:#ff5f5f; font-weight:700; font-size:11px; } .live::before { content:"●"; margin-right:4px; animation:blink 1.2s infinite; }
+  /* a replay of a saved reading: no blinking red dot, so it never looks like something happening right now */
+  .live.replay { color:#b9b4a6; } .live.replay::before { content:"↻"; animation:none; }
+  .rp-calc { margin:4px 0 0; padding-left:18px; color:#cfcab9; font-size:12px; } .rp-calc li { margin:2px 0; }
   @keyframes blink { 50% { opacity:.3; } }
   .sbar .sw { width:22px; height:16px; padding:0 !important; margin:0; vertical-align:middle; } .sbar .sw i { display:block; height:100%; border-radius:4px; }
   .spacer { flex:1; }
@@ -312,7 +315,7 @@ __SETTINGS_CSS__
         <span class="spacer"></span>
         <button id="sbPause">Pause</button>
         <button class="sp" data-s="0.5">0.5x</button><button class="sp on" data-s="1">1x</button><button class="sp" data-s="2">2x</button><button class="sp" data-s="4">4x</button>
-        <button id="sbSkip">Next ›</button><button id="sbPop" title="Open the crawler in its own window" aria-label="Open the crawler in its own window">⧉</button><span class="live">LIVE</span>
+        <button id="sbSkip">Next ›</button><button id="sbPop" title="Open the crawler in its own window" aria-label="Open the crawler in its own window">⧉</button><span class="live replay" id="sbLive" title="Replaying what the last check read from SEC.gov">Replay</span>
         <button class="sw on" data-c="lime" title="Original lime + pink"><i style="background:linear-gradient(90deg,#d7f542 60%,#ff5fa2 0)"></i></button>
         <button class="sw" data-c="violet" title="Electric violet"><i style="background:linear-gradient(90deg,#b48cff 60%,#4de1ff 0)"></i></button>
         <button class="sw" data-c="cyan" title="Ice cyan"><i style="background:linear-gradient(90deg,#5ef0ff 60%,#ff6fd8 0)"></i></button>
@@ -447,7 +450,7 @@ __CMD_HTML__
   const docEl = document.getElementById("doc"), inner = document.getElementById("docInner");
   const cv = document.getElementById("cv"), ctx = cv.getContext("2d");
   const rail = document.getElementById("rail"), thumb = document.getElementById("railThumb");
-  const sbName = document.getElementById("sbName"), sbFig = document.getElementById("sbFig"), sbObs = document.getElementById("sbObs");
+  const sbName = document.getElementById("sbName"), sbFig = document.getElementById("sbFig"), sbObs = document.getElementById("sbObs"), sbLive = document.getElementById("sbLive");
   const rep = document.getElementById("rep");
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -708,6 +711,9 @@ __CMD_HTML__
       scroll = 0; figs = 0; obs = 0; tethers = []; grab = null; mode = "read"; calloutEnd = {}; doneKeys = new Set();
       body = { x: W * .5, y: H * .46 }; initLegs();
       sbName.textContent = `${item.ticker} ${item.form === "4" ? "Form 4" : item.form} ${item.date}`;
+      const liveNow = item.kind === "doc" && !item.sec;   // your own document, being read in this browser right now
+      sbLive.textContent = liveNow ? "LIVE" : "Replay"; sbLive.classList.toggle("replay", !liveNow);
+      sbLive.title = liveNow ? "Reading your document now, in this browser" : "Replaying what the last check read from SEC.gov";
       updateBar();
       $$(".row.scan").forEach(r => r.classList.remove("scan"));
       const row = document.querySelector(`.row[data-acc="${item.acc}"]`); if (row) row.classList.add("scan");
@@ -763,8 +769,21 @@ __CMD_HTML__
     const rpObs = document.getElementById("rpObs");
     if (item.kind === "doc" && item.missing.length && rpObs) rpObs.insertAdjacentHTML("beforeend",
       `<h4>Not found</h4><div class="rp-row"><b>${item.missing.map(esc).join(", ")}</b><small>${item.sec ? "Not in this filing's text." : "Try different words, like the exact line name in the filing."}</small></div>`);
+    // started from a finding's "Watch the crawler read it": end with what it rests on and how it was worked out
+    if (item.finding && rpObs) {
+      const fd = item.finding, asked = item.asked || [], missing = item.missing || [];
+      const found = (item.hits || []).filter(h => !asked.length || asked.includes(h.word));
+      const mark = h => h.checkable ? (h.verified ? " ✓ matches the tagged number" : h.check === "double-check" ? " · double-check: " + h.check_note : " · couldn't match the tagged number") : "";
+      rpObs.insertAdjacentHTML("beforeend", `<h4>Behind this finding</h4>`
+        + `<div class="rp-row"><b>Lines found: ${found.length}${asked.length ? " of " + asked.length : ""}</b>`
+        + (found.length ? `<ol class="rp-calc">${found.map(h => `<li>${esc(h.word)}, p. ${h.page}${esc(mark(h))}</li>`).join("")}</ol>` : "<small>None of its lines were found in this filing's text.</small>") + `</div>`
+        + (missing.length ? `<div class="rp-row"><b>Not found in this filing</b><small>${missing.map(esc).join(", ")}</small></div>` : "")
+        + (fd.calc && fd.calc.length ? `<div class="rp-row"><b>How it was worked out</b><ol class="rp-calc">${fd.calc.map(c => `<li>${esc(c)}</li>`).join("")}</ol></div>` : "")
+        + `<div class="rp-row"><b>Rule: ${esc(fd.rule)}</b><small>Fires when there is ${esc(fd.rule_text)}.</small></div>`
+        + `<div class="rp-ob rp-fd"><span>STRENGTH · ${esc(fd.strength.toUpperCase())}</span><b>${esc(fd.text)}</b><small>Why ${esc(fd.why)}</small></div>`);
+    }
     // if this filing is behind something on the Findings list, say what, once the page has been read
-    if ((item.findings || []).length && rpObs) rpObs.insertAdjacentHTML("beforeend", "<h4>On the Findings list</h4>" + item.findings.map(x =>
+    else if ((item.findings || []).length && rpObs) rpObs.insertAdjacentHTML("beforeend", "<h4>On the Findings list</h4>" + item.findings.map(x =>
       `<div class="rp-ob rp-fd"><span>${esc(x.strength.toUpperCase())} · ${esc(x.rule.toUpperCase())}</span><b>${esc(x.text)}</b><small>Why ${esc(x.why)}</small></div>`).join(""));
     sbFig.textContent = `${figs} figures ✓`;
   }

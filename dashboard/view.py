@@ -964,7 +964,10 @@ def finding_card(f, watchable):
         chart = ""
     nums = "".join(f'<div><dt>{e(a)}</dt><dd>{e(b)}</dd></div>' for a, b in f["numbers"])
     docs = [a for a in f["docs"] if a in watchable][:4]
-    watch = (f'<button class="fd-watch" data-docs="{e(json.dumps(docs))}">Watch the crawler read '
+    # what the spider needs to read this finding's lines first and end with how it was worked out
+    brief = {"text": f["text"], "strength": f["strength"], "why": f["strength_why"], "rule": RULE_TITLES.get(f["rule"], f["rule"]),
+             "rule_text": f.get("rule_text", ""), "calc": f.get("calc") or [], "evidence": f.get("evidence") or []}
+    watch = (f'<button class="fd-watch" data-docs="{e(json.dumps(docs))}" data-fd="{e(json.dumps(brief))}">Watch the crawler read '
              f'{"it" if len(docs) == 1 else f"the {len(docs)} filings"} ›</button>' if docs
              else '<span class="muted small">No saved filing text to crawl for this one.</span>')
     return f'''
@@ -1462,10 +1465,37 @@ JS = r"""
   document.addEventListener("focusout", () => vtip.style.opacity = 0);
 
   // "Watch the crawler read it": put that finding's real filings next in line and jump to the crawler
+  // A finding's own lines first: keep only the hits it rests on (and a couple of real lines around each), so the
+  // spider goes straight to them. If none of them were found, it reads the whole filing and says so at the end.
+  function focusItem(it, fd) {
+    const x = { ...it, finding: fd };
+    const words = (fd && fd.evidence) || [];
+    if (!words.length || it.kind !== "doc") return x;
+    const keep = new Set(it.hits.filter(h => words.includes(h.word)).map(h => h.k));
+    x.asked = words.slice(); x.words = words.slice();
+    x.missing = words.filter(w => !it.hits.some(h => h.word === w));
+    if (!keep.size) return x;
+    const near = new Set();
+    it.view.forEach((v, i) => { if (v.type === "hit" && keep.has(v.h.k)) for (let j = i - 2; j <= i + 2; j++) near.add(j); });
+    const view = []; let lastI = -2, page = null;
+    it.view.forEach((v, i) => {
+      if (v.type === "page") { page = v; return; }   // a page marker goes in only if a kept line follows it
+      if (v.type === "gap" || !near.has(i)) return;
+      if (page) { view.push(page); page = null; } else if (i !== lastI + 1 && view.length) view.push({ type: "gap" });
+      // another hit nearby is just context here
+      view.push(v.type === "hit" && !keep.has(v.h.k) ? { type: "ctx", text: (v.h.line || v.h.label || "").slice(0, 160) } : v);
+      lastI = i;
+    });
+    x.view = view;
+    x.hits = it.hits.filter(h => keep.has(h.k));
+    x.observations = (it.observations || []).filter(o => keep.has(o.key));
+    return x;
+  }
   $$(".fd-watch").forEach(b => b.onclick = () => {
-    const items = JSON.parse(b.dataset.docs).map(a => FDOCS[a]).filter(Boolean);
+    const fd = b.dataset.fd ? JSON.parse(b.dataset.fd) : null;
+    const items = JSON.parse(b.dataset.docs).map(a => FDOCS[a]).filter(Boolean).map(x => focusItem(x, fd));
     if (!items.length) return;
-    STAGE.splice(idx + 1, 0, ...items.map(x => ({ ...x })));
+    STAGE.splice(idx + 1, 0, ...items);
     if (typeof showBlock === "function") showBlock("crawl");   // switched off in Settings? bring it back to watch
     document.getElementById("stageWrap").style.display = "";
     document.getElementById("stageWrap").scrollIntoView({ behavior: "smooth" });
