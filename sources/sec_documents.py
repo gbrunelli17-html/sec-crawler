@@ -19,6 +19,12 @@ def get(url):
     return sec_crawler.get(url)
 
 
+def get_document(url):
+    """Through sec_crawler.get_document(): a document two readers need is only downloaded once per check."""
+    import sec_crawler
+    return sec_crawler.get_document(url)
+
+
 DOC_DAYS = 180     # press releases and risk-factor scans: filings from the last ~6 months
 READ_DAYS = 400    # the crawler reads the actual document of any saved filing from the last ~13 months
 NUM_RE = re.compile(r"\(?\$?\s?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?\)?%?")
@@ -143,7 +149,7 @@ def snippet_at(lines, i):
 
 def read_document(f):
     """Download the filing and find where its numbers (or 8-K items) are, with page numbers."""
-    src = get(f["link"]).text
+    src = get_document(f["link"]).text
     lines, pages = html_lines(src)
     if not lines:
         return None

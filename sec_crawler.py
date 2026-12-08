@@ -215,6 +215,17 @@ def get(url):
     raise problem
 
 
+DOC_CACHE = {}   # url -> answer, for the company being checked only; emptied before the next company, never saved
+
+
+def get_document(url):
+    """A filing document, downloaded once even if two readers want it (the numbers check and the text scan both read
+    the latest report). Lives in memory only while one company is checked."""
+    if url not in DOC_CACHE:
+        DOC_CACHE[url] = get(url)
+    return DOC_CACHE[url]
+
+
 def get_ciks(tickers):
     """Turn tickers into the SEC's company ID numbers (CIKs)."""
     cache = DATA / "tickers_cache.json"
@@ -514,7 +525,7 @@ def recent(f):
 def scan_report_text(f, prev):
     """Latest 10-Q/10-K: red-flag phrases, and risk-factor paragraphs compared with `prev`
     (the company's previous filing of the same form). Saves only quotes and counts, not the document."""
-    lines, _ = html_lines(get(f["link"]).text)
+    lines, _ = html_lines(get_document(f["link"]).text)   # usually already downloaded by read_document
     scan = {"v": sec_text.VERSION, "flags": sec_text.red_flags(lines), "rf": None}
     paras, status = sec_text.risk_factor_paragraphs(lines)
     if not prev:
@@ -522,7 +533,7 @@ def scan_report_text(f, prev):
     elif status != "ok":
         scan["rf"] = {"status": "couldn't find the risk-factors section in this filing"}
     else:
-        old_paras, old_status = sec_text.risk_factor_paragraphs(html_lines(get(prev["link"]).text)[0])
+        old_paras, old_status = sec_text.risk_factor_paragraphs(html_lines(get_document(prev["link"]).text)[0])
         if old_status != "ok":
             scan["rf"] = {"status": f"couldn't find the risk-factors section in the previous {f['form']}"}
         else:
@@ -641,6 +652,7 @@ def run_check(ciks):
     new = []
     for n, (ticker, cik) in enumerate(ciks.items(), 1):
         print(f"  [{n}/{len(ciks)}] {ticker}", end="\r", flush=True)
+        DOC_CACHE.clear()   # the previous company's documents aren't needed any more
         try:
             info, filings = company_info(ticker, cik)
             old_history = (companies.get(ticker) or {}).get("history")   # info replaces the old record, so carry it over
@@ -705,6 +717,7 @@ def run_check(ciks):
             print(f"Error checking {ticker}: {e}")
 
     print(" " * 40, end="\r")   # clear the progress counter
+    DOC_CACHE.clear()   # free the last company's documents
     filings = sorted(known.values(), key=lambda f: f["date"], reverse=True)
     DATA_FILE.write_text(json.dumps({"filings": filings, "companies": companies}, indent=1))
     news = load_news()
