@@ -71,6 +71,9 @@ I followed the SEC's rules:
 
 ## How it works
 
+Want to follow the code? [docs/how-it-works.md](docs/how-it-works.md) walks through one check, file by file,
+in plain words.
+
 ```mermaid
 flowchart LR
     A[Check the SEC for new filings] --> B[Read each filing's numbers]
@@ -248,6 +251,7 @@ sec-crawler/
 │   └── frames.py              # one number for every company: where the watched ones sit among all large ones
 ├── tests/                     # 216 tests, all on made-up data
 ├── docs/
+│   ├── how-it-works.md        # a plain-words tour of one check through the code
 │   ├── plan-next-stages.md    # the plan, and what was checked about each data source
 │   ├── archive/               # older planning notes, kept for the record
 │   └── images/                # the icon and screenshots for this README
