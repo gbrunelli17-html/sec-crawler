@@ -5,7 +5,35 @@ Pushes go only to `origin/overnight`. Nothing goes to `main`: no merge, no pull 
 
 ## Summary
 
-(Filled in at the end of the run.)
+**Done: all eight stages (0 to 7).** Nothing is partly done, skipped or blocked. Tests: 344 passing (313 at the end
+of Stage 2). Six real checks ran (the first crashed partway through, fixed with a test). The final check: 61 of 61
+companies, 0 failed, 197 findings (33 high, 81 medium, 83 low). `--public` was built and contains no FINRA data or
+FRED numbers.
+
+What changed, in one line each:
+- **Findings log** (`data/findings_log.jsonl`, append-only): when each finding first appeared, and why.
+- **Reliability:** retries with backoff, a 30-minute pause on a 403, failed documents retried, a scale-aware number
+  check, amendments linked, no gaps after a break, one document download instead of two, a summary line per check.
+- **Spider evidence:** "Watch the crawler read it" goes to a finding's own lines and ends with what it rests on and
+  how it was worked out. It reads Form 144s and 13D/13Gs too. Saved readings say "Replay", not "LIVE".
+- **Insider history:** 12 quarters of SEC insider data sets (16,623 Form 4s) as earlier trades to compare with.
+  Large-sale findings went from 6 to 40.
+- **Cash flow:** quarterly net income, operating cash flow and capital spending; a profit-vs-cash check (QCOM high,
+  AXP low); free cash flow in each company panel; banks skipped.
+- **Rule test:** written down first, then run: no clear result (the two periods point opposite ways).
+- **USAspending:** research note only.
+
+**The three most important things to review:**
+1. **Insider findings went from 6 to 40 large sales** (Stage 4). Thresholds weren't changed; the 180-day window
+   (`INSIDER_RECENT`) and three years of history decide how many show. Look at a few in "Findings" and decide if
+   the window is right.
+2. **The number check** (`check_number()` in `sources/sec_documents.py`, Stage 2c). It decides "match",
+   "double-check" or "no match" for every line the spider shows. After the fix only 1 "double-check" is left (DIS).
+3. **The rule test write-up** (`docs/rule-test.md`). "My conclusion" is empty for you.
+
+**How to go back to main:** `git switch main`. Nothing on `main` was changed. The data from before the run is in
+`data-backup-overnight/`; to restore it: `rm -r data && cp -R data-backup-overnight data`. To drop this work
+entirely, leave the branch unmerged. To keep it, review it on GitHub (branch `overnight`) and merge it yourself.
 
 ## Stage 0: Safety (done)
 
@@ -273,4 +301,14 @@ added to the app.
 
 ## Not checked
 
-(Nothing yet.)
+- **Phone width and reduced motion** were checked in Chrome only, in a 390 px frame, with reduced motion forced on
+  inside the page (the window couldn't be resized, and no system setting was changed). Not on a real phone, not in
+  Safari or Firefox.
+- **The first real check's findings and summary** were lost when it crashed (see Stage 2). Every later check ran
+  to the end.
+- **`--serve` and FRED** weren't run: nothing about them changed. **The schedule** (`schedule.py`) and **the notes
+  export** weren't run either (`NOTES_FOLDER=off`, as the plan says).
+- **The one operating-cash-flow line that doesn't match** (1 of 96) wasn't looked into.
+- **USAspending:** only Palantir's subsidiaries were checked against the parent total; Lockheed's and Boeing's
+  weren't.
+- **The rule test** tried only the app's low threshold and one outcome, on purpose. Other cuts weren't tried.

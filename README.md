@@ -146,10 +146,10 @@ write in the rest of the note is kept.
 ## What it found
 
 <!-- numbers:start -->
-From the checks up to **December 7, 2026**, with 2,653 saved filings from 61 companies (including 553 Form 144s and
+From the checks up to **December 8, 2026**, with 2,653 saved filings from 61 companies (including 553 Form 144s and
 310 Schedule 13G / 13D filings):
 
-- **197 findings** stood out: 32 high, 82 medium and 83 low strength.
+- **197 findings** stood out: 33 high, 81 medium and 83 low strength.
 - In **19 companies**, several independent kinds of source had findings around the same time.
 - The crawler has read the actual documents for 1,745 saved filings. In the Form 4s, it checked
   **1,886 trade rows, and every one matched** the shares and price in the SEC's data.
@@ -279,7 +279,7 @@ python3 sec_crawler.py --public   # a copy for a public website, without FINRA o
 python3 schedule.py install       # on a Mac: run one check every day at 7:00 by itself (status / remove too)
 python3 -m findings               # print the findings from saved data, no internet needed
 python3 readme_numbers.py         # update the numbers in "What it found" from saved data
-python3 -m unittest discover tests -v   # run the tests (339 of them, all on made-up data)
+python3 -m unittest discover tests -v   # run the tests (344 of them, all on made-up data)
 ```
 
 **`--serve`** runs a small server that only this computer can reach. It hands out the dashboard and the economy
@@ -352,7 +352,7 @@ sec-crawler/
 │   ├── macro.py               # economy numbers from FRED (in memory only)
 │   ├── frames.py              # one number for every company: where the watched ones sit among all large ones
 │   └── insider_history.py     # the SEC's quarterly insider data sets: three years of Form 4s to compare with
-├── tests/                     # 339 tests, all on made-up data
+├── tests/                     # 344 tests, all on made-up data
 ├── docs/
 │   ├── how-it-works.md        # a plain-words tour of one check through the code
 │   ├── public-site.md         # putting the dashboard online (Vercel): what's left out and why
