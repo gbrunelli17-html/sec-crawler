@@ -189,6 +189,34 @@ to 20x (medium), and AAPL's COO sale is no longer a finding. The README now show
 
 Read first: `sources/insider_history.py` (`parse_quarter`, `with_history`), `pick_filings()` (`form4_since`).
 
+## Stage 5: Cash flow (done)
+
+What changed and why:
+- `sources/xbrl_series.py` adds Net income, Operating cash flow and Capital spending. Cash flow statements are year
+  to date, so a new kind `"ytd"` makes each quarter the year-to-date number minus the one three months shorter
+  (same start), marked derived (hollow on charts). A quarter reported by itself is used as it is; a missing step
+  leaves the quarter out rather than guessing. History VERSION 3 rebuilt every company once.
+- `findings/accounting.py` `cash_vs_profit()` ("Profit vs cash"): net income summed over the latest four quarters
+  against the four before, and the same for operating cash flow. Fires when net income rose 10%+ and cash flow fell
+  10%+, both windows profitable. Strength from the gap: any = low, 50+ points = medium, 100+ = high.
+- Banks are skipped ("skipped for banks" in the coverage table): their operating cash flow includes trading and
+  lending. On real data it swung from −1,484% (MS) to +303% (WFC), which says nothing about earnings quality.
+- Free cash flow (operating cash flow − capital spending) is a chart in each company panel; banks get a sentence
+  instead, companies that don't tag both get "not reported".
+- The report's year-to-date operating cash flow line is an evidence line, so the spider shows it for this finding.
+
+How the thresholds were chosen (real spread first, 2026-12-07): across the 52 non-bank companies with 8 quarters,
+four-quarter operating cash flow changes ran from about −27% to +400%; changes under 10% either way were common, so
+both moves must be 10%+. Profit up and cash down at all: GM (+30% / −3%), QCOM (+146% / −21%), NKE (+7% / −21%),
+MA (+19% / −4%), AXP (+16% / −17%), ABBV (+333% / −4%). With the cuts above, 2 of 52 flag: QCOM high (166-point
+gap), AXP low (33 points). XOM has only 2 usable quarters and isn't checked.
+
+Real results (fifth check): operating cash flow line found in 96 reports, 95 match the tagged number, 1 doesn't.
+QCOM's 10-K: "$11,145" operating cash flow and "$13,628" net income, both matching (the 10-K's full year equals
+the four quarters in the calculation). Findings: 199 (33 high, 82 medium, 84 low).
+
+Read first: `sources/xbrl_series.py` `quarters_from_tag()` (the `ytd` part), `findings/accounting.py` `cash_vs_profit()`.
+
 ## Decisions for Gio
 
 - The old "every stage blocked" report on this branch was replaced by this one. Its commit is still in the history.
@@ -208,6 +236,9 @@ Read first: `sources/insider_history.py` (`parse_quarter`, `with_history`), `pic
   they were, as the plan says; whether 180 days is the right window is yours to decide.
 - The history owner is the first reporting owner listed, as `read_form4` does. Names keep the SEC's spelling,
   so some read "Squeri Stephen J" (surname first) where the SEC wrote them in mixed case.
+- Profit vs cash: 10% minimum moves, gap cuts 50 / 100 points, only "Banks" skipped. AXP (a card lender, in
+  "Finance") is checked; its cash flow also moves with lending, so its low finding is worth a sceptical look.
+- Capital spending isn't an evidence line: filings print it as a negative while the tag is positive.
 - A sign that disagrees (the document shows a profit where a loss was tagged) is "double-check", not "no match".
 
 ## Not checked
