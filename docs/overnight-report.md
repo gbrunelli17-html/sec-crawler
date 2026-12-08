@@ -217,6 +217,25 @@ the four quarters in the calculation). Findings: 199 (33 high, 82 medium, 84 low
 
 Read first: `sources/xbrl_series.py` `quarters_from_tag()` (the `ytd` part), `findings/accounting.py` `cash_vs_profit()`.
 
+## Stage 6: Test a rule (done)
+
+- `docs/rule-test.md` (question, definitions, comparison group, development and held-out years, what counts as
+  clear) was committed alone before anything was computed (commit 8a6be86). The script `research/rule_test.py`
+  was committed next, then the development results, then the held-out results (run once).
+- Point in time: each period uses the value **as first filed**, never `_latest_filed()`; a test checks that a later
+  restatement doesn't change a quarter.
+- Development 2011-2021: 553 company-quarters, 20 companies; margin fell after 36.4% of flagged vs 28.9% of
+  unflagged quarters; difference +7.5 points (95% range −7.4 to +22.0, clustered by company); within sector and
+  year +9.6 (−7.2 to +21.4).
+- Held out 2022 to 2025-11-02: 188 company-quarters, 14 companies; 19.1% vs 25.5%; −6.4 points (−24.7 to +12.8);
+  within sector and year −25.0 (−41.7 to −2.0).
+- **No clear result**: the two periods point in opposite directions. Limits (survivorship bias, 41 companies that
+  don't tag inventory or `GrossProfit`, one threshold only) are in the write-up. "My conclusion" is left empty.
+- Chart: `docs/rule-test-chart.svg` (amber flagged, gray not flagged). The first version's labels overlapped; fixed
+  and redrawn from the saved rows (`--chart-only`, no new computation).
+
+Read first: `docs/rule-test.md`, then `research/rule_test.py` `company_rows()`.
+
 ## Decisions for Gio
 
 - The old "every stage blocked" report on this branch was replaced by this one. Its commit is still in the history.
@@ -239,6 +258,9 @@ Read first: `sources/xbrl_series.py` `quarters_from_tag()` (the `ytd` part), `fi
 - Profit vs cash: 10% minimum moves, gap cuts 50 / 100 points, only "Banks" skipped. AXP (a card lender, in
   "Finance") is checked; its cash flow also moves with lending, so its low finding is worth a sceptical look.
 - Capital spending isn't an evidence line: filings print it as a negative while the tag is positive.
+- Rule test: the definitions were followed even where they cost data (41 companies out because the definition
+  says gross profit = the `GrossProfit` tag; revenue minus cost of revenue would have kept more). Changing that now,
+  after seeing results, would be a new test, not a fix.
 - A sign that disagrees (the document shows a profit where a loss was tagged) is "double-check", not "no match".
 
 ## Not checked

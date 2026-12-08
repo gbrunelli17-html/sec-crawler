@@ -1,19 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="560" height="210" viewBox="0 0 560 210" font-family="system-ui, sans-serif" font-size="12">
-<rect width="560" height="210" fill="#ffffff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="620" height="264" viewBox="0 0 620 264" font-family="system-ui, sans-serif" font-size="12">
+<rect width="620" height="264" fill="#ffffff"/>
 <text x="16" y="22" font-size="14" font-weight="600" fill="#1f1f1f">Gross margin 1+ point lower four quarters later</text>
-<text x="16" y="78" fill="#1f1f1f">Development 2011-2021</text>
-<text x="142" y="73" text-anchor="end" fill="#555">flagged</text>
-<rect x="150" y="60" width="123.6" height="18" fill="#e0a526"/>
-<text x="279.6" y="73" fill="#1f1f1f">36% (n=110)</text>
-<text x="142" y="97" text-anchor="end" fill="#555">not flagged</text>
-<rect x="150" y="84" width="98.2" height="18" fill="#9a9a9a"/>
-<text x="254.2" y="97" fill="#1f1f1f">29% (n=443)</text>
-<text x="16" y="148" fill="#1f1f1f">Held out 2022-2025</text>
-<text x="142" y="143" text-anchor="end" fill="#555">flagged</text>
-<rect x="150" y="130" width="65.1" height="18" fill="#e0a526"/>
-<text x="221.1" y="143" fill="#1f1f1f">19% (n=47)</text>
-<text x="142" y="167" text-anchor="end" fill="#555">not flagged</text>
-<rect x="150" y="154" width="86.8" height="18" fill="#9a9a9a"/>
-<text x="242.8" y="167" fill="#1f1f1f">26% (n=141)</text>
-<text x="16" y="198" fill="#777" font-size="11">First pass, not reviewed. Watched companies only (survivorship bias). Source: SEC companyfacts, values as first filed.</text>
+<text x="16" y="60" font-weight="600" fill="#1f1f1f">Development 2011-2021</text>
+<text x="102" y="81" text-anchor="end" fill="#555">flagged</text>
+<rect x="110" y="68" width="160.0" height="18" fill="#e0a526"/>
+<text x="276.0" y="81" fill="#1f1f1f">36% (n=110)</text>
+<text x="102" y="105" text-anchor="end" fill="#555">not flagged</text>
+<rect x="110" y="92" width="127.1" height="18" fill="#9a9a9a"/>
+<text x="243.1" y="105" fill="#1f1f1f">29% (n=443)</text>
+<text x="16" y="144" font-weight="600" fill="#1f1f1f">Held out 2022-2025</text>
+<text x="102" y="165" text-anchor="end" fill="#555">flagged</text>
+<rect x="110" y="152" width="84.3" height="18" fill="#e0a526"/>
+<text x="200.3" y="165" fill="#1f1f1f">19% (n=47)</text>
+<text x="102" y="189" text-anchor="end" fill="#555">not flagged</text>
+<rect x="110" y="176" width="112.3" height="18" fill="#9a9a9a"/>
+<text x="228.3" y="189" fill="#1f1f1f">26% (n=141)</text>
+<text x="16" y="236" fill="#777" font-size="11">First pass, not reviewed by Gio. Watched companies only (survivorship bias).</text>
+<text x="16" y="252" fill="#777" font-size="11">Source: SEC companyfacts, values as first filed. Flag: inventory growth 15+ points above revenue growth.</text>
 </svg>

@@ -189,14 +189,14 @@ def show(name, s):
 
 def chart(parts):
     """One small SVG: share of company-quarters whose margin fell, flagged (amber) vs not flagged (gray)."""
-    w, h, left, top, bar_h = 560, 70 + 70 * len(parts), 150, 40, 18
+    w, h, left, top, bar_h = 620, 96 + 84 * len(parts), 110, 40, 18
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" font-family="system-ui, sans-serif" font-size="12">',
            f'<rect width="{w}" height="{h}" fill="#ffffff"/>',
            '<text x="16" y="22" font-size="14" font-weight="600" fill="#1f1f1f">Gross margin 1+ point lower four quarters later</text>']
     scale = (w - left - 70) / 100
     for i, (name, s) in enumerate(parts):
-        y = top + 20 + i * 70
-        out.append(f'<text x="16" y="{y + bar_h}" fill="#1f1f1f">{name}</text>')
+        y = top + 28 + i * 84
+        out.append(f'<text x="16" y="{y - 8}" font-weight="600" fill="#1f1f1f">{name}</text>')
         for j, (label, rate, n, color) in enumerate((("flagged", s["rate_flagged"], s["flagged"], "#e0a526"),
                                                     ("not flagged", s["rate_unflagged"], s["unflagged"], "#9a9a9a"))):
             yy = y + j * (bar_h + 6)
@@ -204,7 +204,8 @@ def chart(parts):
             if rate is not None:
                 out.append(f'<rect x="{left}" y="{yy}" width="{rate * 100 * scale:.1f}" height="{bar_h}" fill="{color}"/>')
                 out.append(f'<text x="{left + rate * 100 * scale + 6:.1f}" y="{yy + 13}" fill="#1f1f1f">{rate * 100:.0f}% (n={n})</text>')
-    out.append(f'<text x="16" y="{h - 12}" fill="#777" font-size="11">First pass, not reviewed. Watched companies only (survivorship bias). Source: SEC companyfacts, values as first filed.</text>')
+    out.append(f'<text x="16" y="{h - 28}" fill="#777" font-size="11">First pass, not reviewed by Gio. Watched companies only (survivorship bias).</text>')
+    out.append(f'<text x="16" y="{h - 12}" fill="#777" font-size="11">Source: SEC companyfacts, values as first filed. Flag: inventory growth 15+ points above revenue growth.</text>')
     out.append("</svg>")
     CHART_FILE.write_text("\n".join(out) + "\n")
 
@@ -212,7 +213,14 @@ def chart(parts):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--held-out", action="store_true", help="also compute the held-out years (run once)")
+    ap.add_argument("--chart-only", action="store_true", help="redraw the chart from the saved rows (both periods); no downloads")
     args = ap.parse_args()
+    if args.chart_only:
+        rows = json.loads(ROWS_FILE.read_text())
+        held = [r for r in rows if r["year"] >= HELD_OUT_FROM]
+        chart([("Development 2011-2021", summarize([r for r in rows if r["year"] in DEV_YEARS])),
+               (f"Held out 2022-{max(r['end'] for r in held)[:4]}", summarize(held))])
+        return
     saved = json.loads(sec_crawler.DATA_FILE.read_text())
     sector_of = sec_crawler.SECTOR_OF
     ciks = {t: c["cik"] for t, c in saved["companies"].items() if t in sector_of and c.get("cik")}
