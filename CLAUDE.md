@@ -20,8 +20,9 @@ finds what stands out, shows it on `dashboard.html`, and exports Markdown notes.
   `news.py` (GDELT), `shorts.py` (FINRA off-exchange short volume), `short_interest.py` (FINRA short interest, twice a month), `macro.py` (FRED, needs `FRED_API_KEY`; in memory only),
   `frames.py` (SEC frames: every large company's revenue and margins, to place the watched ones),
   `insider_history.py` (SEC insider data sets, 12 quarters, watched companies only; history for the insider rules)
+  `holdings_13f.py` (SEC Form 13F data sets: big funds' holdings, newest two quarters; CUSIPs from each company's own 13G/13Ds)
 - Caches (git-ignored) in `data/`: `filings.json`, `findings.json`, `news.json`, `shorts.json`, `short_interest.json`, `frames.json`,
-  `tickers_cache.json`, `insider_history.json`, `crawler.lock`, `findings_log.jsonl` (append-only, never rewritten). Paths are set once near the top of `sec_crawler.py`.
+  `tickers_cache.json`, `insider_history.json`, `holdings_13f.json`, `crawler.lock`, `findings_log.jsonl` (append-only, never rewritten). Paths are set once near the top of `sec_crawler.py`.
 The plan and what was checked about each API are in `docs/plan-next-stages.md`.
 
 ## How the owner works

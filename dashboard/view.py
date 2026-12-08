@@ -920,6 +920,42 @@ def owners_block(t, filings):
             + svg(W, h, f"Owners of 5% or more of {t}", out) + "</div>")
 
 
+def funds_block(t, h):
+    """Big funds (13F): how many reported holding the company at the last quarter's end, and the ten biggest.
+    h: this company's summary from sources/holdings_13f.py, or None."""
+    if not h:
+        return ('<div class="dd-b"><h4>Big funds (13F)</h4><p class="muted small">No 13F holdings for this company: '
+                "no Schedule 13G/13D about it gave its CUSIP (the code funds list it under).</p></div>")
+    comparable = h["filers_before"] > 0
+    then = (f'; {h["filers_before"]:,} funds and {shares(h["shares_before"])} shares on {nice(h["before"])}' if comparable
+            else f"; no fund listed this CUSIP on {nice(h['before'])}, so there's no comparison")
+    head = (f'<p class="small">{h["filers"]:,} funds reported {shares(h["shares"])} shares on {nice(h["period"])}{e(then)}.</p>')
+    items = h["top"]
+    hi = max(x["shares"] for x in items)
+    L, R, rh, top = 170, W - 60, 20, 4
+    X = lambda v: scale(v, 0, hi, L, R)
+    out = []
+    for i, x in enumerate(items):
+        y = top + i * rh
+        name, now, before = fd.plain_name(x["name"]), x["shares"], x["shares_before"]
+        out.append(text(L - 8, y + 12, trunc(name, 26), "lbl", "end"))
+        tip = (f"{name}: {now:,} shares on {nice(h['period'])}"
+               + (f", {before:,} on {nice(h['before'])}" if before is not None else f", none listed on {nice(h['before'])}"))
+        color = OTHER if before is None or before == now else BUY if now > before else SALE
+        out.append(hbar(X(0), X(now), y + 4, rh - 8, color, tip))
+        if before is not None and before != now and before <= hi:
+            out.append(f'<line x1="{X(before):.1f}" x2="{X(before):.1f}" y1="{y + 1}" y2="{y + rh - 1}" stroke="var(--ink)" stroke-width="2"/>')
+        out.append(text(R + 6, y + 12, shares(now), "", "start"))
+    left = (f' {h["left_out"]:,} filer{"s" if h["left_out"] != 1 else ""} left out: their value per share was more than 2x '
+            "away from everyone else's (a likely typo in the filing).") if h["left_out"] else ""
+    return ('<div class="dd-b"><h4>Big funds (13F) <small>the ten largest holders by shares; tick = the quarter before; '
+            f'<i class="sw" style="background:{BUY}"></i>more <i class="sw" style="background:{SALE}"></i>fewer</small></h4>'
+            + head + svg(W, top + rh * len(items) + 4, f"Largest fund holders of {t}", out)
+            + f'<p class="muted small">From the SEC\'s Form 13F data sets, as filed (not checked by the SEC): original quarterly '
+            f"reports only, shares only (no options). Funds file up to 45 days after the quarter ends; one fund can file "
+            f"under several names, so the totals can overlap.{e(left)}</p></div>")
+
+
 def share_words(pct):
     """A percentile as text: whole numbers, except near the ends, where rounding would say 0% or 100%."""
     whole = f"{pct:.0f}"
@@ -1159,6 +1195,7 @@ def deep_dive(t, company, found, stats, filings, news, sector_of):
                       + ("Not reported: this company doesn't tag revenue, operating income or share count in a usable way." if h else "No quarterly history saved yet.") + "</p></div>")
     # 2b. ownership and where it sits among all large companies (13G / 13D filings, SEC frames)
     blocks.append(owners_block(t, filings))
+    blocks.append(funds_block(t, (stats.get("holdings_13f") or {}).get(t)))
     blocks.append(market_block(t, stats.get("market"), stats.get("market_medians", {}), stats.get("market_missing", {}).get(t)))
     # 3. insider history
     ev = insider_events(filings, t)

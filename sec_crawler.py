@@ -62,6 +62,7 @@ from sources import xbrl_series   # quarter-by-quarter history from the XBRL num
 from sources import news as news_source   # news volume from GDELT
 from sources import shorts as short_source   # off-exchange short volume from FINRA
 from sources import short_interest as short_interest_source   # FINRA short interest, twice a month
+from sources import holdings_13f as holdings_source   # big funds' holdings (Form 13F data sets)
 from sources import frames as frames_source   # one number for every company, to place the watched ones among all
 from sources import insider_history   # the SEC's quarterly insider data sets: older trades to compare with
 
@@ -103,6 +104,7 @@ FINDINGS_FILE = DATA / "findings.json"
 FINDINGS_LOG_FILE = DATA / "findings_log.jsonl"   # append-only: when each finding was first seen (findings/log.py)
 SHORTS_FILE = DATA / "shorts.json"      # FINRA off-exchange short volume, watched tickers only
 SHORT_INTEREST_FILE = DATA / "short_interest.json"   # FINRA short interest, watched tickers only (personal use)
+HOLDINGS_13F_FILE = DATA / "holdings_13f.json"   # big funds holding each company (SEC 13F data sets), a small summary
 FRAMES_FILE = DATA / "frames.json"      # SEC frames: every large company's revenue and profit, last two quarters
 INSIDER_HISTORY_FILE = DATA / "insider_history.json"   # Form 4s from the SEC's quarterly data sets, watched companies only
 NEWS_FILE = DATA / "news.json"          # GDELT headline counts per company (sources/news.py)
@@ -924,6 +926,13 @@ def run_check(ciks):
         print(f"All large companies (SEC frames): " + (f"{got} frames saved." if got else "already up to date today."))
     except Exception as e:
         print(f"Couldn't get SEC frames: {e}")
+    holdings = load_cache(HOLDINGS_13F_FILE)
+    try:   # an SEC source (big funds' quarterly holdings); downloads only when the SEC publishes a new data set
+        got = holdings_source.refresh(holdings, get, companies, filings)
+        HOLDINGS_13F_FILE.write_text(json.dumps(holdings))
+        print("Big funds (SEC 13F): " + (f"{got} companies summarized ({holdings['windows'][0]})." if got else "already up to date."))
+    except Exception as e:
+        print(f"Couldn't get SEC 13F holdings: {e}")
     try:   # findings are extra; if they break, the dashboard and notes still get made
         found, stats = findings.build_findings(filings, SECTOR_OF, FLAGGED_8K, companies, news=news, shorts=shorts, frames=frames,
                                                        short_interest=short_interest, insider_history=history)
@@ -1353,6 +1362,7 @@ def write_dashboard(filings, companies, updating=False, public=False):
     try:
         found, fstats = findings.build_findings(filings, {t: SECTOR_OF.get(t, "Other") for t in companies}, FLAGGED_8K, companies, **outside_data(public))
         fstats["public"] = public
+        fstats["holdings_13f"] = load_cache(HOLDINGS_13F_FILE).get("companies", {})   # public SEC data, fine in both copies
     except Exception as ex:   # never let findings stop the dashboard
         print(f"Couldn't build findings for the dashboard: {ex}")
         found, fstats = [], {"public": public}
