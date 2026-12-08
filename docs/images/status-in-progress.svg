@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="181" height="28" viewBox="0 0 181 28" role="img" aria-label="STATUS: IN PROGRESS">
+  <title>STATUS: IN PROGRESS</title>
+  <g shape-rendering="crispEdges">
+    <rect width="70" height="28" fill="#555"/>
+    <rect x="70" width="111" height="28" fill="#D7F542"/>
+  </g>
+  <g text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="10" text-rendering="geometricPrecision">
+    <text x="35" y="17.5" fill="#fff" textLength="46" lengthAdjust="spacing">STATUS</text>
+    <text x="125.5" y="17.5" fill="#333" font-weight="bold" textLength="87" lengthAdjust="spacing">IN PROGRESS</text>
+  </g>
+</svg>
