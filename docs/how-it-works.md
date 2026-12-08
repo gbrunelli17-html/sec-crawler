@@ -53,7 +53,13 @@ Every request to the SEC goes through this one small function. It:
 
 1. stops with a clear message if `SEC_USER_AGENT` is missing from `.env` (the SEC blocks requests without a contact);
 2. waits 0.15 seconds, which keeps the crawler well under the SEC's limit of 10 requests a second;
-3. asks for the page and raises an error if the answer isn't OK.
+3. asks for the page. Problems that usually pass (a timeout, a dropped connection, "429 too many requests", a 5xx
+   server error) get up to three more tries, waiting 2, 6 and then 20 seconds. If the SEC says how long to wait
+   (a `Retry-After` header), that wins, up to 2 minutes;
+4. never retries a 403. A 403 means the SEC refused, so every SEC request is paused for 30 minutes (the same
+   happens if all four tries got a 429). While paused, `get()` raises `SecRefused` without asking, and the check
+   stops its SEC part with one line instead of an error per company;
+5. counts requests, retries and failures in `STATS`, for the summary at the end of the check.
 
 Having one doorway for all SEC traffic means the speed limit can't be forgotten anywhere.
 `sources/sec_documents.py` and `sources/frames.py` both borrow this same `get()`.

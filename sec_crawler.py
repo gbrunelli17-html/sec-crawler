@@ -149,14 +149,70 @@ TX_CODES = {"P": ("Buy", "buy"), "S": ("Sale", "sale"), "A": ("Stock grant", "ot
 
 # ---------------- fetching ----------------
 
+REQUEST_GAP = 0.15        # seconds before every SEC request: stays well under the SEC's 10 requests/second limit
+RETRY_WAITS = [2, 6, 20]  # seconds to wait before the 2nd, 3rd and 4th try (growing, so a busy server gets room)
+RETRY_STATUS = {429, 500, 502, 503, 504}   # "too many requests" and temporary server trouble: worth another try
+MAX_RETRY_AFTER = 120     # if the SEC says "come back in N seconds", wait at most this long
+SEC_PAUSE_MINUTES = 30    # after a 403 (or 429s on every try), no SEC requests at all for this long
+STATS = {"requests": 0, "retries": 0, "failures": 0}   # counted for the summary at the end of each check
+SEC_PAUSED = {"until": 0.0}   # time.time() until which SEC requests are paused (a dict, so get() can change it)
+pause = time.sleep        # a name of its own, so the tests can skip the real waiting
+
+
+class SecRefused(requests.HTTPError):
+    """The SEC said 403 (refused), or SEC requests are paused after a refusal. Never retried."""
+
+
+def retry_after_seconds(r):
+    """The server's Retry-After header in seconds: a number, or a date (then how long until it). None if missing."""
+    value = (r.headers or {}).get("Retry-After", "").strip()
+    if value.isdigit():
+        return int(value)
+    try:
+        from email.utils import parsedate_to_datetime
+        return max(0, int(parsedate_to_datetime(value).timestamp() - time.time()))
+    except (TypeError, ValueError, IndexError):
+        return None
+
+
 def get(url):
+    """Every SEC request goes through here. It keeps the speed limit, retries the problems that usually pass
+    (timeouts, dropped connections, 429 and 5xx answers) with growing waits, and never retries a 403."""
     if not USER_AGENT:   # the SEC blocks requests without a contact, so stop with a clear message instead
         raise SystemExit("Missing SEC_USER_AGENT. Add a line like this to the .env file in this folder:\n"
                          "  SEC_USER_AGENT=Your Name you@example.com")
-    time.sleep(0.15)  # stay well under the SEC's 10 requests/second limit
-    r = requests.get(url, headers=HEADERS, timeout=30)
-    r.raise_for_status()
-    return r
+    if time.time() < SEC_PAUSED["until"]:
+        raise SecRefused(f"SEC requests are paused for {SEC_PAUSE_MINUTES} minutes after a refusal")
+    refusals, problem = 0, None
+    for attempt in range(len(RETRY_WAITS) + 1):
+        pause(REQUEST_GAP)
+        STATS["requests"] += 1
+        wait = None
+        try:
+            r = requests.get(url, headers=HEADERS, timeout=30)
+        except (requests.Timeout, requests.ConnectionError) as e:
+            problem = e
+        else:
+            if r.status_code == 403:   # the SEC refuses: retrying would make it worse, so stop asking for a while
+                STATS["failures"] += 1
+                SEC_PAUSED["until"] = time.time() + SEC_PAUSE_MINUTES * 60
+                raise SecRefused(f"403 from the SEC for {url}; SEC requests paused for {SEC_PAUSE_MINUTES} minutes", response=r)
+            if r.status_code not in RETRY_STATUS:
+                if r.status_code >= 400:
+                    STATS["failures"] += 1   # a 404 and the like won't change by asking again
+                r.raise_for_status()
+                return r
+            refusals += r.status_code == 429
+            problem = requests.HTTPError(f"{r.status_code} from the SEC for {url}", response=r)
+            wait = retry_after_seconds(r)
+        if attempt == len(RETRY_WAITS):
+            break   # that was the last try
+        STATS["retries"] += 1
+        pause(min(MAX_RETRY_AFTER, wait if wait is not None else RETRY_WAITS[attempt]))
+    STATS["failures"] += 1
+    if refusals == len(RETRY_WAITS) + 1:   # "too many requests" every single time: give the SEC a long rest
+        SEC_PAUSED["until"] = time.time() + SEC_PAUSE_MINUTES * 60
+    raise problem
 
 
 def get_ciks(tickers):
@@ -612,6 +668,9 @@ def run_check(ciks):
                 scan_company_text(keep, filings, known)
             except Exception as e:   # text reading is extra; never let it stop the crawl
                 print(f"  couldn't scan the text of {ticker}'s filings: {e}")
+        except SecRefused as e:   # the SEC said no: stop asking it for anything else in this check
+            print(f"Stopped the SEC part at {ticker}: {e}")
+            break
         except requests.RequestException as e:
             print(f"Error checking {ticker}: {e}")
 
