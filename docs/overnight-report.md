@@ -66,6 +66,90 @@ Real results:
 
 Read first: `findings/log.py`, `tests/test_findings_log.py`.
 
+## Stage 2: Crawler reliability (done)
+
+What changed and why (each with tests):
+- a) `fetch_document()` set the "read" version before downloading, so a timeout was never retried. Now `doc_due()`
+  decides, a failure is saved as `doc_status: "failed"` (kept apart from "nothing found") and retried in later checks
+  up to `DOC_MAX_TRIES` = 3, and readings saved before statuses existed that came back empty get one more try. Saved
+  filings outside the recent pile get their retries too.
+- b) `get()` retries timeouts, dropped connections, 429 and 5xx with growing waits (2, 6, 20 s), respects
+  `Retry-After` (capped at 2 minutes), and never retries a 403. A 403, or 429 on all four tries, pauses every SEC
+  request for 30 minutes; the check then stops its SEC part with one line.
+- c) `same_number()` (any of 3 scales, 0.5% gap, sign ignored) became `check_number()`: the document's stated scale,
+  only the rounding the shown digits explain, and brackets or a "loss" row must agree with the sign. Unclear cases
+  say "double-check" with the reason, on the dashboard too.
+- d) 10-K/A, 10-Q/A, 8-K/A and 4/A are saved. A 4/A restates the whole Form 4, so it replaces its original (same insider,
+  filed on the 4/A's `dateOfOriginalSubmission`); the original's trades move to `insider_superseded`, so each trade
+  counts once. Report and 8-K amendments keep their own names, are linked to the filing for the same period, and
+  their numbers are never read (TSLA's 10-K/A only adds Part III).
+- e) `pick_filings()` adds every watched filing since the company's last complete check (`last_ok`); `last_ok` only
+  moves forward when every kept filing was read. If the SEC's recent list doesn't reach back that far, it says so.
+- f) The latest report was downloaded twice per check (numbers check and text scan); `get_document()` keeps it in
+  memory for that company only. Nothing is saved.
+- g) Each check ends with "Check summary: N companies checked, N SEC requests, N documents read, N retries, N failed"
+  and a "Waiting:" line.
+
+Real results (first check, 22:39):
+- SEC part: 61 of 61 companies, no 403s.
+- Number check, 124 reports re-read: 392 matches stayed matches; 12 lines not found before now match; 2 "no match"
+  became matches (CRM "Revenue under contract" $65.3 billion: the old check had no billions); 33 earlier matches became
+  "double-check". Looking at the real documents, those 33 came from headings the code didn't know ("(Millions of
+  dollars)", "(MILLIONS, EXCEPT PER SHARE DATA)", DIS stating its scale 203 lines above the table) and "Net income
+  (loss)" rows being read as losses. Fixed in a follow-up commit (with tests); the second check re-reads with it.
+- Amendments now saved: 101 8-K/A, 13 10-K/A, 4 10-Q/A, 2 4/A. One 4/A (NVDA) replaced its saved original; 7 report
+  amendments were linked to the report they amend.
+- Two failures, both in my own work: (1) I edited `findings/rules.py` while the check was running, so the check later
+  loaded a newer `accounting.py` against the older `rules.py` and couldn't build findings. Since then no code is
+  edited during a real check. (2) A real bug: the news step's `done, failed = ...` overwrote the list of failed
+  companies, so the summary crashed. Fixed with a failing test first (`tests/test_run_check_smoke.py`).
+
+Read first: `sec_crawler.py` `get()`, `doc_due()`, `fetch_document()`, `pick_filings()`, `link_amendments()`;
+`sources/sec_documents.py` `check_number()` and `stated_scale()`.
+
+## Stage 3: Spider evidence (done)
+
+What changed and why:
+- Findings now carry `calc` (the calculation in plain steps, saying when a number came from another filing or was
+  worked out, like a 4th quarter by subtraction) and `evidence` (the report lines they rest on). Accounting checks,
+  large sale, planned sale, revenue/profit split, sector outlier and the 5%+ owner findings have them.
+- Reports are also searched for evidence lines (inventory, receivables, gross profit, diluted shares, long-term debt,
+  impairment), each checked against the value the company tagged for that same filing (`EVIDENCE_METRICS`, same XBRL
+  tags as the accounting checks).
+- "Watch the crawler read it" on a finding now reads only that finding's lines (with a few real lines around each),
+  so an inventory finding goes to inventory and revenue. It ends with a "Behind this finding" card: lines found (and
+  whether each matched the tagged number), lines not found, how it was worked out, the rule, and the strength with
+  its reason.
+- Form 144 and Schedule 13D/13G documents are read like Form 4s and checked against the data saved from the same
+  filing's XML (`read_form144_document`, `read_schedule13_document`), recent ones only.
+- The "LIVE" tag now says "Replay" (no blinking dot) for saved readings; "LIVE" only for a document you upload, which
+  really is read at that moment.
+
+Real results (second check, 22:52, read with the new number check):
+- 61 of 61 companies, 630 SEC requests, 508 documents read, 0 retries, 0 failed.
+- Report lines, old check vs new, for the 124 re-read reports: 424 matches stayed matches, 2 "no match" became
+  matches, 1 match became "double-check" (DIS operating income: the page doesn't say its scale near the table and
+  says more than one scale elsewhere, so it isn't guessed). The 33 "double-check"s from the first check are gone.
+  298 lines are new (the evidence lines): inventory 55 match / 3 no match / 2 double-check, receivables 60 / 11,
+  gross profit 34 / 1, diluted shares 83 / 10, long-term debt 54 / 18. The "no match" ones are mostly a different
+  line with the same name (for example long-term debt "due within one year"); they are shown as not matching.
+- Form 144 / Schedule 13 documents: 355 Form 144s, 23 13Gs and 3 13Ds read. Three GOOGL Form 144s found nothing:
+  they list Class A and Class C on separate rows and the saved numbers are the totals. Fixed (test first): each row
+  is shown and their sum is checked (`OWNER_DOC_V` 2 re-reads them in the next check).
+- Findings: 141 (20 high, 45 medium, 76 low). Findings log: 4 new lines (1 strength changed, 3 "rule changed").
+
+Checked in Chrome (a copy of the dashboard built from the saved data, served on 127.0.0.1):
+- AAPL inventory finding: "Watch" goes straight to the 10-K and reads only "Total net sales $478,834" (p. 27) and
+  "Inventories 14,541" (p. 36), both matching the tagged numbers, then the "Behind this finding" card (2 of 2 lines,
+  the calculation, the rule, strength high). Tag says "Replay".
+- BRK-B 13D: reporting person, 182,140.00 shares and 38.4 % found, both matching the filing's XML; 3 of 3.
+- PLTR Form 144 (Dec 1): seller, relationship, "1389 233893.71" (matches) and the plan date; 4 of 4.
+- Phone width (390 px, in a frame) with reduced motion forced on: no sideways scrolling; all hits appear at once
+  and the end card shows. The end card's list text was too faint on the cream panel (1.4:1); now 6:1.
+
+Read first: `dashboard/template.py` `finish()` (the end card), `dashboard/view.py` `focusItem()`,
+`sources/sec_documents.py` `read_form144_document()` / `read_schedule13_document()`.
+
 ## Decisions for Gio
 
 - The old "every stage blocked" report on this branch was replaced by this one. Its commit is still in the history.
@@ -73,6 +157,15 @@ Read first: `findings/log.py`, `tests/test_findings_log.py`.
   findings behind it, so if a newer finding becomes its lead, it is logged again as a new event. Left as is: simplest,
   and it never loses an event.
 - The log does not record findings disappearing. Only appearances and strength changes, as the plan asks.
+- get(): waits of 2, 6 and 20 seconds, at most 3 retries, Retry-After capped at 2 minutes. A 404 is not retried.
+- 4/A: the amendment replaces the original completely (it restates the whole form, as the two real ones checked do).
+- 10-K/A, 10-Q/A, 8-K/A: shown and linked, never read for numbers. Up to 6 per company are kept.
+- When the SEC's recent filings list (about 1,000 filings) doesn't reach back to the last check, the older extra files
+  are not fetched; the check prints a line instead. Simplest; it can only happen after a very long break.
+- The browser window couldn't be resized, so phone width was checked in a 390 px frame, and reduced motion by
+  making the page believe it was on (no browser setting changed).
+- Form 144 / Schedule 13 documents are read only for filings from the last DOC_DAYS days (about 380 the first time).
+- A sign that disagrees (the document shows a profit where a loss was tagged) is "double-check", not "no match".
 
 ## Not checked
 
