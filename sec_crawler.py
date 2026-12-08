@@ -19,12 +19,14 @@ Setup:
 Run:
   python sec_crawler.py            # check once and open the dashboard
   python sec_crawler.py --loop     # keep checking; dashboard refreshes itself
+  python sec_crawler.py --daily    # one check, no browser (what the daily schedule runs; see schedule.py)
   python sec_crawler.py --news     # only fill in news from GDELT (no SEC requests), up to an hour
   python sec_crawler.py --serve    # show the saved dashboard at http://127.0.0.1:8000 with fresh FRED economy numbers
                                    # (add --loop to keep checking too). Ctrl+C stops it.
 The first run takes a minute or two because it reads every recent filing.
 """
 
+import fcntl   # file locks (Mac and Linux), so two checks never ask the SEC at the same time
 import html
 import json
 import os
@@ -521,7 +523,23 @@ def outside_data():
     return {"news": load_news(), "shorts": load_cache(SHORTS_FILE), "frames": load_cache(FRAMES_FILE)}
 
 
+LOCK_FILE = HERE / "crawler.lock"
+
+
 def check(ciks):
+    """One full check, but only if no other check is running (a scheduled one and one you started yourself,
+    for example): two at once could go over the SEC's 10-requests-a-second limit. Returns False if it skipped."""
+    with open(LOCK_FILE, "w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)   # NB: don't wait, just say if it's taken
+        except BlockingIOError:
+            print("Another check is already running, so this one is skipped (the SEC allows 10 requests a second in all).")
+            return False
+        run_check(ciks)
+        return True   # the lock is let go when the file closes
+
+
+def run_check(ciks):
     old = json.loads(DATA_FILE.read_text()) if DATA_FILE.exists() else None
     first_run = old is None
     known = {f["accession"]: f for f in (old or {}).get("filings", [])}
@@ -1430,6 +1448,12 @@ def news_only():
     have = sum(1 for t in TICKERS if news.get(t, {}).get("status") == "ok")
     print(f"{have} of {len(TICKERS)} companies have news now. Rebuild the page with python3 sec_crawler.py --serve.")
 
+
+if __name__ == "__main__" and "--daily" in sys.argv:
+    # the scheduled run (schedule.py): one check, no browser window; its output goes to logs/daily.log
+    print(f"\n==== Daily check, {datetime.now():%Y-%m-%d %H:%M} ====")
+    check(get_ciks(TICKERS))
+    sys.exit()
 
 if __name__ == "__main__" and "--news" in sys.argv:
     news_only()

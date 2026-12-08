@@ -6,6 +6,7 @@ Claude Code reads this file at the start of every session in this folder. Keep i
 A Python tool that watches 61 companies (`SECTORS` in `sec_crawler.py`), reads their SEC filings and outside data,
 finds what stands out, shows it on `dashboard.html`, and exports Markdown notes.
 - `sec_crawler.py`: fetching (SEC via `get()`), the main check, reading filing documents, `write_dashboard()`
+- `schedule.py`: `install`/`status`/`remove` a daily launchd job (Mac) that runs `sec_crawler.py --daily`; logs in `logs/`
 - `server.py`: `--serve`, the local server (127.0.0.1 only) that serves the dashboard and fresh FRED numbers
 - `notes.py`: the Markdown notes export (folder from `NOTES_FOLDER` in `.env`); borrows helpers from `sec_crawler.py`
 - `findings/`: `rules.py` (filing/insider rules, rarity, `build_findings`), `accounting.py` (quarterly checks),
@@ -29,7 +30,8 @@ The plan and what was checked about each API are in `docs/plan-next-stages.md`.
 - Say what happened, not what to do: no buy/sell advice, no price predictions, no claiming one thing caused another.
 - Check each API's current official docs (and a real response) before coding against it.
 - Official APIs and public data files only. No scraping sites that block bots, no paywalls/logins, no saving news article text.
-- SEC requests go through `get()` in `sec_crawler.py` (under 10 per second, contact from `.env`).
+- SEC requests go through `get()` in `sec_crawler.py` (under 10 per second, contact from `.env`). `check()` holds
+  `crawler.lock`, so two checks never run at once; keep any new SEC-fetching entry point behind it.
 - One broken source must never crash the crawler: catch, print one line, carry on.
 - Don't break the spider animation, document upload, pop-out window, filings list or sector filter.
 - Notes: only write between `<!-- crawler:start -->` and `<!-- crawler:end -->` in company notes. Never touch anything outside them.

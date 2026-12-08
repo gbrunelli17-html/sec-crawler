@@ -161,7 +161,8 @@ Any notes app can open them. When it updates a company note, it only changes the
 - [x] Compare each company with every large company that reports the same number (SEC "frames" data)
 - [x] More charts: an insider-trade calendar, sector side-by-sides, 5%+ owners and the all-company place per company
 - [x] Read the Form 4s laid out differently (the older layout Tesla, Deere and Lockheed use)
-- [ ] Fill in news for every company (GDELT often turns requests away, so it fills in slowly)
+- [x] Run one check every day by itself, never two at once
+- [ ] Fill in news for every company (GDELT often turns requests away, so it fills in slowly; `--news` catches up)
 - [x] Economy data from FRED, fetched fresh each time through a local server and never saved
 
 ## What it found
@@ -209,6 +210,7 @@ sec-crawler/
 ├── icon.svg
 ├── sec_crawler.py             # run this: checks the SEC, reads the documents, builds the dashboard
 ├── server.py                  # --serve: shows the dashboard on this computer, with fresh FRED numbers
+├── schedule.py                # run one check every day by itself (Mac)
 ├── notes.py                   # exports the Markdown notes
 ├── envfile.py                 # loads private settings from .env
 ├── findings/                  # what stands out
@@ -227,7 +229,7 @@ sec-crawler/
 │   ├── shorts.py              # short volume from FINRA
 │   ├── macro.py               # economy numbers from FRED (in memory only)
 │   └── frames.py              # one number for every company: where the watched ones sit among all large ones
-├── tests/                     # 172 tests, all on made-up data
+├── tests/                     # 199 tests, all on made-up data
 └── docs/
     ├── plan-next-stages.md    # the plan, and what was checked about each data source
     └── images/                # screenshots for this README
@@ -263,6 +265,7 @@ python3 sec_crawler.py --loop     # keep checking every 5 minutes; the open page
 python3 sec_crawler.py --serve    # open the saved dashboard at http://127.0.0.1:8000 with fresh economy numbers
 python3 sec_crawler.py --serve --loop   # the same, and keep checking for new filings
 python3 sec_crawler.py --news     # only fill in news from GDELT (no SEC requests), for up to an hour
+python3 schedule.py install       # on a Mac: run one check every day at 7:00 by itself (status / remove too)
 python3 -m findings               # print the findings from saved data, no internet needed
 python3 -m unittest discover tests -v   # run the tests
 ```
@@ -271,6 +274,12 @@ python3 -m unittest discover tests -v   # run the tests
 numbers, nothing else from the folder. Press Ctrl+C to stop it. Opening `dashboard.html` directly still works;
 the economy section then just says to use `--serve`. Settings (pins, hidden sections) are kept per address, so
 the `--serve` page starts with its own.
+
+**Checking every day by itself (Mac):** `python3 schedule.py install` uses macOS's built-in scheduler to run
+`python3 sec_crawler.py --daily` every morning at 7:00, or when the Mac wakes up after that. It opens no window;
+what it prints goes to `logs/daily.log`. Pick another time with `python3 schedule.py install 6:30`, check on it with
+`python3 schedule.py status`, and stop it with `python3 schedule.py remove`. Two checks never ask the SEC at the
+same time: if one is already running, the other skips.
 
 Heads-up: the first check takes about 10 minutes because it reads every recent filing. After that, each check
 only reads what's new. Saved data goes into `.json` files in the main folder. Delete them to start fresh.

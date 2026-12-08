@@ -5,6 +5,8 @@
 *.json
 
 # generated output
+crawler.lock
+logs/
 dashboard.html
 notes/
 
