@@ -35,6 +35,8 @@ Public companies have to tell the SEC about a lot of things:
 - **8-K**: news, like earnings, an executive leaving, or a deal.
 - **Form 4**: an insider (an executive, director or big owner) buying or selling the company's stock.
 - **Form 144**: an insider's notice that they *plan* to sell. It comes before the sale, and the Form 4 comes after.
+- **Schedule 13G / 13D**: someone owning more than 5% of the company. A 13G is the short form for owners who
+  certify they're passive, like index funds. A 13D is the longer form for everyone else.
 
 That's thousands of filings, and most of them are routine. I wanted a tool that watches 61 big companies across 11
 sectors, reads every new filing, and points out the few that look unusual, with the numbers to back it up.
@@ -87,19 +89,24 @@ For example, for an insider sale it finds:
 - an insider sale far bigger than that company's usual insider sales;
 - a planned sale (Form 144) that no saved Form 4 has reported yet. The crawler matches each notice to the
   Form 4 with the same number of shares, sold within two weeks of the planned date;
+- a Schedule 13D, or a 5%+ owner whose stake moved at least 1 point, crossed over 5%, or fell under it;
 - several insiders buying around the same time;
 - inventory or money owed to the company (receivables) growing much faster than sales;
 - profit margins below the year before for several quarters in a row;
 - risk-factor wording that changed between reports;
 - a company far from the rest of its sector.
 
-The last rule looks for companies where several independent kinds of source (insider trades, filing text, numbers,
-8-Ks, news, short volume) all had findings around the same time.
+The last rule looks for companies where several independent kinds of source (insider trades, 5%+ owners, filing
+text, numbers, 8-Ks, news, short volume) all had findings around the same time.
 
 A few rules keep it honest:
 - **Every finding shows its proof.** Each one has the ticker, the date, one plain sentence, the actual numbers, a
   link to the filing, and a strength (low, medium or high) with the rule that set it.
 - **Nothing is made up.** If data is missing, the finding is left out or says it's missing.
+- **Owner-wide changes are set aside.** When one owner changes its filings at 10 or more of the watched
+  companies at once, that says something about the owner, not about each company, so those aren't findings. In
+  March 2026, for example, The Vanguard Group reported 0% at the watched companies, and Vanguard Capital Management
+  filed as a new 5%+ owner of them.
 - **Insider history is capped.** The crawler saves up to 15 Form 4s per company, so totals cover the saved trades,
   not a company's full history.
 - **One broken source doesn't stop the run.** If FINRA, GDELT or FRED fails, it prints one line and carries on.
@@ -135,7 +142,7 @@ Any notes app can open them. When it updates a company note, it only changes the
 - [x] Settings, pop-out windows, pins and alerts on the dashboard
 - [x] Read the real documents, including Form 4s, and check each line against the SEC's numbers
 - [x] Read Form 144 planned-sale notices and match each one to the Form 4 that follows
-- [ ] Schedule 13D / 13G: who owns more than 5% of each company
+- [x] Read Schedule 13G / 13D filings: who owns more than 5% of each company, and how that changes
 - [ ] Compare each company with every company that reports the same number (SEC "frames" data)
 - [ ] More charts: an insider-trade calendar, sector side-by-sides, a findings timeline
 - [ ] Read the Form 4s laid out differently (16 from Tesla and Deere don't match yet)

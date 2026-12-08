@@ -198,6 +198,21 @@ def planned_sales(filings, sector_of, today=None):
     return found
 
 
+def share_class(text):
+    """'COMMON STOCK, $0.001 par value per share' -> 'Common stock' (the par value is legal detail, not news)."""
+    cls = re.sub(r",?\s*(\$[\d.]+\s*)?par value.*$", "", text or "shares", flags=re.I).strip()
+    return cls.capitalize() if cls.isupper() else cls
+
+
+def plain_name(name):
+    """'STATE STREET CORPORATION' -> 'State Street Corporation'; names already in mixed case stay as filed."""
+    if not name.isupper():
+        return name
+    # short all-caps words are usually abbreviations (LLC, FMR, LP); keep those, except little words like THE
+    return " ".join(w if len(w.strip(",.")) <= 3 and w.strip(",.") not in ("THE", "AND", "OF") else w.capitalize()
+                    for w in name.split())
+
+
 def owner_key(name):
     """'The Vanguard Group, Inc.' and 'THE VANGUARD GROUP INC' are the same owner."""
     return re.sub(r"[^a-z0-9]", "", name.lower().replace("inc", "").replace("llc", ""))
@@ -255,7 +270,9 @@ def ownership_findings(filings, sector_of, today=None):
     for ev in events:
         f, st, o, prev = ev["f"], ev["st"], ev["owner"], ev["prev"]
         t, pct = f["ticker"], o["pct"]
-        cls = re.sub(r",?\s*\$[\d.]+ par value.*$", "", st["class"] or "shares", flags=re.I)
+        # "COMMON STOCK, $0.001 par value per share" -> "Common stock"; "STATE STREET CORPORATION" -> "State Street Corporation"
+        cls, name = share_class(st["class"]), plain_name(o["name"])
+        whose = name + ("'" if name.endswith("s") else "'s")
         as_of = f" as of {ev['day'].isoformat()}"
         before = prev["owner"]["pct"] if prev else None
         if ev["kind"] == "13d":
@@ -266,27 +283,27 @@ def ownership_findings(filings, sector_of, today=None):
                 level, why = "medium", "medium: an update to a 13D (an original 13D = high)"
             else:
                 level, why = "high", "high: a first 13D (updates = medium)"
-            text = (f"{o['name']} filed a {'Schedule 13D update' if st['amend'] else 'Schedule 13D'} on {t}: "
+            text = (f"{name} filed a {'Schedule 13D update' if st['amend'] else 'Schedule 13D'} on {t}: "
                     f"{pct:g}% of the {cls}{as_of}. A 13D is the longer form for 5%+ owners who don't certify that "
                     f"they are passive investors.")
         else:
             rule, rule_text = "stake_change", "a 5%+ owner (Schedule 13G) newly over 5%, moving 1+ points, or going under 5%"
             if ev["kind"] == "new":
                 level, why = "low", "low: a first 13G (the owner newly reports 5% or more)"
-                text = f"{o['name']} newly reports owning {pct:g}% of {t}'s {cls}{as_of} (a first Schedule 13G)."
+                text = f"{name} newly reports owning {pct:g}% of {t}'s {cls}{as_of} (a first Schedule 13G)."
             elif ev["kind"] == "move":
                 move = pct - before
                 level = "medium" if abs(move) >= STAKE_BIG_MOVE else "low"
                 why = f"{level}: the stake moved {abs(move):.1f} points ({STAKE_BIG_MOVE:g}+ = medium, {STAKE_MOVE:g}+ = low)"
-                text = (f"{o['name']}'s stake in {t} went from {before:g}% to {pct:g}% of the {cls}{as_of} "
+                text = (f"{whose} stake in {t} went from {before:g}% to {pct:g}% of the {cls}{as_of} "
                         f"({'up' if move > 0 else 'down'} {abs(move):.1f} points).")
             else:
                 level, why = "low", "low: an update reporting under 5%"
-                text = (f"{o['name']} reports {pct:g}% of {t}'s {cls}{as_of}"
+                text = (f"{name} reports {pct:g}% of {t}'s {cls}{as_of}"
                         + (f", down from {before:g}%" if before is not None else "") + ", under the 5% line.")
         found.append(make(
             rule, rule_text, t, sector_of, f["date"], text,
-            [["Owner", o["name"]], ["Share of the class", f"{pct:g}%"],
+            [["Owner", name], ["Share of the class", f"{pct:g}%"],
              ["Previous saved filing", f"{before:g}%" if before is not None else "none saved"],
              ["Shares", f"{o['shares']:,.0f}" if o["shares"] else "not given"],
              ["Form", f["form"] + (" (update)" if st["amend"] else "")], ["As of", ev["day"].isoformat()]],

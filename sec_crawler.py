@@ -694,7 +694,8 @@ def summary(f):
         if not top:
             return "No owner listed"
         when = f" as of {nice_date(st['event_date'])}" if st["event_date"] else ""
-        return f"{top['name']} {'reports' if st['amend'] else 'newly reports'} {top['pct']:g}% of the {st['class'] or 'shares'}{when}"
+        return (f"{findings.plain_name(top['name'])} {'reports' if st['amend'] else 'newly reports'} {top['pct']:g}% "
+                f"of the {findings.share_class(st['class'])}{when}")
     if f["form"] == "144" and f.get("planned"):
         p = f["planned"]
         who = p["seller"].title() + (f" ({p['relationship']})" if p["relationship"] else "")
@@ -1048,6 +1049,8 @@ def write_dashboard(filings, companies, updating=False):
     for f in filings:
         if f["ticker"] not in companies:
             continue
+        if (f.get("stake") or {}).get("other_issuer"):
+            continue   # the company's own stake in another company: saved (so it isn't fetched again), not listed
         cls = "f" + f["form"].replace("-", "")
         rows.append(f'''
       <div class="row" data-t="{e(f["ticker"])}" data-s="{e(SECTOR_OF.get(f["ticker"], "Other"))}" data-f="{e(f["form"])}" data-acc="{e(f["accession"])}" data-d="{e(f["date"][:7])}">
