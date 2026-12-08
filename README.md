@@ -12,7 +12,7 @@
   <a href="https://www.sec.gov/search-filings/edgar-application-programming-interfaces"><img src="https://img.shields.io/badge/data-SEC%20EDGAR-D7F542?style=for-the-badge" alt="data: SEC EDGAR"></a>
 </p>
 
-<p align="center"><img src="docs/images/dashboard.jpg" alt="The dashboard: 124 findings across 61 companies" width="900"></p>
+<p align="center"><img src="docs/images/dashboard.jpg" alt="The dashboard: 161 findings across 61 companies, and 18 where several sources line up" width="900"></p>
 
 ## Table of Contents
 
@@ -132,6 +132,11 @@ Everything shows up on one page, `dashboard.html`:
   - each sector's operating margins side by side, against the middle of all large companies.
 - **Company panels**: besides the charts of its numbers and insider trades, each one shows who owns 5% or more and
   where the company sits among all large companies.
+
+<p align="center"><img src="docs/images/charts.jpg" alt="Insider trades by week for each sector, and each sector's operating margins against the middle of all large companies" width="900"></p>
+
+<p align="center"><img src="docs/images/company.jpg" alt="Micron's company panel: findings timeline, quarterly trends, 5%+ owners, and its place among all large companies" width="900"></p>
+
 - **Live crawl**: a spider walks down the real filing and highlights each line it uses. A report beside it shows
   each number and whether it matched.
 - **Read a document**: upload your own document and watch the spider read it.

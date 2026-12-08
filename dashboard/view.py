@@ -744,7 +744,8 @@ CAL_STEPS = (100_000, 1_000_000, 10_000_000)   # net $ per week: under $100K, $1
 
 def overview_calendar(filings, sector_of, sector_order, today=None):
     """Insider-trade calendar: one row per sector, one column per week for a year. Each cell is that week's open-market
-    buys minus sales in the saved Form 4s: teal = more bought, orange = more sold, darker = more money, blank = none."""
+    buys minus sales in the saved Form 4s: teal = more bought, orange = more sold, stronger color = more money,
+    faint = none."""
     today = today or date.today()
     start = today - timedelta(days=today.weekday()) - timedelta(weeks=CAL_WEEKS - 1)   # the Monday 51 weeks back
     cells = {}
@@ -764,14 +765,17 @@ def overview_calendar(filings, sector_of, sector_order, today=None):
     cw = (R - L) / CAL_WEEKS
     h = top + row * len(rows) + 30
     out = []
-    month, last = None, -9
-    for wk in range(CAL_WEEKS):   # a month label where a new month starts (skipped if it would crowd the one before)
+    starts, month = [], None
+    for wk in range(CAL_WEEKS):   # the week each month starts in
         d = start + timedelta(weeks=wk)
         if d.month != month:
             month = d.month
-            if wk < CAL_WEEKS - 2 and wk - last >= 3:
-                last = wk
-                out.append(text(L + wk * cw, top - 9, d.strftime("%b"), "", "start"))
+            starts.append((wk, d.strftime("%b")))
+    if len(starts) > 1 and starts[1][0] - starts[0][0] < 4:
+        starts = starts[1:]   # the first month is only a sliver of a few weeks: its label would crowd the next
+    for wk, label in starts:
+        if wk < CAL_WEEKS - 2:
+            out.append(text(L + wk * cw, top - 9, label, "", "start"))
     for i, s in enumerate(rows):
         y = top + i * row
         out.append(f'<g class="frow" data-s="{e(s)}">')
@@ -795,14 +799,14 @@ def overview_calendar(filings, sector_of, sector_order, today=None):
     # legend: the four steps for each side, in the text color, swatches carry the color
     ly = h - 12
     lx = L
-    for label, color in (("more sold", SALE), ("more bought", BUY)):
+    for label, color, room in (("more sold", SALE, 64), ("more bought", BUY, 80)):   # room: the label's width
         out.append(text(lx, ly + 4, label, "", "start"))
-        lx += 70
+        lx += room
         for step in range(4):
             out.append(f'<rect x="{lx:.1f}" y="{ly - 6:.1f}" width="10" height="10" rx="2" fill="{color}" opacity="{0.3 + 0.7 * step / 3:.2f}"/>')
             lx += 13
-        lx += 24
-    out.append(text(lx, ly + 4, "darker = more money", "", "start"))
+        lx += 18
+    out.append(text(lx, ly + 4, "stronger color = more money", "", "start"))
     table = "".join(
         f'<tr data-s="{e(s)}"><td>{e(nice(start + timedelta(weeks=wk)))}</td><td>{e(s)}</td><td>{fd.money(c["buy"]) if c["buy"] else "—"}</td>'
         f'<td>{fd.money(c["sale"]) if c["sale"] else "—"}</td><td>{e(", ".join(sorted(c["tickers"])))}</td></tr>'
@@ -1074,7 +1078,7 @@ def deep_dive(t, company, found, stats, filings, news, sector_of):
         ds = [fd.to_date(f["date"]) for f in recent]
         rows = [{"kind": k, "points": [{"date": f["date"], "strength": f["strength"], "text": f["text"][:160]} for f in recent if fc.KIND[f["rule"]] == k]}
                 for k in fc.KINDS]
-        chart = chart_stack({"start": (min(ds) - timedelta(days=5)).isoformat(), "end": (max(ds) + timedelta(days=5)).isoformat(),
+        chart = chart_stack({"start": (min(ds) - timedelta(days=5)).isoformat(), "end": min(max(ds) + timedelta(days=5), date.today()).isoformat(),   # a little room, never past today
                              "rows": [r for r in rows if r["points"]]})
         blocks.append(f'<div class="dd-b dd-wide"><h4>Signal timeline <small>findings in the last 180 days, by kind of source</small></h4>{chart}</div>')
     else:
