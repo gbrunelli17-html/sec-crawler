@@ -9,7 +9,7 @@ sec_crawler.py pastes these strings into the page template.
 # don't visibly jump after the page loads.
 HEAD_JS = r"""<script>
   window.SETTING_DEFAULTS = {
-    order: ["findings", "tape", "crawl", "read", "companies", "filings", "coverage"],   // section order, top to bottom
+    order: ["big", "findings", "tape", "crawl", "read", "companies", "filings", "coverage"],   // section order, top to bottom
     hidden: [],                // sections switched off
     textSize: "m",             // s / m / l
     density: "roomy",          // roomy / compact
@@ -30,7 +30,18 @@ HEAD_JS = r"""<script>
     chartCols: "auto",         // overview charts per row: auto / 1 / 2 / 3
     popOnTop: false,           // new pop-outs float above other apps (Chrome/Edge, one at a time)
     notify: false,             // a system notification when new filings arrive
-    notifyPinned: false        // ...only for pinned companies
+    notifyPinned: false,       // ...only for pinned companies
+    layout: "tabs",            // tabs (one section at a time) / page (one long scroll)
+    tab: "big",                // the tab that was open last
+    startTab: "last",          // the tab the page opens on: last / big / findings / filings
+    tabCounts: true,           // the numbers on the tabs
+    width: "normal",           // page width: normal / wide / full
+    motion: true,              // small animations (tab change, hovers); off = none at all
+    bpTop: 6,                  // Big picture: companies in "Where to look first"
+    bpSince: true,             // Big picture: "new since you last looked"
+    bpPinned: true, bpNewest: true, bpGrowth: true, bpPlace: true, bpInsiders: true, bpKinds: true,   // its panels
+    runEvery: 5,               // Run panel: minutes between checks when "Keep checking" is on
+    runNotify: false           // Run panel: a notification when a run finishes
   };
   window.SETTINGS = (() => {
     const d = JSON.parse(JSON.stringify(SETTING_DEFAULTS));
@@ -43,6 +54,13 @@ HEAD_JS = r"""<script>
   document.documentElement.dataset.hero = SETTINGS.hero ? "on" : "off";
   document.documentElement.dataset.charts = SETTINGS.charts ? "on" : "off";
   document.documentElement.dataset.cols = SETTINGS.chartCols;
+  document.documentElement.dataset.layout = SETTINGS.layout;
+  document.documentElement.dataset.width = SETTINGS.width;
+  document.documentElement.dataset.motion = SETTINGS.motion ? "on" : "off";
+  document.documentElement.dataset.tabcounts = SETTINGS.tabCounts ? "on" : "off";
+  // Big picture panels you switched off, as one list the CSS can match ("growth insiders")
+  document.documentElement.dataset.bphide = ["Since", "Pinned", "Newest", "Growth", "Place", "Insiders", "Kinds"]
+    .filter(k => !SETTINGS["bp" + k]).map(k => k.toLowerCase()).join(" ");
 </script>"""
 
 BUTTON_HTML = '<button class="set-btn" id="setBtn" aria-haspopup="dialog" aria-controls="setPanel" title="Settings (,)"><span class="gear" aria-hidden="true"></span>Settings</button>'
@@ -74,6 +92,31 @@ PANEL_HTML = f"""
   <section class="set-grp"><h3>Sections</h3>
     <p class="set-hint">Tick to show. Use the arrows to change the order.</p>
     <ol class="set-secs" id="setSecs"></ol>
+  </section>
+
+  <section class="set-grp"><h3>Tabs and layout</h3>
+    {seg("layout", "Layout", [("tabs", "Tabs"), ("page", "One long page")])}
+    {seg("startTab", "Open on", [("last", "Last tab"), ("big", "Big picture"), ("findings", "Findings"), ("filings", "Filings")])}
+    {toggle("tabCounts", "Show counts on the tabs", "They follow the sector filter.")}
+    {seg("width", "Page width", [("normal", "Normal"), ("wide", "Wide"), ("full", "Full")])}
+    {toggle("motion", "Animations", "Off: nothing slides or fades (the live crawl still moves).")}
+  </section>
+
+  <section class="set-grp"><h3>Big picture</h3>
+    {seg("bpTop", "Companies to look at first", [("3", "3"), ("6", "6"), ("9", "9"), ("12", "12")])}
+    {toggle("bpSince", "New since I last looked", "Findings that weren't there when you last pressed Mark as seen.")}
+    {toggle("bpPinned", "My pinned companies")}
+    {toggle("bpNewest", "Newest high findings")}
+    {toggle("bpGrowth", "Revenue growth by sector")}
+    {toggle("bpPlace", "Next to every large company")}
+    {toggle("bpInsiders", "Insider buying and selling")}
+    {toggle("bpKinds", "Kinds of finding coming up")}
+  </section>
+
+  <section class="set-grp"><h3>Run panel</h3>
+    <p class="set-hint">Works when the page comes from the crawler's own server (Crawler.command or --serve).</p>
+    {seg("runEvery", "Keep checking every", [("5", "5 min"), ("15", "15 min"), ("30", "30 min"), ("60", "1 hour")])}
+    {toggle("runNotify", "Notify me when a run finishes", "A system notification, so you can work in another window.")}
   </section>
 
   <section class="set-grp"><h3>Display</h3>
@@ -122,7 +165,9 @@ PANEL_HTML = f"""
 
   <section class="set-grp" id="setKeys"><h3>Keyboard shortcuts</h3>
     <dl class="set-keys">
-      <dt><kbd>1</kbd>–<kbd>7</kbd></dt><dd>Jump to a section, in the order shown</dd>
+      <dt><kbd>1</kbd>–<kbd>8</kbd></dt><dd>Open a tab (or jump to a section), in the order shown</dd>
+      <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Next or previous tab, when a tab has focus</dd>
+      <dt><kbd>R</kbd></dt><dd>Open the Run panel</dd>
       <dt><kbd>/</kbd></dt><dd>Search the filings</dd>
       <dt><kbd>⌘K</kbd> or <kbd>Ctrl K</kbd></dt><dd>Jump to a company, section, sector or kind of finding</dd>
       <dt><kbd>Space</kbd></dt><dd>Pause or play the live crawl (when nothing else has focus)</dd>
@@ -319,8 +364,8 @@ CSS = r"""
 JS = r"""
   // ---- settings: apply the saved choices and keep them in step with the drawer ----
   const S = window.SETTINGS;
-  const BLOCKS = { findings: "Findings", tape: "Tape", crawl: "Live crawl", read: "Read a document", companies: "Companies", filings: "Filings", coverage: "Coverage" };
-  const ANCHOR = { findings: "#findings", tape: "#tapeSec", crawl: "#stageWrap", read: "#readDoc", companies: "#companies", filings: "#filingsSec", coverage: "#coverageSec" };
+  const BLOCKS = { big: "Big picture", findings: "Findings", tape: "Tape", crawl: "Live crawl", read: "Read a document", companies: "Companies", filings: "Filings", coverage: "Coverage" };
+  const ANCHOR = { big: "#bigPicture", findings: "#findings", tape: "#tapeSec", crawl: "#stageWrap", read: "#readDoc", companies: "#companies", filings: "#filingsSec", coverage: "#coverageSec" };
   const saveSettings = () => { try { localStorage.setItem("crawler.settings", JSON.stringify(S)); } catch (e) {} };
   // tidy what was saved: only sections this page has, each once, and every section somewhere in the order;
   // and only pins for companies still on the watch list (the list in sec_crawler.py can change)
@@ -417,7 +462,7 @@ JS = r"""
   const PRESETS = {
     full: {},
     daily: { hero: false, charts: false, density: "compact", folded: ["crawl", "read"], findFirst: 12, coView: "compact", rows: 100 },
-    watch: { order: ["companies", "findings", "filings", "crawl", "read"], coSort: "findings", coView: "compact", hidden: ["read"], folded: ["crawl"], charts: false },
+    watch: { order: ["companies", "big", "findings", "filings", "crawl", "read"], coSort: "findings", coView: "compact", hidden: ["read"], folded: ["crawl"], charts: false },
   };
   $$("[data-preset]").forEach(b => b.onclick = () => { applyAll(PRESETS[b.dataset.preset]); document.getElementById("presetMsg").textContent = (`Using "${b.querySelector("b").textContent}". Change anything below to fine-tune it.`); });
   document.getElementById("setReset").onclick = () => { applyAll({}); setMsg("Back to the defaults. Pins and alerts kept."); };
@@ -838,6 +883,7 @@ JS = r"""
     n.onclick = () => { window.focus(); setNewOnly(true); goTo("filings"); n.close(); };
   }
 
+__TABS_JS__
   // start-up: put things where the settings say
   arrangeCompanies();
   layoutBlocks();
@@ -849,4 +895,11 @@ JS = r"""
   if (S.speed !== 1) APPLY.speed(S.speed);
   if (S.colors !== "lime") APPLY.colors(S.colors);
   if (!S.autoplay && !paused) document.getElementById("sbPause").click();
+__TABS_START__
 """
+
+# the tabs (dashboard/tabs.py) share this file's names, so their code goes inside this file's CSS and JS
+from dashboard import tabs as _tabs   # noqa: E402
+from dashboard import big_picture as _big   # noqa: E402
+CSS = CSS + _tabs.CSS
+JS = JS.replace("__TABS_JS__", _tabs.JS + _big.JS).replace("__TABS_START__", _tabs.START_JS)

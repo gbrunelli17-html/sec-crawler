@@ -5,18 +5,31 @@ Why a server at all: FRED's numbers may never be saved (the owner's rule, docs/p
 so dashboard.html can't contain them. Instead, when the page opens it asks this server, and the server asks
 FRED right then. The numbers live in this program's memory only and are gone when you stop it (Ctrl+C).
 
+It also runs the crawler for the page's Run buttons (/api/run): a check, keep checking, fill in news, rebuild the
+page. Each one starts sec_crawler.py as its own program, exactly as if you'd typed the command, so the check's
+lock (data/crawler.lock) still means two checks never run at once. What it prints is kept in memory only.
+
 Safety:
   - Only this computer can reach it (127.0.0.1), not others on your Wi-Fi.
-  - It serves exactly two things: the dashboard and /api/economy. Nothing else in the folder (like .env).
+  - It serves the dashboard, /api/economy and /api/run. Nothing else in the folder (like .env).
   - The FRED key stays here. The page gets the numbers, never the key.
+  - The Run buttons only take requests from this page: another website open in your browser can't press them
+    (the request must come from this address, and carry a random token only this page can read).
 
 Started by: python3 sec_crawler.py --serve
 """
 
+import collections
 import json
+import os
+import secrets
+import signal
+import subprocess
+import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
 from sources import macro
 
@@ -39,7 +52,85 @@ def economy():
         return {**data, "notice": macro.NOTICE, "terms": macro.TERMS}
 
 
-def make_handler(dashboard, port):
+# ---------------- the Run buttons ----------------
+
+HERE = Path(__file__).resolve().parent
+# what each button runs: the same flags you could type yourself (README, "Commands")
+JOBS = {
+    "check": (["--daily"], "Checking the SEC for new filings"),
+    "news": (["--news"], "Filling in news from GDELT (up to an hour)"),
+    "rebuild": (["--rebuild"], "Rebuilding the page from saved data"),
+}
+
+
+EVERY_CHOICES = {"5", "15", "30", "60"}   # minutes between checks that Settings offers
+
+
+class Runner:
+    """Runs one job at a time and remembers what it printed (in memory only)."""
+
+    def __init__(self, every_minutes):
+        self.lock = threading.Lock()
+        self.token = secrets.token_urlsafe(24)   # the page reads it from /api/run; other websites can't
+        self.every = every_minutes
+        self.proc, self.job, self.started = None, None, 0.0
+        self.lines = collections.deque(maxlen=300)
+        self.last = None          # the last finished job: name, whether it worked, when
+        self.loop_on, self.next_at = False, 0.0
+        threading.Thread(target=self._loop, daemon=True).start()
+
+    def start(self, job):
+        with self.lock:
+            if self.proc and self.proc.poll() is None:
+                return False, f"Already running: {JOBS[self.job][1].lower()}."
+            flags, _ = JOBS[job]
+            self.lines.clear()
+            env = {**os.environ, "PYTHONUNBUFFERED": "1"}   # print each line as it happens
+            self.proc = subprocess.Popen([sys.executable, str(HERE / "sec_crawler.py"), *flags], cwd=HERE, env=env,
+                                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+            self.job, self.started = job, time.time()
+            threading.Thread(target=self._read, args=(self.proc, job), daemon=True).start()
+            return True, "Started."
+
+    def _read(self, proc, job):
+        for line in proc.stdout:
+            self.lines.append(line.rstrip())
+        code = proc.wait()
+        with self.lock:
+            self.last = {"job": job, "ok": code == 0, "code": code, "ended": time.time()}
+
+    def stop(self):
+        with self.lock:
+            if not (self.proc and self.proc.poll() is None):
+                return False, "Nothing is running."
+            # Ctrl+C, like in a terminal: news saves what it has; a check stops without saving that check
+            self.proc.send_signal(signal.SIGINT)
+            return True, "Stopping."
+
+    def set_loop(self, on, every=None):
+        if every is not None:
+            self.every = every
+        self.loop_on = on
+        self.next_at = time.time() if on else 0.0   # turning it on checks right away
+        return True, "Keep checking is on." if on else "Keep checking is off."
+
+    def _loop(self):
+        while True:
+            time.sleep(2)
+            if self.loop_on and time.time() >= self.next_at:
+                ok, _ = self.start("check")
+                # if something else was running, try again shortly; otherwise wait the usual gap
+                self.next_at = time.time() + (self.every * 60 if ok else 30)
+
+    def status(self):
+        running = bool(self.proc and self.proc.poll() is None)
+        return {"token": self.token, "running": self.job if running else None,
+                "label": JOBS[self.job][1] if running else "", "started": self.started if running else None,
+                "lines": list(self.lines)[-60:], "last": self.last, "loop": self.loop_on,
+                "next_at": self.next_at if self.loop_on else None, "every": self.every, "now": time.time()}
+
+
+def make_handler(dashboard, port, runner=None):
     """The code that answers each request. dashboard: the path of dashboard.html."""
     allowed_hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
 
@@ -64,7 +155,31 @@ def make_handler(dashboard, port):
                     return self.send(503, b"No dashboard yet: run python3 sec_crawler.py once first.", "text/plain")
             if path == "/api/economy":
                 return self.send(200, json.dumps(economy()).encode(), "application/json")
+            if path == "/api/run" and runner:
+                return self.send(200, json.dumps(runner.status()).encode(), "application/json")
             self.send(404, b"Not found", "text/plain")
+
+        def do_POST(self):
+            # the Run buttons: same address, this page's own origin, and the token from /api/run
+            if self.headers.get("Host") not in allowed_hosts or runner is None:
+                return self.send(403, b"Forbidden", "text/plain")
+            if self.headers.get("Origin") not in {f"http://{h}" for h in allowed_hosts}:
+                return self.send(403, b"Forbidden", "text/plain")
+            if not secrets.compare_digest(self.headers.get("X-Run-Token", ""), runner.token):
+                return self.send(403, b"Forbidden", "text/plain")
+            action = self.path.split("?")[0].removeprefix("/api/run/")
+            if action in JOBS:
+                ok, msg = runner.start(action)
+            elif action == "stop":
+                ok, msg = runner.stop()
+            elif action in ("loop-on", "loop-off"):
+                # how often, from Settings: only these choices, so a bad value can't make it check every second
+                query = dict(p.split("=", 1) for p in self.path.partition("?")[2].split("&") if "=" in p)
+                every = int(query["every"]) if query.get("every") in EVERY_CHOICES else None
+                ok, msg = runner.set_loop(action == "loop-on", every)
+            else:
+                return self.send(404, b"Not found", "text/plain")
+            self.send(200 if ok else 409, json.dumps({"ok": ok, "message": msg}).encode(), "application/json")
 
         def log_message(self, *args):   # don't print a line for every request
             pass
@@ -72,11 +187,15 @@ def make_handler(dashboard, port):
     return Handler
 
 
-def start(dashboard):
-    """Start the server in the background. Returns its address, like http://127.0.0.1:8000/."""
+def start(dashboard, every_minutes=5, loop=False):
+    """Start the server in the background. Returns its address, like http://127.0.0.1:8000/.
+    loop=True: "Keep checking" starts switched on."""
+    runner = Runner(every_minutes)
+    if loop:
+        runner.set_loop(True)
     for port in PORTS:
         try:
-            server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(dashboard, port))
+            server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(dashboard, port, runner))
         except OSError:   # that port is taken: try the next one
             continue
         threading.Thread(target=server.serve_forever, daemon=True).start()

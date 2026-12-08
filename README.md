@@ -69,6 +69,22 @@ The first check takes about 10 minutes, because it reads every recent filing. Af
 what's new. When it's done, `dashboard.html` opens in your browser. On later runs, the saved dashboard opens
 right away and refreshes itself when the check finishes.
 
+### 4. After that: no commands needed
+
+Double-click **`Crawler.command`** in the project folder (Mac). It starts the local server and opens the dashboard.
+Press the **Run** button at the top of the page to:
+
+| Button | What it does |
+| --- | --- |
+| **Check now** | Reads new SEC filings for every company, then reloads the page. A few minutes. |
+| **Keep checking** | A switch: checks again every 5 minutes while the server runs (15, 30 or 60 in Settings). |
+| **Fill in news** | Asks GDELT for news counts, for up to an hour. No SEC requests. |
+| **Rebuild the page** | Works the findings out again from saved data. No internet, a few seconds. |
+| **Stop** | Stops whatever is running, like Ctrl+C. |
+
+The panel shows what each one prints while it runs. To stop the server, close its Terminal window.
+(`python3 sec_crawler.py --serve` does the same as the double-click.)
+
 ### Optional: economy numbers
 
 Get a free key at [fredaccount.stlouisfed.org](https://fredaccount.stlouisfed.org),
@@ -96,9 +112,27 @@ out the few that look unusual, with the numbers to back it up.
 
 ## What's on the dashboard
 
-The page has a header with the main counts, a **Jump to…** button and **Settings**. Under it, a sector filter
-applies to the whole page. Then come these sections, in this order:
+The page has a header with the main counts and the **Run**, **Jump to…** and **Settings** buttons. Under it is a
+row of tabs, one per section, and a sector filter that applies to every tab. Each tab shows a count that
+follows the filter. Only one tab is on screen at a time; Settings → Layout → **One long page** puts every section
+on one scrolling page instead. The tabs, in order:
 
+1. **Big picture**. The summary, and the tab the page opens on:
+   - **New since you last looked**: findings that weren't there when you last pressed **Mark as seen**. The tab
+     shows how many (for example "4 new"). On your first visit everything counts as seen. Kept in your browser only.
+   - **My pinned companies**: each company you starred (☆ on the Companies tab), with its findings and the
+     strongest one.
+   - **Where to look first**: the companies where the most stands out. They're ordered by how many independent
+     kinds of source lined up, then by high findings, then by medium. Each card shows its strongest finding and a
+     source link. With a sector picked, it shows that sector's top six.
+   - **Newest high findings**, newest first.
+   - **Across the market**: four panels covering all the watched companies.
+     - Each sector's middle revenue growth (teal up, orange down).
+     - How many watched companies beat the middle large company on growth and margins (from the SEC's frames).
+     - Open-market insider buying and selling over the last 12 months.
+     - Which kinds of finding came up in the last 30 days compared with the 30 before.
+
+   It describes what happened. It's not advice, and no FINRA or FRED numbers are used in it.
 1. **Findings** ("What stands out"). Overview charts first, then every finding as a card, strongest first. Filter
    by strength, by kind of finding, or by sector. The charts include:
    - where several independent kinds of source line up for a company;
@@ -132,9 +166,16 @@ applies to the whole page. Then come these sections, in this order:
 **Getting around:**
 - **Jump to…** (⌘K on a Mac, Ctrl+K elsewhere): type a ticker, a section, a sector or a kind of finding and go
   straight there.
-- `/` still jumps to the filings search box. `1` to `9` jump to the sections, `,` opens Settings, and `?` shows
-  all the keys.
-- **Settings**: choose which sections show and in what order, pop the findings, companies, filings, live crawl or any chart out into its own window, pin
+- `1` to `9` open the tabs in order; with a tab focused, the arrow keys move between them. `R` opens the Run
+  panel, `/` jumps to the filings search box, `,` opens Settings, and `?` shows all the keys.
+- The open tab is in the address (`#filings`, `#big`), so the back button and bookmarks work, and the page
+  reopens on the tab you had last.
+- **Settings** has these groups:
+  - **Tabs and layout**: tabs or one long page, which tab the page opens on, counts on the tabs, page width
+    (normal, wide or full), and animations on or off.
+  - **Big picture**: how many companies "Where to look first" shows (3 to 12), and which of its panels show.
+  - **Run panel**: how often "Keep checking" checks (5, 15, 30 or 60 minutes), and a notification when a run finishes.
+- **Settings** also lets you choose which sections show and in what order, pop the findings, companies, filings, live crawl or any chart out into its own window, pin
   companies, and turn on browser alerts for new filings. These choices are saved in your browser only.
 
 **Markdown notes.** Each check also writes one note per company with its latest findings, and one per filing
@@ -270,20 +311,26 @@ I followed the SEC's rules:
 ## Commands
 
 ```bash
+# Most days you don't need these: double-click Crawler.command and use the page's Run button.
 python3 sec_crawler.py            # check once, then open the dashboard
 python3 sec_crawler.py --loop     # keep checking every 5 minutes; the open page refreshes itself
-python3 sec_crawler.py --serve    # open the saved dashboard at http://127.0.0.1:8000 with fresh economy numbers
-python3 sec_crawler.py --serve --loop   # the same, and keep checking for new filings
+python3 sec_crawler.py --serve    # the dashboard at http://127.0.0.1:8000 with the Run buttons and economy numbers
+python3 sec_crawler.py --serve --loop   # the same, with "Keep checking" switched on from the start
+python3 sec_crawler.py --rebuild  # rebuild the page from saved data (no internet): the Run panel's "Rebuild"
 python3 sec_crawler.py --news     # only fill in news from GDELT (no SEC requests), for up to an hour
 python3 sec_crawler.py --public   # a copy for a public website, without FINRA or FRED (docs/public-site.md)
 python3 schedule.py install       # on a Mac: run one check every day at 7:00 by itself (status / remove too)
 python3 -m findings               # print the findings from saved data, no internet needed
 python3 readme_numbers.py         # update the numbers in "What it found" from saved data
-python3 -m unittest discover tests -v   # run the tests (344 of them, all on made-up data)
+python3 -m unittest discover tests -v   # run the tests (357 of them, all on made-up data)
 ```
 
-**`--serve`** runs a small server that only this computer can reach. It hands out the dashboard and the economy
-numbers, nothing else from the folder. Press Ctrl+C to stop it. Opening `dashboard.html` directly still works;
+**`--serve`** runs a small server that only this computer can reach. It hands out the dashboard, the economy
+numbers and the Run buttons, nothing else from the folder. Each Run button starts `sec_crawler.py` as its own
+program, the same as typing the command, so the check's lock still keeps two checks from running at once (a
+scheduled one and one you pressed, for example). Only this page can press them: the server refuses requests
+from other websites open in your browser, and a request without the page's random token. What a job prints stays
+in the server's memory. Press Ctrl+C to stop it. Opening `dashboard.html` directly still works;
 the economy box then just says to use `--serve`. Settings (pins, hidden sections) are kept per address, so the
 `--serve` page starts with its own.
 
@@ -320,9 +367,10 @@ sec-crawler/
 ├── CLAUDE.md                  # rules for AI coding sessions on this project
 ├── requirements.txt           # the one library it needs (requests)
 ├── watchlist.txt              # the companies to watch, by sector: edit this to change them
+├── Crawler.command            # double-click (Mac): starts the server and opens the dashboard
 ├── sec_crawler.py             # run this: checks the SEC, reads the documents, builds the dashboard
 ├── watchlist.py               # reads watchlist.txt
-├── server.py                  # --serve: shows the dashboard on this computer, with fresh FRED numbers
+├── server.py                  # --serve: shows the dashboard on this computer, fresh FRED numbers, the Run buttons
 ├── schedule.py                # run one check every day by itself (Mac)
 ├── notes.py                   # exports the Markdown notes
 ├── readme_numbers.py          # updates the counts in this README's "What it found"
@@ -338,6 +386,9 @@ sec-crawler/
 │   ├── template.py            # the page itself: layout, styles, the spider and the live crawl
 │   ├── view.py                # charts, overview cards, company deep-dive panels
 │   ├── settings.py            # settings drawer, pop-out windows, pins, filings search
+│   ├── tabs.py                # one section on screen at a time, the tab strip and its counts
+│   ├── big_picture.py         # the Big picture tab: where to look first, and across the market
+│   ├── controls.py            # the Run button and panel (asks server.py to run a check)
 │   ├── tape.py                # the insider tape
 │   ├── heatmap.py             # findings by week, per company
 │   ├── coverage.py            # what each source has saved
