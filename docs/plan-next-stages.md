@@ -163,3 +163,24 @@ Coverage is uneven: banks and conglomerates don't report most of these tags. Eve
 4. **Thresholds:** OK to start with the ones above and tune each after the first real run (as we did with large sales)?
 5. **Notes:** keep it to the company blocks only, or also a weekly digest note?
 6. **Text kept:** only matched lines with page numbers (my suggestion), or the full press release text in the cache?
+
+## Stage H: Economy numbers from FRED, fresh on each view (local server)
+
+**FRED, checked on 2026-12-07** (fred.stlouisfed.org/docs/api/terms_of_use.html and .../fred/series_observations.html):
+- The notice must be shown prominently: "This product uses the FRED® API but is not endorsed or certified by the
+  Federal Reserve Bank of St. Louis." If other people use the app, they must also see a link to the terms of use.
+- The terms say nothing either way about caching. The owner's rule is stricter, and it's the one followed here:
+  FRED values are never written to any file (no macro.json, nothing in findings.json, dashboard.html or notes).
+  They're fetched when the dashboard is viewed and kept in memory only.
+- Series owned by third parties may be copyrighted (the word "Copyright" in the series notes). Using them for more
+  than personal use needs the owner's permission. Each series' notes are checked before it's shown.
+- No numeric rate limit is stated; "unreasonable" bandwidth isn't allowed. The server keeps values in memory for
+  a few minutes, so a page refresh doesn't re-ask FRED.
+- Observations: `https://api.stlouisfed.org/fred/series/observations?series_id=...&api_key=...&file_type=json`
+  (default is XML). Each observation has `date` and `value` (a string); the docs don't say how a missing value
+  looks, so anything that isn't a number is skipped.
+- The key belongs to the owner and stays in `.env`; the page never sees it, and it never goes into logs.
+
+**Build:** `python3 sec_crawler.py --serve` runs a server on 127.0.0.1 only. It serves the dashboard and
+`/api/economy`, which fetches FRED fresh (memory only). Opened as a plain file, the economy section explains how
+to see it.
