@@ -15,7 +15,7 @@ No downloading here: sec_crawler.py hands the parsed file in, so tests can use m
 
 from datetime import date
 
-VERSION = 2   # bump to rebuild every company's history after changing this file
+VERSION = 3   # bump to rebuild every company's history after changing this file. 3: net income and cash flow
 KEEP = 12     # quarters kept per metric (3 years)
 
 # (label, XBRL tags tried in order, unit, kind). Companies switch tags over the years, so each
@@ -30,6 +30,12 @@ SERIES = [
     ("Diluted shares", ["WeightedAverageNumberOfDilutedSharesOutstanding"], "shares", "average"),
     ("Long-term debt", ["LongTermDebt", "LongTermDebtNoncurrent", "LongTermDebtAndCapitalLeaseObligations"], "USD", "instant"),
     ("Cash", ["CashAndCashEquivalentsAtCarryingValue", "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"], "USD", "instant"),
+    # profit and cash: net income is usually reported per quarter; the cash flow statement only year to date
+    ("Net income", ["NetIncomeLoss", "ProfitLoss"], "USD", "ytd"),
+    ("Operating cash flow", ["NetCashProvidedByUsedInOperatingActivities",
+                             "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations"], "USD", "ytd"),
+    # a payment, so a positive number is money spent
+    ("Capital spending", ["PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets"], "USD", "ytd"),
 ]
 
 
@@ -59,9 +65,28 @@ def _latest_filed(rows):
 def quarters_from_tag(rows, kind):
     """{end date: (value, derived)} for one tag.
     flow: 3-month facts as reported. Companies rarely report the 4th quarter by itself, so it's worked out
-    as the full year minus the first nine months (same start date); those points are marked derived."""
+    as the full year minus the first nine months (same start date); those points are marked derived.
+    ytd: the cash flow statement is year to date (3, 6, 9, 12 months from the same start), so each quarter is that
+    number minus the one three months shorter; marked derived. A quarter reported by itself is used as it is."""
     rows = _latest_filed(rows)
     out = {}
+    if kind == "ytd":
+        for r in rows:   # quarters reported by themselves (and the first quarter, which is 3 months to date)
+            if "start" in r and 70 <= days(r["start"], r["end"]) <= 110:
+                out[r["end"]] = (r["val"], False)
+        by_start = {}
+        for r in rows:
+            if "start" in r and days(r["start"], r["end"]) > 110:
+                by_start.setdefault(r["start"], []).append(r)
+        for start, longer in by_start.items():
+            shorter = {r["end"]: r for r in rows if r.get("start") == start}
+            for r in longer:
+                if r["end"] in out:
+                    continue
+                prev = next((s for e, s in shorter.items() if 70 <= days(e, r["end"]) <= 110), None)
+                if prev:
+                    out[r["end"]] = (r["val"] - prev["val"], True)
+        return out
     if kind == "instant":
         for r in rows:
             if "start" not in r:
