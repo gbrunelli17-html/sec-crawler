@@ -44,9 +44,35 @@ Pushes go only to `origin/overnight`. Nothing goes to `main`: no merge, no pull 
 
 (These are counts of findings only, no FINRA or FRED values.)
 
+## Stage 1: Findings log (done)
+
+What changed and why:
+- New `findings/log.py`. `findings.json` is rewritten every check, so nothing remembered when a finding first appeared.
+  Each check now appends to `data/findings_log.jsonl` (git-ignored, local only): one "check" line with every rule's
+  version, and one line per finding that is new or changed strength. Each finding line has first-seen date, ticker,
+  rule, rule version, strength, sentence, key numbers, link and a stable ID.
+- The ID is rule + ticker + source link (the same identity `findings/alerts.py` already uses), so a re-worded sentence or
+  a moved sector median is not a new event. A strength change is.
+- The first run is marked "already there when logging started". When a rule's number in `RULE_VERSIONS` goes up,
+  findings it newly produces are marked "rule changed (not company news)".
+- Wired into `run_check()` in its own `try`, so a log problem prints one line and the check carries on.
+- README: the two test counts (229 and 230) were stale. `readme_numbers.py` now counts the tests and writes the real
+  number into both places; run it after adding tests.
+
+Real results:
+- Started the real log from the saved findings: 161 lines, all "already there when logging started". Running it a
+  second time added 0 lines.
+- Tests: 242, OK (10 new log tests, 2 new README tests).
+
+Read first: `findings/log.py`, `tests/test_findings_log.py`.
+
 ## Decisions for Gio
 
 - The old "every stage blocked" report on this branch was replaced by this one. Its commit is still in the history.
+- Findings log: a finding is identified by rule + ticker + link. A convergence finding takes its link from one of the
+  findings behind it, so if a newer finding becomes its lead, it is logged again as a new event. Left as is: simplest,
+  and it never loses an event.
+- The log does not record findings disappearing. Only appearances and strength changes, as the plan asks.
 
 ## Not checked
 
