@@ -182,13 +182,15 @@ Any notes app can open them. When it updates a company note, it only changes the
 
 ## What it found
 
-From the checks on **December 7, 2026**, with 2,330 saved filings from 61 companies (including 553 Form 144s and
+<!-- numbers:start -->
+From the checks up to **December 7, 2026**, with 2,330 saved filings from 61 companies (including 553 Form 144s and
 310 Schedule 13G / 13D filings):
 
 - **161 findings** stood out: 25 high, 61 medium and 75 low strength.
 - In **18 companies**, several independent kinds of source had findings around the same time.
-- In the first full check, the crawler read the actual documents for 1,165 filings. In the Form 4s, it found
-  **1,521 trade rows, and every one matched** the shares and price in the SEC's data.
+- The crawler has read the actual documents for 1,193 saved filings. In the Form 4s, it checked
+  **1,555 trade rows, and every one matched** the shares and price in the SEC's data.
+<!-- numbers:end -->
 
 Some of the high-strength findings:
 
@@ -229,6 +231,7 @@ sec-crawler/
 ├── server.py                  # --serve: shows the dashboard on this computer, with fresh FRED numbers
 ├── schedule.py                # run one check every day by itself (Mac)
 ├── notes.py                   # exports the Markdown notes
+├── readme_numbers.py          # updates the counts in this README's "What it found"
 ├── envfile.py                 # loads private settings from .env
 ├── findings/                  # what stands out
 │   ├── rules.py               # insider and filing rules, how rare each finding is, the findings list
@@ -249,7 +252,7 @@ sec-crawler/
 │   ├── short_interest.py      # short interest from FINRA (twice a month)
 │   ├── macro.py               # economy numbers from FRED (in memory only)
 │   └── frames.py              # one number for every company: where the watched ones sit among all large ones
-├── tests/                     # 216 tests, all on made-up data
+├── tests/                     # 219 tests, all on made-up data
 ├── docs/
 │   ├── how-it-works.md        # a plain-words tour of one check through the code
 │   ├── plan-next-stages.md    # the plan, and what was checked about each data source
@@ -295,6 +298,7 @@ python3 sec_crawler.py --serve --loop   # the same, and keep checking for new fi
 python3 sec_crawler.py --news     # only fill in news from GDELT (no SEC requests), for up to an hour
 python3 schedule.py install       # on a Mac: run one check every day at 7:00 by itself (status / remove too)
 python3 -m findings               # print the findings from saved data, no internet needed
+python3 readme_numbers.py         # update the numbers in "What it found" below from saved data
 python3 -m unittest discover tests -v   # run the tests
 ```
 
