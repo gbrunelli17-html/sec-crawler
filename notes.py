@@ -11,7 +11,8 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from dashboard import view as findings_view
-from sec_crawler import (FINDINGS_FILE, HERE, ITEMS_8K, SECTOR_OF, insider_totals, money, nice_date, period_text,
+from findings import log as findings_log
+from sec_crawler import (FINDINGS_FILE, FINDINGS_LOG_FILE, HERE, ITEMS_8K, SECTOR_OF, insider_totals, money, nice_date, period_text,
                          timeline_svg)
 
 NOTES_FOLDER = os.environ.get("NOTES_FOLDER", "").strip() or "notes"
@@ -177,7 +178,39 @@ def company_props(ticker, c, mine, today):
     return props
 
 
-def write_digest(folder, found, today):
+def week_from_log(rows, monday, watched):
+    """What the findings log first recorded this week (Monday on): Markdown lines for the weekly note.
+    New findings by strength, which companies had the most, and strength changes (old -> new)."""
+    week = [r for r in rows if r.get("type") == "finding" and r.get("first_seen", "") >= monday and r.get("ticker") in watched]
+    if not any(r.get("type") == "check" and r.get("date", "") >= monday for r in rows):
+        return ["*No checks logged this week yet.*", ""]
+    new = [r for r in week if r.get("why_logged") == findings_log.NEW]
+    changed = [r for r in week if r.get("why_logged") == findings_log.STRENGTH_CHANGED]
+    by_rule_change = sum(1 for r in week if r.get("why_logged") == findings_log.RULE_CHANGED)
+    n = {s: sum(1 for r in new if r["strength"] == s) for s in ("high", "medium", "low")}
+    out = [f"**First seen this week: {len(new)}**, noticed by this week's checks whatever their date ({n['high']} high, {n['medium']} medium, {n['low']} low)"
+           + (f"; {by_rule_change} more only because a rule was changed (not company news)." if by_rule_change else "."), ""]
+    per = {}
+    for r in new:
+        per[r["ticker"]] = per.get(r["ticker"], 0) + 1
+    if per:
+        top = sorted(per.items(), key=lambda kv: (-kv[1], kv[0]))[:5]
+        out += ["Companies with the most new findings: " + ", ".join(f"[[{t}]] ({k})" for t, k in top) + ".", ""]
+    if changed:
+        # each change next to the strength that finding had on its previous line in the log (the log is in order)
+        last, lines = {}, []
+        for r in rows:
+            if r.get("type") != "finding":
+                continue
+            if r in changed and r["id"] in last:
+                lines.append(f"- [[{r['ticker']}]] {findings_view.RULE_TITLES.get(r['rule'], r['rule'])}: "
+                             f"{last[r['id']]} → {r['strength']} ({r['first_seen']})")
+            last[r["id"]] = r["strength"]
+        out += ["Changed strength:"] + lines[:10] + ([f"- …and {len(lines) - 10} more"] if len(lines) > 10 else []) + [""]
+    return out
+
+
+def write_digest(folder, found, today, log_rows=()):
     """Digests/Week of <Monday>.md: this week's findings, strongest first. Like company notes, the crawler
     only rewrites between its markers, so notes written below them survive every update."""
     monday = date.today() - timedelta(days=date.today().weekday())
@@ -185,10 +218,11 @@ def write_digest(folder, found, today):
     counts = {s: sum(1 for x in week if x["strength"] == s) for s in ("high", "medium", "low")}
     out = [START, f"*Updated {today} by the SEC crawler. Findings dated {monday.isoformat()} or later, strongest first."
            " Facts from filings, not advice.*", "",
-           f"**{len(week)} finding{'s' if len(week) != 1 else ''}** this week: {counts['high']} high, {counts['medium']} medium, {counts['low']} low.", ""]
+           f"**{len(week)} finding{'s' if len(week) != 1 else ''} dated this week**: {counts['high']} high, {counts['medium']} medium, {counts['low']} low.", ""]
     by_rule = {}
     for x in week:
         by_rule[x["rule"]] = by_rule.get(x["rule"], 0) + 1
+    out += week_from_log(list(log_rows), monday.isoformat(), set(SECTOR_OF))
     if by_rule:
         out += ["| Rule | Findings |", "| --- | --- |"] + [f"| {findings_view.RULE_TITLES.get(r, r)} | {n} |" for r, n in
                                                          sorted(by_rule.items(), key=lambda kv: -kv[1])] + [""]
@@ -247,7 +281,7 @@ def write_notes(filings, companies):
         print(f"  couldn't read findings for the notes: {e}")
         found, acct = [], {}
     found = [x for x in found if x["ticker"] in companies]
-    if write_digest(folder, found, today):
+    if write_digest(folder, found, today, findings_log.read_log(FINDINGS_LOG_FILE)):
         written += 1
 
     # company notes: refresh the crawler's section and properties, keep everything else

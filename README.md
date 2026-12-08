@@ -199,6 +199,10 @@ worth a look. Any notes app can open them. They go into a `notes/` folder by def
 changes the part between its own markers (`<!-- crawler:start -->` and `<!-- crawler:end -->`), so anything you
 write in the rest of the note is kept.
 
+A weekly note (`Digests/Week of <Monday>.md`) sums up the week: findings dated this week, and from the
+findings log what the week's checks first noticed (by strength), which companies had the most, and what changed
+strength (old → new). Company names link to their notes.
+
 ## What it found
 
 <!-- numbers:start -->
@@ -338,7 +342,7 @@ python3 schedule.py install       # on a Mac: run one check every day at 7:00 by
 python3 -m findings               # print the findings from saved data, no internet needed
 python3 readme_numbers.py         # update the numbers in "What it found" from saved data
 python3 check_public.py           # build the public copy and check it for anything private (never uploads)
-python3 -m unittest discover tests -v   # run the tests (389 of them, all on made-up data)
+python3 -m unittest discover tests -v   # run the tests (391 of them, all on made-up data)
 ```
 
 **`--serve`** runs a small server that only this computer can reach. It hands out the dashboard, the economy
