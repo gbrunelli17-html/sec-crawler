@@ -21,6 +21,7 @@ Started by: python3 sec_crawler.py --serve
 """
 
 import collections
+import gzip
 import re
 import json
 import os
@@ -137,6 +138,19 @@ class Runner:
 
 WATCHLIST = HERE / "watchlist.txt"
 
+# The page is about 10 MB of text, which squeezes to about 1 MB. Browsers unpack it by themselves (when they say they
+# can, with "Accept-Encoding: gzip"), so it reaches a phone much faster. Squeezing takes a moment, so the squeezed copy
+# is kept until the page file changes.
+_packed = {"key": None, "body": b""}
+
+
+def packed_page(dashboard):
+    st = dashboard.stat()
+    key = (st.st_mtime_ns, st.st_size)
+    if _packed["key"] != key:
+        _packed["body"], _packed["key"] = gzip.compress(dashboard.read_bytes(), 6), key
+    return _packed["body"]
+
 
 def watchlist_status():
     sectors, names = watchlist.parse(WATCHLIST.read_text(encoding="utf-8"))
@@ -220,9 +234,12 @@ def make_handler(dashboard, port, runner=None):
         allowed_origins.add(f"https://{phone}")
 
     class Handler(BaseHTTPRequestHandler):
-        def send(self, code, body, kind):
+        def send(self, code, body, kind, packed=False):
             self.send_response(code)
             self.send_header("Content-Type", kind)
+            if packed:
+                self.send_header("Content-Encoding", "gzip")
+                self.send_header("Vary", "Accept-Encoding")
             self.send_header("Cache-Control", "no-store")   # the browser shouldn't keep a copy either
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
@@ -235,6 +252,8 @@ def make_handler(dashboard, port, runner=None):
             path = self.path.split("?")[0]
             if path in ("/", "/dashboard.html"):
                 try:   # read the file fresh each time, so a new check shows up on refresh
+                    if "gzip" in self.headers.get("Accept-Encoding", ""):
+                        return self.send(200, packed_page(dashboard), "text/html; charset=utf-8", packed=True)
                     return self.send(200, dashboard.read_bytes(), "text/html; charset=utf-8")
                 except OSError:
                     return self.send(503, b"No dashboard yet: run python3 sec_crawler.py once first.", "text/plain")

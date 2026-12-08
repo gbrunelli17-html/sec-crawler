@@ -1281,6 +1281,8 @@ CSS = r"""
   .rchip.on { background:var(--text); color:var(--bg); border-color:var(--text); }
   .fgrid { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(520px, 100%), 1fr)); gap:14px; }
   /* each finding carries its strength as a rail down its left edge: the page's one loud element */
+  /* the same for finding cards: each has a chart, and there are about 200 */
+  .fd { content-visibility:auto; contain-intrinsic-size:auto 430px; }
   .fd { position:relative; background:var(--card); border:1px solid var(--line); border-radius:var(--r-sm); padding:16px 18px 14px 22px; display:flex; flex-direction:column; gap:10px; min-width:0; overflow:hidden; }
   .fd::before { content:""; position:absolute; left:0; top:0; bottom:0; width:5px; background:var(--line2); }
   .fd[data-str="high"]::before { background:var(--amber); }

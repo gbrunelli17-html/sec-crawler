@@ -94,6 +94,9 @@ __SETTINGS_HEAD__
   /* filings list: aligned columns, fine rules */
   .list { position:relative; margin-top:10px; border:1px solid var(--line); border-radius:var(--r); overflow:hidden; background:var(--card); }
   .row { border-top:1px solid var(--line); transition:background .3s; } .row:first-of-type { border-top:none; }
+  /* the browser skips laying out filing rows that are off screen until you scroll near them (the page has thousands);
+     "auto 46px" is a stand-in height, so the scrollbar stays about right */
+  .row { content-visibility:auto; contain-intrinsic-size:auto 46px; }
   .line { all:unset; box-sizing:border-box; width:100%; display:grid; grid-template-columns:56px 56px minmax(0, 1fr) auto auto 18px; align-items:center; gap:14px; padding:11px 16px; cursor:pointer; }
   .line:hover { background:var(--card2); }
   .line:focus-visible { outline:2px solid var(--act); outline-offset:-2px; }
