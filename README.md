@@ -54,9 +54,14 @@ All of it is free, public and official:
 | [SEC frames](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) | one number for *every* company in one request, used to compare the watched companies with about 780 large ones |
 | [FINRA](https://www.finra.org/finra-data/browse-catalog/short-sale-volume-data) | daily off-exchange **short volume**. This is not short interest |
 | [GDELT](https://www.gdeltproject.org/) | how much news there is about each company. Only counts are saved, never article text |
-| [FRED](https://fred.stlouisfed.org/) | economy numbers like interest rates and unemployment. Optional: needs a free key |
+| [FRED](https://fred.stlouisfed.org/) | economy numbers like interest rates and unemployment, for context. Optional: needs a free key, and only shows with `--serve` (below) |
 
 None of the downloaded data is stored in this repo. The code pulls it fresh, so anyone can rerun it.
+
+**FRED numbers are never saved.** They aren't in any file, not even on your own computer: no cache, nothing in the
+saved findings, the dashboard file or the notes. When you open the dashboard with `--serve`, a small local server
+asks FRED for them right then and keeps them in memory until you stop it. The dashboard shows FRED's notice:
+*This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.*
 
 I followed the SEC's rules:
 - Every request says who is asking (your name and email, kept in a private `.env` file).
@@ -156,7 +161,7 @@ Any notes app can open them. When it updates a company note, it only changes the
 - [x] More charts: an insider-trade calendar, sector side-by-sides, 5%+ owners and the all-company place per company
 - [ ] Read the Form 4s laid out differently (16 from Tesla and Deere don't match yet)
 - [ ] Fill in news for every company (GDELT often turns requests away, so it fills in slowly)
-- [ ] Turn on the economy data with a FRED key
+- [x] Economy data from FRED, fetched fresh each time through a local server and never saved
 
 ## What it found
 
@@ -202,6 +207,7 @@ sec-crawler/
 ├── requirements.txt           # the one library it needs (requests)
 ├── icon.svg
 ├── sec_crawler.py             # run this: checks the SEC, reads the documents, builds the dashboard
+├── server.py                  # --serve: shows the dashboard on this computer, with fresh FRED numbers
 ├── notes.py                   # exports the Markdown notes
 ├── envfile.py                 # loads private settings from .env
 ├── findings/                  # what stands out
@@ -218,9 +224,9 @@ sec-crawler/
 │   ├── xbrl_series.py         # quarter-by-quarter history of each company's numbers
 │   ├── news.py                # news volume from GDELT
 │   ├── shorts.py              # short volume from FINRA
-│   ├── macro.py               # economy numbers from FRED
+│   ├── macro.py               # economy numbers from FRED (in memory only)
 │   └── frames.py              # one number for every company: where the watched ones sit among all large ones
-├── tests/                     # 134 tests, all on made-up data
+├── tests/                     # 172 tests, all on made-up data
 └── docs/
     ├── plan-next-stages.md    # the plan, and what was checked about each data source
     └── images/                # screenshots for this README
@@ -241,7 +247,8 @@ folder containing this line:
 SEC_USER_AGENT=Your Name you@example.com
 ```
 
-Optional: get a free key at [fredaccount.stlouisfed.org](https://fredaccount.stlouisfed.org) for economy numbers, and add it to `.env`:
+Optional: get a free key at [fredaccount.stlouisfed.org](https://fredaccount.stlouisfed.org) for economy numbers, and add it to `.env`.
+The key stays in `.env`: the local server uses it, and the page never sees it.
 
 ```text
 FRED_API_KEY=your-key
@@ -252,9 +259,16 @@ Then run:
 ```bash
 python3 sec_crawler.py            # check once, then open the dashboard
 python3 sec_crawler.py --loop     # keep checking every 5 minutes; the open page refreshes itself
+python3 sec_crawler.py --serve    # open the saved dashboard at http://127.0.0.1:8000 with fresh economy numbers
+python3 sec_crawler.py --serve --loop   # the same, and keep checking for new filings
 python3 -m findings               # print the findings from saved data, no internet needed
 python3 -m unittest discover tests -v   # run the tests
 ```
+
+`--serve` runs a small server that only this computer can reach. It hands out the dashboard and the economy
+numbers, nothing else from the folder. Press Ctrl+C to stop it. Opening `dashboard.html` directly still works;
+the economy section then just says to use `--serve`. Settings (pins, hidden sections) are kept per address, so
+the `--serve` page starts with its own.
 
 Heads-up: the first check takes about 10 minutes because it reads every recent filing. After that, each check
 only reads what's new. Saved data goes into `.json` files in the main folder. Delete them to start fresh.

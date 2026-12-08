@@ -6,6 +6,7 @@ Claude Code reads this file at the start of every session in this folder. Keep i
 A Python tool that watches 61 companies (`SECTORS` in `sec_crawler.py`), reads their SEC filings and outside data,
 finds what stands out, shows it on `dashboard.html`, and exports Markdown notes.
 - `sec_crawler.py`: fetching (SEC via `get()`), the main check, reading filing documents, `write_dashboard()`
+- `server.py`: `--serve`, the local server (127.0.0.1 only) that serves the dashboard and fresh FRED numbers
 - `notes.py`: the Markdown notes export (folder from `NOTES_FOLDER` in `.env`); borrows helpers from `sec_crawler.py`
 - `findings/`: `rules.py` (filing/insider rules, rarity, `build_findings`), `accounting.py` (quarterly checks),
   `convergence.py` (independent kinds of source lining up; runs last), `__main__.py` (`python3 -m findings`)
@@ -13,9 +14,9 @@ finds what stands out, shows it on `dashboard.html`, and exports Markdown notes.
   company deep-dives), `settings.py` (Settings drawer, pop-outs, pins, folding, filings search; browser-only,
   choices live in localStorage)
 - `sources/`: `sec_text.py` (press releases, risk factors, red flags), `xbrl_series.py` (quarterly history),
-  `news.py` (GDELT), `shorts.py` (FINRA off-exchange short volume), `macro.py` (FRED, needs `FRED_API_KEY`),
+  `news.py` (GDELT), `shorts.py` (FINRA off-exchange short volume), `macro.py` (FRED, needs `FRED_API_KEY`; in memory only),
   `frames.py` (SEC frames: every large company's revenue and margins, to place the watched ones)
-- Caches (git-ignored): `filings.json`, `findings.json`, `news.json`, `shorts.json`, `macro.json`, `frames.json`
+- Caches (git-ignored): `filings.json`, `findings.json`, `news.json`, `shorts.json`, `frames.json`
 The plan and what was checked about each API are in `docs/plan-next-stages.md`.
 
 ## How the owner works
@@ -34,11 +35,14 @@ The plan and what was checked about each API are in `docs/plan-next-stages.md`.
 - Notes: only write between `<!-- crawler:start -->` and `<!-- crawler:end -->` in company notes. Never touch anything outside them.
 - The notes folder is the owner's own: its path lives in `.env` (`NOTES_FOLDER`), never in code, docs or commits.
 - Every finding: ticker, date, one plain-English sentence, the actual numbers, a source link, strength low/medium/high with the rule that set it.
+- FRED numbers are never saved: no cache file, nothing in findings.json, dashboard.html or notes. Fetched fresh
+  by `server.py` when the page is viewed, kept in memory only. Keep FRED's notice on the page; the key never reaches it.
 - Saved Form 4s are capped per company: never describe them as a complete history.
 - Secrets live in `.env` only (git-ignored). Never put the owner's email or keys in code, commands or commits.
 
 ## Commands
-- `python3 sec_crawler.py` (check once), `python3 sec_crawler.py --loop` (keep checking)
+- `python3 sec_crawler.py` (check once), `python3 sec_crawler.py --loop` (keep checking),
+  `python3 sec_crawler.py --serve` (dashboard at http://127.0.0.1:8000 with fresh FRED numbers; add `--loop` to keep checking)
 - `python3 -m findings` (print findings from saved data, no internet)
 - `python3 -m unittest discover tests -v` (tests use made-up data only)
 
