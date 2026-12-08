@@ -159,7 +159,7 @@ Any notes app can open them. When it updates a company note, it only changes the
 - [x] Read Schedule 13G / 13D filings: who owns more than 5% of each company, and how that changes
 - [x] Compare each company with every large company that reports the same number (SEC "frames" data)
 - [x] More charts: an insider-trade calendar, sector side-by-sides, 5%+ owners and the all-company place per company
-- [ ] Read the Form 4s laid out differently (16 from Tesla and Deere don't match yet)
+- [x] Read the Form 4s laid out differently (the older layout Tesla, Deere and Lockheed use)
 - [ ] Fill in news for every company (GDELT often turns requests away, so it fills in slowly)
 - [x] Economy data from FRED, fetched fresh each time through a local server and never saved
 

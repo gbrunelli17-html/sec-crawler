@@ -397,13 +397,19 @@ def next_deadline(last_report, category, fye):
 def fetch_document(f):
     """Read the real filing document (once; the result is saved): reports, 8-Ks, and Form 4s with trades.
     Only the matched lines and a few around them are kept, never the whole document."""
-    if f.get("doc_read_v") == DOC_VERSION or f["form"] not in ("10-Q", "10-K", "8-K", "4"):
+    if f["form"] not in ("10-Q", "10-K", "8-K", "4"):
+        return
+    # read once per DOC_VERSION; a Form 4 that couldn't be read gets one more try with the newer Form 4 reader
+    # (F4_RETRY), which handles the older X05 layout
+    if f.get("doc_read_v") == DOC_VERSION and (f["form"] != "4" or f.get("doc_read") or f.get("f4_retry") == F4_RETRY):
         return
     if f["date"] < (date.today() - timedelta(days=READ_DAYS)).isoformat():
         return
     if f["form"] == "4" and not (f.get("insider") or {}).get("txs"):
         return   # nothing traded, nothing to point to
     f["doc_read_v"] = DOC_VERSION
+    if f["form"] == "4":
+        f["f4_retry"] = F4_RETRY
     try:
         f["doc_read"] = read_form4_document(f) if f["form"] == "4" else read_document(f)
         if not f["doc_read"]:
@@ -1136,21 +1142,28 @@ VOID_TAGS = {"br", "hr", "img", "meta", "link", "input", "col", "area", "base", 
 
 
 DOC_VERSION = 3   # bump to re-read filings whose text couldn't be read before (3: Form 4s and older filings too)
+F4_RETRY = 1   # bump to give Form 4s that couldn't be read another try with an improved reader
 
 # hidden parts of a filing that aren't meant to be read: the XBRL data header, scripts, styles
 HIDDEN_RE = re.compile(r"<ix:header\b.*?</ix:header>|<script\b.*?</script>|<style\b.*?</style>", re.S | re.I)
 
 
 class _TextOut(HTMLParser):
-    """Filing HTML -> plain text lines, with \\f at page breaks."""
-    def __init__(self):
+    """Filing HTML -> plain text lines, with \\f at page breaks.
+    join_source_lines: treat line breaks in the HTML source as spaces, as a browser does. Some Form 4s (the older
+    X05 layout, e.g. Tesla and Deere) put each table cell on its own source line, which split one trade row into
+    many lines. Only used for Form 4s, so reports and 8-Ks are read exactly as before."""
+    def __init__(self, join_source_lines=False):
         super().__init__(convert_charrefs=True)
         self.out = []
+        self.join, self.pre = join_source_lines, 0   # pre: inside <pre>, where line breaks are real
 
     def handle_starttag(self, tag, attrs):
         style = (dict(attrs).get("style") or "").replace(" ", "").lower()
         if style and re.search(r"page-break-before:always|break-before:page", style):
             self.out.append("\n\f\n")
+        if tag == "pre":
+            self.pre += 1
         if tag in BLOCK_TAGS:
             self.out.append("\n")
         if tag == "hr" and re.search(r"page-break-after:always|break-after:page", style):
@@ -1159,6 +1172,8 @@ class _TextOut(HTMLParser):
             self.pending_break = True
 
     def handle_endtag(self, tag):
+        if tag == "pre":
+            self.pre = max(0, self.pre - 1)
         if tag in ("td", "th"):
             self.out.append("  ")
         elif tag in BLOCK_TAGS:
@@ -1171,12 +1186,14 @@ class _TextOut(HTMLParser):
         self.handle_starttag(tag, attrs)
 
     def handle_data(self, data):
+        if self.join and not self.pre:
+            data = data.replace("\r", " ").replace("\n", " ")
         self.out.append(data)
 
 
-def html_lines(src):
+def html_lines(src, join_source_lines=False):
     src = HIDDEN_RE.sub(" ", src)
-    p = _TextOut()
+    p = _TextOut(join_source_lines)
     p.feed(src)
     lines, page = [], 1
     for raw in "".join(p.out).split("\n"):
@@ -1317,7 +1334,7 @@ def read_form4_document(f):
     """The actual Form 4, as the SEC shows it: find who filed it, each trade's row in Table I, and any footnote
     about a 10b5-1 trading plan. Each trade row is checked against the trade data saved from the same filing."""
     src = get(f["link"]).content.decode("utf-8", "replace")   # the SEC sends no character set; the page is UTF-8
-    lines, pages = html_lines(src)
+    lines, pages = html_lines(src, join_source_lines=True)
     if not lines:
         return None
     ins = f["insider"]
