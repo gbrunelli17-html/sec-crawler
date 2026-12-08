@@ -51,6 +51,7 @@ All of it is free, public and official:
 | --- | --- |
 | [SEC EDGAR](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) | every filing, plus each company's reported numbers (XBRL) quarter by quarter |
 | The filings themselves on SEC.gov | the actual documents the crawler reads, line by line |
+| [SEC frames](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) | one number for *every* company in one request, used to compare the watched companies with about 780 large ones |
 | [FINRA](https://www.finra.org/finra-data/browse-catalog/short-sale-volume-data) | daily off-exchange **short volume**. This is not short interest |
 | [GDELT](https://www.gdeltproject.org/) | how much news there is about each company. Only counts are saved, never article text |
 | [FRED](https://fred.stlouisfed.org/) | economy numbers like interest rates and unemployment. Optional: needs a free key |
@@ -94,7 +95,9 @@ For example, for an insider sale it finds:
 - inventory or money owed to the company (receivables) growing much faster than sales;
 - profit margins below the year before for several quarters in a row;
 - risk-factor wording that changed between reports;
-- a company far from the rest of its sector.
+- a company far from the rest of its sector;
+- a company in the top or bottom 2% of **all** large companies (revenue of $1B+ in the quarter) on revenue
+  growth, operating margin or profit margin.
 
 The last rule looks for companies where several independent kinds of source (insider trades, 5%+ owners, filing
 text, numbers, 8-Ks, news, short volume) all had findings around the same time.
@@ -143,7 +146,7 @@ Any notes app can open them. When it updates a company note, it only changes the
 - [x] Read the real documents, including Form 4s, and check each line against the SEC's numbers
 - [x] Read Form 144 planned-sale notices and match each one to the Form 4 that follows
 - [x] Read Schedule 13G / 13D filings: who owns more than 5% of each company, and how that changes
-- [ ] Compare each company with every company that reports the same number (SEC "frames" data)
+- [x] Compare each company with every large company that reports the same number (SEC "frames" data)
 - [ ] More charts: an insider-trade calendar, sector side-by-sides, a findings timeline
 - [ ] Read the Form 4s laid out differently (16 from Tesla and Deere don't match yet)
 - [ ] Fill in news for every company (GDELT often turns requests away, so it fills in slowly)
@@ -200,7 +203,8 @@ sec-crawler/
 │   ├── xbrl_series.py         # quarter-by-quarter history of each company's numbers
 │   ├── news.py                # news volume from GDELT
 │   ├── shorts.py              # short volume from FINRA
-│   └── macro.py               # economy numbers from FRED
+│   ├── macro.py               # economy numbers from FRED
+│   └── frames.py              # one number for every company: where the watched ones sit among all large ones
 ├── tests/                     # 134 tests, all on made-up data
 └── docs/
     ├── plan-next-stages.md    # the plan, and what was checked about each data source

@@ -13,8 +13,9 @@ finds what stands out, shows it on `dashboard.html`, and exports Markdown notes.
   company deep-dives), `settings.py` (Settings drawer, pop-outs, pins, folding, filings search; browser-only,
   choices live in localStorage)
 - `sources/`: `sec_text.py` (press releases, risk factors, red flags), `xbrl_series.py` (quarterly history),
-  `news.py` (GDELT), `shorts.py` (FINRA off-exchange short volume), `macro.py` (FRED, needs `FRED_API_KEY`)
-- Caches (git-ignored): `filings.json`, `findings.json`, `news.json`, `shorts.json`, `macro.json`
+  `news.py` (GDELT), `shorts.py` (FINRA off-exchange short volume), `macro.py` (FRED, needs `FRED_API_KEY`),
+  `frames.py` (SEC frames: every large company's revenue and margins, to place the watched ones)
+- Caches (git-ignored): `filings.json`, `findings.json`, `news.json`, `shorts.json`, `macro.json`, `frames.json`
 The plan and what was checked about each API are in `docs/plan-next-stages.md`.
 
 ## How the owner works
