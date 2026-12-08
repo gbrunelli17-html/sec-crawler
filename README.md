@@ -233,6 +233,7 @@ sec-crawler/
 │   ├── view.py                # charts, overview cards, company deep-dive panels
 │   └── settings.py            # settings drawer, pop-out windows, pins, filings search
 ├── sources/
+│   ├── sec_documents.py       # reads the actual filing documents line by line and checks the numbers
 │   ├── sec_text.py            # the words in filings: press releases, risk factors, red flags
 │   ├── xbrl_series.py         # quarter-by-quarter history of each company's numbers
 │   ├── news.py                # news volume from GDELT
