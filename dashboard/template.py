@@ -268,11 +268,12 @@ __SETTINGS_HEAD__
   @media (max-width:760px) { .stage { grid-template-columns:1fr; } .doc { height:460px; } .report { max-height:none; } }
 
 __FINDINGS_CSS__
+__PANELS_CSS__
 __SETTINGS_CSS__
 </style></head>
 <body><div class="wrap">
   <header class="top">
-    <div class="brand-row"><div class="logo"><span class="logo-mark" aria-hidden="true"></span>Crawler</div><div class="top-right"><div class="meta">__UPDATED__</div>__SETTINGS_BTN__</div></div>
+    <div class="brand-row"><div class="logo"><span class="logo-mark" aria-hidden="true"></span>Crawler</div><div class="top-right"><div class="meta">__UPDATED__</div>__CMD_BTN__ __SETTINGS_BTN__</div></div>
     <div class="hero">
       <div><h1>__HEADLINE__</h1>
         <p class="lede">From SEC filings, insider trades and public market data. Each finding says what happened and how strong the signal is, never why or what to do.</p></div>
@@ -285,13 +286,18 @@ __SETTINGS_CSS__
     </div>
   </header>
   <div class="filterbar">
-    <nav class="jump" aria-label="Sections"><a href="#findings">Findings</a><a href="#stageWrap">Live crawl</a><a href="#readDoc">Read a document</a><a href="#companies">Companies</a><a href="#filingsSec">Filings</a></nav>
+    <nav class="jump" aria-label="Sections"><a href="#findings">Findings</a><a href="#tapeSec">Tape</a><a href="#stageWrap">Live crawl</a><a href="#readDoc">Read a document</a><a href="#companies">Companies</a><a href="#filingsSec">Filings</a><a href="#coverageSec">Coverage</a></nav>
     <div class="chips"><span class="fb-label">Sector</span>__CHIPS__</div>
   </div>
 
   <div id="blocks">   <!-- each .blk is one section; Settings can hide them or change their order -->
   <div class="blk" data-blk="findings">
   __FINDINGS__
+  </div>
+
+  <div class="blk" data-blk="tape">
+  <div class="sec-h" id="tapeSec"><h2>Insider tape</h2><p>Every saved open-market buy and sale, newest first. The bar shows the size of each one.</p></div>
+  __TAPE__
   </div>
 
   <div class="blk" data-blk="crawl">
@@ -353,10 +359,16 @@ __SETTINGS_CSS__
   </div>
   <div class="fmore"><button id="rowMore" hidden></button></div>
   </div>
+
+  <div class="blk" data-blk="coverage">
+  <div class="sec-h" id="coverageSec"><h2>Data coverage</h2><p>What each source has saved, and the limits on it.</p></div>
+  __COVERAGE__
+  </div>
   </div>
   <footer>Data from SEC EDGAR, FINRA and GDELT. Open a filing for details, or use "source" to check a number on SEC.gov. Deadlines are estimates. Not investment advice.</footer>
 </div>
 __SETTINGS_PANEL__
+__CMD_HTML__
 <script>
   let t = "ALL", f = "ALL", sct = "ALL", q = "", newOnly = false;   // ticker, form type, sector, search words, only new filings
   // Pop-out windows: a section moved into its own window leaves this document, but the filters, counts and

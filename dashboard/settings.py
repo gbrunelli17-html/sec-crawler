@@ -9,7 +9,7 @@ sec_crawler.py pastes these strings into the page template.
 # don't visibly jump after the page loads.
 HEAD_JS = r"""<script>
   window.SETTING_DEFAULTS = {
-    order: ["findings", "crawl", "read", "companies", "filings"],   // section order, top to bottom
+    order: ["findings", "tape", "crawl", "read", "companies", "filings", "coverage"],   // section order, top to bottom
     hidden: [],                // sections switched off
     textSize: "m",             // s / m / l
     density: "roomy",          // roomy / compact
@@ -122,8 +122,9 @@ PANEL_HTML = f"""
 
   <section class="set-grp" id="setKeys"><h3>Keyboard shortcuts</h3>
     <dl class="set-keys">
-      <dt><kbd>1</kbd>–<kbd>5</kbd></dt><dd>Jump to a section, in the order shown</dd>
+      <dt><kbd>1</kbd>–<kbd>7</kbd></dt><dd>Jump to a section, in the order shown</dd>
       <dt><kbd>/</kbd></dt><dd>Search the filings</dd>
+      <dt><kbd>⌘K</kbd> or <kbd>Ctrl K</kbd></dt><dd>Jump to a company, section, sector or kind of finding</dd>
       <dt><kbd>Space</kbd></dt><dd>Pause or play the live crawl (when nothing else has focus)</dd>
       <dt><kbd>,</kbd></dt><dd>Open settings</dd>
       <dt><kbd>?</kbd></dt><dd>Show these shortcuts</dd>
@@ -318,12 +319,19 @@ CSS = r"""
 JS = r"""
   // ---- settings: apply the saved choices and keep them in step with the drawer ----
   const S = window.SETTINGS;
-  const BLOCKS = { findings: "Findings", crawl: "Live crawl", read: "Read a document", companies: "Companies", filings: "Filings" };
-  const ANCHOR = { findings: "#findings", crawl: "#stageWrap", read: "#readDoc", companies: "#companies", filings: "#filingsSec" };
+  const BLOCKS = { findings: "Findings", tape: "Tape", crawl: "Live crawl", read: "Read a document", companies: "Companies", filings: "Filings", coverage: "Coverage" };
+  const ANCHOR = { findings: "#findings", tape: "#tapeSec", crawl: "#stageWrap", read: "#readDoc", companies: "#companies", filings: "#filingsSec", coverage: "#coverageSec" };
   const saveSettings = () => { try { localStorage.setItem("crawler.settings", JSON.stringify(S)); } catch (e) {} };
   // tidy what was saved: only sections this page has, each once, and every section somewhere in the order;
   // and only pins for companies still on the watch list (the list in sec_crawler.py can change)
-  S.order = [...new Set(S.order.filter(k => BLOCKS[k]))].concat(Object.keys(BLOCKS).filter(k => !S.order.includes(k)));
+  S.order = [...new Set(S.order.filter(k => BLOCKS[k]))];
+  // a section added since the order was saved goes in its default place (after the one before it), not at the bottom
+  const DEF_ORDER = window.SETTING_DEFAULTS.order;
+  DEF_ORDER.forEach((k, i) => {
+    if (S.order.includes(k)) return;
+    const prev = DEF_ORDER.slice(0, i).reverse().find(p => S.order.includes(p));
+    S.order.splice(prev ? S.order.indexOf(prev) + 1 : 0, 0, k);
+  });
   S.pins = S.pins.filter(tk => document.querySelector(`.co[data-t="${CSS.escape(tk)}"]`));
   PINS.forEach(tk => { if (!S.pins.includes(tk)) PINS.delete(tk); });
 
@@ -507,7 +515,7 @@ JS = r"""
     });
     // a deep dive opens on the main page, which is where its panel lives
     d.addEventListener("click", ev => {
-      const b = ev.target.closest(".co-deep, .fd-t");
+      const b = ev.target.closest(".co-deep, .fd-t, [data-deep]");
       if (b) { ev.preventDefault(); ev.stopPropagation(); openDeep(b.dataset.t || b.textContent.trim()); window.focus(); }
     }, true);
     d.addEventListener("keydown", ev => {

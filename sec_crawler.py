@@ -47,6 +47,7 @@ from findings import rules as findings   # the rules that spot what stands out (
 from findings import alerts as finding_alerts   # a Mac notification for new high-strength findings
 from dashboard import view as findings_view   # draws them on the dashboard (dashboard/view.py)
 from dashboard import settings as dashboard_settings   # the Settings drawer and pop-out windows (dashboard/settings.py)
+from dashboard import tape as tape_view, heatmap as heatmap_view, coverage as coverage_view, command_bar
 from dashboard.template import TEMPLATE   # the page itself (dashboard/template.py)
 from sources import sec_text   # reads the words in filings: press releases, risk factors, red flags
 from sources.sec_documents import (DOC_DAYS, DOC_VERSION, F4_RETRY, READ_DAYS,   # reads the actual filing documents
@@ -1062,6 +1063,18 @@ def write_dashboard(filings, companies, updating=False, public=False):
         findings_html += findings_view.deep_dives(found, fstats, filings, companies, load_news(), {t: SECTOR_OF.get(t, "Other") for t in companies})
     except Exception as ex:
         print(f"Couldn't draw the company deep-dives: {ex}")
+    sector_of = {t: SECTOR_OF.get(t, "Other") for t in companies}
+    try:   # the insider tape and the data coverage table: extras, so a problem in one never stops the page
+        tape_html = tape_view.insider_tape(filings, sector_of)
+    except Exception as ex:
+        print(f"Couldn't draw the insider tape: {ex}")
+        tape_html = f'<p class="muted">Couldn\'t draw the insider tape: {e(str(ex))}</p>'
+    try:
+        coverage_html = coverage_view.coverage(filings, companies, outside_data(public), public,
+                                               {"4": KEEP_PER_COMPANY, "144": KEEP_144, "13": KEEP_13})
+    except Exception as ex:
+        print(f"Couldn't draw the data coverage table: {ex}")
+        coverage_html = f'<p class="muted">Couldn\'t draw the data coverage table: {e(str(ex))}</p>'
     per_ticker = {}
     for x in found:
         per_ticker[x["ticker"]] = per_ticker.get(x["ticker"], 0) + 1
@@ -1141,13 +1154,18 @@ def write_dashboard(filings, companies, updating=False, public=False):
             .replace("__FORMCHIPS__", form_chips)
             .replace("__STAGE__", json.dumps(stage).replace("</", "<\\/"))
             .replace("__FINDINGS_CSS__", findings_view.CSS)
+            .replace("__PANELS_CSS__", tape_view.CSS + heatmap_view.CSS + coverage_view.CSS + command_bar.CSS)
+            .replace("__CMD_BTN__", command_bar.CMD_BTN)
+            .replace("__CMD_HTML__", command_bar.CMD_HTML)
+            .replace("__TAPE__", tape_html)
+            .replace("__COVERAGE__", coverage_html)
             .replace("__SETTINGS_HEAD__", dashboard_settings.HEAD_JS)
             .replace("__SETTINGS_BTN__", dashboard_settings.BUTTON_HTML)
             .replace("__SETTINGS_CSS__", dashboard_settings.CSS)
             .replace("__SETTINGS_JS__", dashboard_settings.JS)
             .replace("__SETTINGS_PANEL__", dashboard_settings.PANEL_HTML)
             .replace("__FINDINGS__", findings_html)
-            .replace("__FINDINGS_JS__", findings_view.JS.replace("__FDOCS__", json.dumps(fdocs).replace("</", "<\\/")))
+            .replace("__FINDINGS_JS__", findings_view.JS.replace("__FDOCS__", json.dumps(fdocs).replace("</", "<\\/")) + tape_view.JS + command_bar.JS)
             .replace("__ROWS__", "".join(rows) or '<div class="empty">No filings yet.</div>'))
     if public:
         page = page.replace("Data from SEC EDGAR, FINRA and GDELT.", 'Data from <a href="https://www.sec.gov/search-filings/edgar-application-programming-interfaces">SEC EDGAR</a> and '

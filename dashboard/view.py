@@ -1010,8 +1010,14 @@ def render(found, stats, filings, sector_of, sector_order, watchable):
     nw_svg, nw_table, nw_missing = overview_news(stats.get("news", {}), found, sector_of)
     sh_svg, sh_table = overview_shorts(stats.get("shorts", {}), found, sector_of)
     cv_svg, cv_table = overview_convergence(stats.get("convergence", {}), found, sector_of)
+    from dashboard import heatmap   # imported here: heatmap.py imports this file
+    hm_svg, hm_table = heatmap.findings_heatmap(found, sector_of)
     cal_svg, cal_table = overview_calendar(filings, sector_of, sector_order)
     mg_html, mg_table = overview_margins(stats.get("market"), stats.get("market_medians", {}), found, sector_of, sector_order)
+    heatcard = (f'''<figure class="vcard vwide"><figcaption><b>Findings by week</b><span>The busiest companies over the last
+          12 weeks. Each square is shaded by the strongest finding that week; the number is each company's total.
+          "Several sources lined up" isn't counted again here. Click a square to open the company.{heatmap.heat_legend()}</span></figcaption>{hm_svg}
+          <details><summary>Show as a table</summary>{hm_table}</details></figure>''' if hm_svg else "")
     calcard = (f'''<figure class="vcard vwide"><figcaption><b>Insider trades by week</b><span>Open-market buys minus sales in the saved
           Form 4s, by sector, for the last 12 months. Saved Form 4s are capped per company, so this is not every trade.</span></figcaption>{cal_svg}
           <details><summary>Show as a table</summary>{cal_table}</details></figure>''' if cal_svg else "")
@@ -1054,6 +1060,7 @@ def render(found, stats, filings, sector_of, sector_order, watchable):
   {'' if stats.get('public') else economy_slot()}
   <div class="vgrid">
     {convcard}
+    {heatcard}
     {calcard}
     {mgcard}
     <figure class="vcard"><figcaption><b>Revenue growth by sector</b><span>Latest 10-Q or 10-K vs a year earlier. Each dot is a company,
@@ -1388,7 +1395,7 @@ JS = r"""
   }
   // capture phase + stopPropagation: a company card's own click (the ticker filter) must not also fire
   document.addEventListener("click", ev => {
-    const b = ev.target.closest(".co-deep, .fd-t");
+    const b = ev.target.closest(".co-deep, .fd-t, [data-deep]");
     if (b) { ev.preventDefault(); ev.stopPropagation(); openDeep(b.dataset.t || b.textContent.trim()); return; }
     if (ev.target.closest(".dd-close") || ev.target.id === "ddPanel") closeDeep();
   }, true);
@@ -1430,6 +1437,7 @@ JS = r"""
       m.classList.toggle("dim", !sectorOk(s, m.dataset.t) || (t !== "ALL" && m.dataset.t !== t));
     });
     $$(".vtable tr[data-s]").forEach(r => r.classList.toggle("dim", r.dataset.t ? !sectorOk(r.dataset.s, r.dataset.t) : bySector && r.dataset.s !== sct));
+    if (window.filterTape) filterTape();   // the insider tape follows the same sector and company filters
   }
   window.setStrength = s => {
     fStr = s;

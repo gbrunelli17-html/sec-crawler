@@ -20,9 +20,12 @@ from dashboard import view as findings_view
 import sec_crawler
 
 SOURCE = (ROOT / "sec_crawler.py").read_text()
-SCRIPTS = {"page template": sec_crawler.TEMPLATE, "findings": findings_view.JS, "settings": ds.JS}
+from dashboard import tape, command_bar
+SCRIPTS = {"page template": sec_crawler.TEMPLATE, "findings": findings_view.JS, "settings": ds.JS,
+           "insider tape": tape.JS, "command bar": command_bar.JS}
 # every bit of HTML the page can contain, as written in the code (scripts make some elements too)
-ALL_HTML = ds.PANEL_HTML + ds.BUTTON_HTML + (ROOT / "dashboard" / "view.py").read_text() + "".join(SCRIPTS.values())
+ALL_HTML = (ds.PANEL_HTML + ds.BUTTON_HTML + (ROOT / "dashboard" / "view.py").read_text() + "".join(SCRIPTS.values())
+            + (ROOT / "dashboard" / "tape.py").read_text() + command_bar.CMD_HTML + command_bar.CMD_BTN)
 
 
 def setting_names():
@@ -65,7 +68,7 @@ class ScriptParsesTests(unittest.TestCase):
         """Put the page's main script together the way write_dashboard does, then ask Node if it parses."""
         script = sec_crawler.TEMPLATE.split("<script>\n", 1)[1].split("</script>", 1)[0]
         script = (script.replace("__STAGE__", "[]")
-                        .replace("__FINDINGS_JS__", findings_view.JS.replace("__FDOCS__", "{}"))
+                        .replace("__FINDINGS_JS__", findings_view.JS.replace("__FDOCS__", "{}") + tape.JS + command_bar.JS)
                         .replace("__SETTINGS_JS__", ds.JS))
         head = ds.HEAD_JS.split("<script>", 1)[1].split("</script>", 1)[0]
         for name, code in {"main script": script, "head script": head}.items():
