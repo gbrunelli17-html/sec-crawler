@@ -236,6 +236,14 @@ Read first: `sources/xbrl_series.py` `quarters_from_tag()` (the `ytd` part), `fi
 
 Read first: `docs/rule-test.md`, then `research/rule_test.py` `company_rows()`.
 
+## Stage 7: USAspending (done, research only)
+
+Stages 1 to 6 were done, so this ran. Read the endpoint list, tried `recipient/`, `recipient/children/` and
+`search/spending_over_time/` for Lockheed Martin, Boeing and Palantir, and wrote `docs/usaspending-check.md`
+(yearly contract obligations FY2022-2026 for all three, and what would trip the crawler up: name collisions like
+"PALANTIR.NET INC", obligations not being revenue, fiscal years ending in September, late-filling months). Not
+added to the app.
+
 ## Decisions for Gio
 
 - The old "every stage blocked" report on this branch was replaced by this one. Its commit is still in the history.
