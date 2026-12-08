@@ -128,6 +128,20 @@ class LargeSale(unittest.TestCase):
     def test_just_under_the_bar_is_not_flagged(self):
         self.assertEqual(fd.large_sales(self.normal_sales() + [self.big(fd.SALE_MEDIUM_X - 1)], SECTORS), [])
 
+    def test_only_earlier_sales_are_compared(self):
+        # 2 sales before the big one and 3 after: only the 2 earlier ones may be used, which is too few
+        early = [form4("BBB", f"e{i}", "Ann", [(f"2026-0{i}-10", "S", 1000, 100)]) for i in (1, 2)]
+        late = [form4("BBB", f"l{i}", "Ann", [(f"2026-1{i}-10", "S", 1000, 100)]) for i in (0, 1, 2)]
+        big = form4("BBB", "big", "Bob", [("2026-03-01", "S", 1000 * fd.SALE_HIGH_X, 100)])
+        self.assertEqual(fd.large_sales(early + [big] + late, SECTORS), [])
+
+    def test_count_and_percentile_are_shown(self):
+        out = fd.large_sales(self.normal_sales() + [self.big(fd.SALE_HIGH_X)], SECTORS)
+        nums = dict(out[0]["numbers"])
+        self.assertEqual(nums["Earlier sales compared"], "5")
+        self.assertEqual(nums["Percentile among earlier sales"], "bigger than 100% of them")
+        self.assertIn("earlier", out[0]["text"])
+
 
 class RevenueProfitSplit(unittest.TestCase):
     def test_revenue_up_income_down(self):

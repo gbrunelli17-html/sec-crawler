@@ -21,7 +21,7 @@ import hashlib
 import json
 
 # Raise a rule's number whenever you change what makes it fire. Rules not listed are version 1.
-RULE_VERSIONS = {}
+RULE_VERSIONS = {"large_sale": 2}   # 2 (2026-12-07): compared with earlier sales only
 
 ALREADY_THERE = "already there when logging started"
 NEW = "new"

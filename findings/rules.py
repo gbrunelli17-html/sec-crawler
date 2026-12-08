@@ -395,7 +395,8 @@ def insider_clusters(filings, sector_of):
 # ---------------- rule 2: unusually large sale ----------------
 
 def large_sales(filings, sector_of):
-    """A sale far bigger than the median of the same company's other saved sales.
+    """A sale far bigger than the median of the same company's EARLIER saved sales. Only earlier ones: comparing with
+    sales that came later would use what wasn't known on the day (and an old sale would keep being re-judged).
     Pre-planned 10b5-1 sales are set up months ahead, so they rank one level lower."""
     found = []
     # one sale per Form 4: a single sale is often split into many lines at slightly different prices
@@ -414,7 +415,7 @@ def large_sales(filings, sector_of):
     for ticker in sorted({e["ticker"] for e in events}):
         mine = [e for e in events if e["ticker"] == ticker]
         for e in mine:
-            others = [o["value"] for o in mine if o is not e]
+            others = [o["value"] for o in mine if o is not e and o["date"] < e["date"]]   # earlier sales only
             if len(others) < SALE_MIN_OTHERS:
                 continue
             med = statistics.median(others)
@@ -422,7 +423,7 @@ def large_sales(filings, sector_of):
             if times < SALE_MEDIUM_X:
                 continue
             level = "high" if times >= SALE_HIGH_X else "medium"
-            why = f"{level}: {times:.0f}x the median of the company's other saved sales ({SALE_HIGH_X if level == 'high' else SALE_MEDIUM_X}x+ = {level})"
+            why = f"{level}: {times:.0f}x the median of the company's earlier saved sales ({SALE_HIGH_X if level == 'high' else SALE_MEDIUM_X}x+ = {level})"
             plan = {True: "the Form 4 marks it as a pre-planned 10b5-1 trade",
                     False: "the Form 4 does not mark it as a pre-planned 10b5-1 trade",
                     None: "the Form 4 doesn't say whether it was a pre-planned 10b5-1 trade"}[e["plan"]]
@@ -437,10 +438,11 @@ def large_sales(filings, sector_of):
             if e["plan"] is True:
                 level = LOWER[level]
                 why += f"; lowered to {level} because it was a pre-planned 10b5-1 trade"
-            place = 1 + sum(1 for o in others if o > e["value"])   # 1 = the biggest of the saved sales
+            place = 1 + sum(1 for o in others if o > e["value"])   # 1 = bigger than every earlier saved sale
+            bigger_than = sum(1 for o in others if o < e["value"]) / len(others) * 100   # its percentile among them
             who = e["owner"] + (f" ({e['role']})" if e["role"] else "")
             calc = [f"This sale: {money(e['value'])} ({e['shares']:,.0f} shares), adding up every sale line on this Form 4",
-                    f"Median of the {len(others)} other saved sales by {ticker} insiders: {money(med)}. Those come from other "
+                    f"Median of the {len(others)} earlier saved sales by {ticker} insiders: {money(med)}. Those come from other "
                     f"Form 4s, and the saved Form 4s are capped per company, so this is not a complete history",
                     f"{money(e['value'])} ÷ {money(med)} = {times:.1f}x"]
             if stake is not None:
@@ -450,18 +452,19 @@ def large_sales(filings, sector_of):
                 "large_sale", f"an insider sale at least {SALE_MEDIUM_X}x the median of the company's other saved sales",
                 ticker, sector_of, e["date"],
                 f"{who} sold {money(e['value'])} of {ticker} stock, {times:.0f}x the median of the company's "
-                f"{len(others)} other saved insider sales ({money(med)})"
+                f"{len(others)} earlier saved insider sales ({money(med)})"
                 + (f", and {stake:.0f}% of their direct holding" if stake is not None else "") + f"; {plan}.",
                 [["Sale value", money(e["value"])], ["Shares", f"{e['shares']:,.0f}"],
-                 ["Median of other sales", money(med)], ["Times the median", f"{times:.1f}x"],
-                 ["Other sales compared", str(len(others))],
-                 ["Rank in saved sales", f"{place} of {len(others) + 1}"],
+                 ["Median of earlier sales", money(med)], ["Times the median", f"{times:.1f}x"],
+                 ["Earlier sales compared", str(len(others))],
+                 ["Percentile among earlier sales", f"bigger than {bigger_than:.0f}% of them"],
+                 ["Rank with the earlier sales", f"{place} of {len(others) + 1}"],
                  ["Share of direct holding sold", f"{stake:.1f}%" if stake is not None else "not reported"],
                  ["10b5-1 plan", {True: "yes", False: "no", None: "not stated"}[e["plan"]]]],
                 e["link"], level, why,
                 {"type": "sales", "this": e["value"], "median": med,
                  "others": sorted(({"date": o["date"].isoformat(), "value": o["value"], "owner": o["owner"]}
-                                   for o in mine if o is not e), key=lambda o: o["date"])},
+                                   for o in mine if o is not e and o["date"] < e["date"]), key=lambda o: o["date"])},
                 INSIDER_NOTE, docs=[e["accession"]]), calc))
     return found
 
