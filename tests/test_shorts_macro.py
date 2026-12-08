@@ -79,6 +79,14 @@ class Fred(unittest.TestCase):
         s = macro.summary([("2025-10-01", 300.0), ("2025-11-01", 301.0), ("2026-10-01", 330.0)])
         self.assertEqual((s["year_ago_date"], s["year_ago"]), ("2025-10-01", 300.0))
 
+    def test_missing_month_gives_no_year_ago_value(self):
+        s = macro.summary([("2025-09-01", 300.0), ("2025-11-01", 301.0), ("2026-09-01", 320.0), ("2026-10-01", 330.0)])
+        self.assertIsNone(s["year_ago"])
+
+    def test_daily_year_ago_is_the_nearest_day(self):
+        pts = [("2025-12-03", 1.0), ("2025-12-04", 2.0), ("2025-12-10", 3.0), ("2026-12-03", 4.0), ("2026-12-04", 5.0)]
+        self.assertEqual(macro.summary(pts)["year_ago_date"], "2025-12-04")
+
     def test_no_key_does_nothing(self):
         import os
         saved = os.environ.pop("FRED_API_KEY", None)

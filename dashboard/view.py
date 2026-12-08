@@ -1226,6 +1226,7 @@ CSS = r"""
   .etile { background:var(--card); border:1px solid var(--line); border-radius:var(--r-sm); padding:9px 12px; display:flex; flex-direction:column; gap:1px; }
   .etile span { font-size:11.5px; color:var(--dim); } .etile b { font:700 17px var(--head); font-variant-numeric:tabular-nums; } .etile small { font-size:11px; color:var(--dim); }
   .spark { width:100%; height:30px; margin-top:3px; }
+  .econ-note { font-size:11.5px; color:var(--dim); margin:6px 0 0; } .econ-note a { color:inherit; }
   .vcard.vwide { grid-column:1 / -1; }
   .co-deep { margin-top:auto; align-self:flex-start; background:none; border:1px solid var(--line2); color:var(--text); border-radius:7px; padding:5px 11px; font:600 12px var(--sans); cursor:pointer; }
   .co-deep:hover { background:var(--text); color:var(--bg); border-color:var(--text); }
@@ -1280,6 +1281,41 @@ CSS = r"""
 """
 
 JS = r"""
+  // ---- economy: FRED numbers are never saved, so the page asks the local server for fresh ones (server.py) ----
+  (function economy() {
+    const box = document.getElementById("econ");
+    if (!box || !location.protocol.startsWith("http")) return;   // opened as a plain file: keep the explanation
+    const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+    // monthly numbers (CPI, unemployment) are dated the 1st by FRED but cover the whole month: show just the month
+    const nice = (d, monthly) => new Date(d + "T12:00:00").toLocaleDateString("en-US", monthly ? { month: "short", year: "numeric" } : { month: "short", day: "numeric", year: "numeric" });
+    box.textContent = "Getting economy numbers from FRED...";
+    fetch("/api/economy", { cache: "no-store" }).then(r => r.json()).then(d => {
+      const notice = `<p class="econ-note">${esc(d.notice)} <a href="${esc(d.terms)}" target="_blank" rel="noopener">FRED API terms of use</a></p>`;
+      if (d.status === "no key") {
+        box.innerHTML = "Economy numbers are off: add <code>FRED_API_KEY=...</code> to <code>.env</code>, then start <code>--serve</code> again.";
+        return;
+      }
+      const tiles = Object.entries(d.series || {}).map(([sid, x]) => {
+        const sm = x.summary, vs = (x.points || []).map(p => p[1]);
+        if (!sm || vs.length < 2) return "";
+        const lo = Math.min(...vs), hi = Math.max(...vs);
+        const y = v => hi > lo ? 30 - (v - lo) / (hi - lo) * 26 : 17;   // a small line, top = highest
+        const line = vs.map((v, i) => (i ? "L" : "M") + (2 + i / (vs.length - 1) * 116).toFixed(1) + "," + y(v).toFixed(1)).join(" ");
+        const pct = x.unit === "%";
+        const pts = x.points, monthly = (new Date(pts[pts.length - 1][0]) - new Date(pts[pts.length - 2][0])) / 864e5 >= 28;
+        const chg = sm.year_ago == null ? "no value a year earlier" : pct ? (sm.value - sm.year_ago >= 0 ? "+" : "") + (sm.value - sm.year_ago).toFixed(2) + " pts"
+                  : (sm.value / sm.year_ago - 1 >= 0 ? "+" : "") + ((sm.value / sm.year_ago - 1) * 100).toFixed(1) + "%";
+        return `<div class="etile" title="${esc(x.name)} from FRED (${esc(sid)}), latest ${esc(sm.date)}; a year earlier: ${esc(sm.year_ago_date || "FRED has no value for that month")}. Shown next to: ${esc(x.sectors.join(", "))}">`
+             + `<span>${esc(x.name)}</span><b>${x.unit.startsWith("$") ? "$" : ""}${sm.value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${pct ? "%" : ""}</b>`
+             + `<small>${esc(chg)}${sm.year_ago == null ? "" : " vs a year ago"} · ${esc(nice(sm.date, monthly))}</small>`
+             + `<svg viewBox="0 0 120 34" class="spark" aria-hidden="true"><path d="${line}" fill="none" stroke="#6e7681" stroke-width="1.5"/></svg></div>`;
+      }).join("");
+      if (!tiles) { box.innerHTML = "FRED didn't answer just now; refresh the page in a minute to try again." + notice; return; }
+      box.className = "econ";
+      box.innerHTML = `<div class="econ-h">Economy, for context <span>(FRED, fetched just now and not saved; not a cause of any finding)</span></div>`
+                    + `<div class="etiles">${tiles}</div>` + notice;
+    }).catch(() => { box.textContent = "Couldn't reach the local server for economy numbers. Is --serve still running?"; });
+  })();
   // ---- findings: filters, "show all", tooltips, and sending the crawler to a finding's filings ----
   const FDOCS = __FDOCS__;
   // company deep-dive: copy the company's hidden panel into the overlay

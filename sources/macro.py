@@ -43,14 +43,20 @@ def observations(payload):
 
 
 def summary(points):
-    """Latest value and its change vs a year earlier: the observation closest to 365 days before, if one is
-    within 330-400 days (monthly series land on the same month a year back, daily ones on the nearest day)."""
+    """Latest value and its change vs a year earlier.
+    Monthly series (CPI, unemployment): only the same month a year before counts. If FRED has no value for
+    that month (October 2025 is missing from CPI), there's no year-ago value rather than a different month.
+    Daily series: the observation closest to 365 days before, within 330-400 days."""
     if not points:
         return None
     d, v = points[-1]
     gap = lambda p: (date.fromisoformat(d) - date.fromisoformat(p[0])).days
-    near = [p for p in points if 330 <= gap(p) <= 400]
-    then = min(near, key=lambda p: abs(gap(p) - 365)) if near else None
+    monthly = len(points) > 1 and gap(points[-2]) >= 28
+    if monthly:
+        then = next((p for p in points if p[0] == f"{int(d[:4]) - 1}{d[4:]}"), None)
+    else:
+        near = [p for p in points if 330 <= gap(p) <= 400]
+        then = min(near, key=lambda p: abs(gap(p) - 365)) if near else None
     return {"date": d, "value": v, "year_ago": then[1] if then else None, "year_ago_date": then[0] if then else None}
 
 
@@ -62,7 +68,9 @@ def fetch(say=print):
         return {"status": "no key", "series": {}}
     out = {"series": {}}
     got = 0
-    start = (date.today() - timedelta(days=430)).isoformat()
+    # 15 months back: enough that a monthly series still has the same month a year before its latest one
+    # (CPI comes out about 6 weeks after the month ends)
+    start = (date.today() - timedelta(days=460)).isoformat()
     for sid, name, unit, sectors in SERIES:
         try:
             # FRED's terms: series owned by someone else may be copyrighted ("Copyright" in the notes) and need
