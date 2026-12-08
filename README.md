@@ -159,7 +159,7 @@ on one scrolling page instead. The tabs, in order:
 
 <p align="center"><img src="docs/images/big-picture.jpg" alt="Big picture, across the market: revenue growth by sector, how the watched companies place among all large companies, insider buying and selling, and kinds of finding lately" width="900"></p>
 
-<p align="center"><img src="docs/images/colors.jpg" alt="The Colors picker: ten themes and seven highlight colours, here Ocean with a rose highlight" width="900"></p>
+<p align="center"><img src="docs/images/colors.jpg" alt="The Colors picker (an earlier version, with ten themes), here Ocean with a rose highlight" width="900"></p>
 
 <p align="center"><img src="docs/images/charts.jpg" alt="Insider trades by week for each sector, and each sector's operating margins against the middle of all large companies" width="900"></p>
 
@@ -174,9 +174,11 @@ on one scrolling page instead. The tabs, in order:
   panel, `/` jumps to the filings search box, `,` opens Settings, and `?` shows all the keys.
 - The open tab is in the address (`#filings`, `#big`), so the back button and bookmarks work, and the page
   reopens on the tab you had last.
-- **Colors** (top bar, or `T`): 10 themes (Microfiche, Midnight, Slate, Ocean, Forest, Plum, Oxblood, Espresso,
-  Graphite, Ink) and 7 highlight colours for the lit tab, focus rings and "new" badges. Hover to preview, or press
-  **Surprise me**. Buys stay teal, sales orange and high findings amber in every theme. Pop-out windows follow it.
+- **Colors** (top bar, or `T`): 30 themes in the spirit of code-editor themes, 22 dark (Microfiche, Night City,
+  Mocha, Vampire, Monolith, Campfire, Solar Dusk, Terminal, Contrast and more) and 8 light (Paper, Daylight, Latte,
+  Solar Day and more); 8 highlight colours for the lit tab, focus rings and "new" badges; and 16 spider colours for
+  the live crawl. Hover to preview, or press **Surprise me**. Buys stay teal, sales orange and high findings amber
+  in every theme, and every theme's text passes a contrast test. Pop-out windows follow it.
 - **Settings** has these groups:
   - **Tabs and layout**: tabs or one long page, which tab the page opens on, counts on the tabs, page width
     (normal, wide or full), and animations on or off.
@@ -329,7 +331,8 @@ python3 sec_crawler.py --public   # a copy for a public website, without FINRA o
 python3 schedule.py install       # on a Mac: run one check every day at 7:00 by itself (status / remove too)
 python3 -m findings               # print the findings from saved data, no internet needed
 python3 readme_numbers.py         # update the numbers in "What it found" from saved data
-python3 -m unittest discover tests -v   # run the tests (357 of them, all on made-up data)
+python3 publish.py --push         # put the public copy on GitHub Pages (docs/public-site.md)
+python3 -m unittest discover tests -v   # run the tests (367 of them, all on made-up data)
 ```
 
 **`--serve`** runs a small server that only this computer can reach. It hands out the dashboard, the economy
@@ -343,8 +346,12 @@ the economy box then just says to use `--serve`. Settings (pins, hidden sections
 
 **`--public`** builds `public/index.html` from the saved data, with no SEC requests. It's the same dashboard
 without FINRA data, FRED numbers or auto-refresh. Before saving, it checks for anything FINRA-specific and stops if
-it finds any. Nothing is online yet: [docs/public-site.md](docs/public-site.md) says what's left out and how to
-put it on Vercel.
+it finds any.
+
+**`publish.py`** puts that public copy online for free with GitHub Pages: it builds it, checks it again for
+anything private (a `.env` value, a personal email, a `/Users/` path, FINRA, FRED, the Run panel), and saves it
+on a separate `gh-pages` branch that holds only the page. `--push` sends it to GitHub.
+[docs/public-site.md](docs/public-site.md) has the one-time Pages switch, and Vercel as another option.
 
 **`readme_numbers.py`** rewrites only the counts at the top of "What it found" (between two hidden markers in this
 README), from the saved data. The example tables are picked by hand.
@@ -381,6 +388,7 @@ sec-crawler/
 ├── schedule.py                # run one check every day by itself (Mac)
 ├── notes.py                   # exports the Markdown notes
 ├── readme_numbers.py          # updates the counts in this README's "What it found"
+├── publish.py                 # puts the public copy on GitHub Pages (gh-pages branch)
 ├── envfile.py                 # loads private settings from .env
 ├── findings/                  # what stands out
 │   ├── rules.py               # insider and filing rules, how rare each finding is, the findings list
@@ -396,7 +404,7 @@ sec-crawler/
 │   ├── tabs.py                # one section on screen at a time, the tab strip and its counts
 │   ├── big_picture.py         # the Big picture tab: where to look first, and across the market
 │   ├── controls.py            # the Run button and panel (asks server.py to run a check)
-│   ├── themes.py              # colour themes and the Colors button
+│   ├── themes.py              # every colour choice: themes, highlights, spider colours
 │   ├── tape.py                # the insider tape
 │   ├── heatmap.py             # findings by week, per company
 │   ├── coverage.py            # what each source has saved

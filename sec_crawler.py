@@ -49,6 +49,7 @@ from findings import log as findings_log   # an append-only record of when findi
 from dashboard import view as findings_view   # draws them on the dashboard (dashboard/view.py)
 from dashboard import controls                     # the Run button and panel (dashboard/controls.py)
 from dashboard import big_picture                  # the Big picture tab (dashboard/big_picture.py)
+from dashboard import themes                       # colour themes and spider colours (dashboard/themes.py)
 from dashboard import settings as dashboard_settings   # the Settings drawer and pop-out windows (dashboard/settings.py)
 from dashboard import tape as tape_view, heatmap as heatmap_view, coverage as coverage_view, command_bar
 from dashboard.template import TEMPLATE   # the page itself (dashboard/template.py)
@@ -1478,6 +1479,8 @@ def write_dashboard(filings, companies, updating=False, public=False):
             .replace("__CMD_BTN__", command_bar.CMD_BTN)
             .replace("__CMD_HTML__", command_bar.CMD_HTML)
             .replace("__TAPE__", tape_html)
+            .replace("__SPIDER_COLORS__", themes.SPIDERS_JSON)   # the live crawl's colours (dashboard/themes.py)
+            .replace("__SPIDER_BAR__", themes.SPIDER_BAR)
             .replace("__BIG_PICTURE__", big_html)
             .replace("__COVERAGE__", coverage_html)
             .replace("__SETTINGS_HEAD__", dashboard_settings.HEAD_JS)

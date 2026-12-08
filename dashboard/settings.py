@@ -145,10 +145,7 @@ __THEMES_SETTINGS__
   <section class="set-grp"><h3>Live crawl</h3>
     {toggle("autoplay", "Start playing when the page opens")}
     {seg("speed", "Speed", [("0.5", "0.5x"), ("1", "1x"), ("2", "2x"), ("4", "4x")])}
-    {seg("colors", "Spider colours", [("lime", '<i class="swi" style="background:linear-gradient(90deg,#d7f542 60%,#ff5fa2 0)"></i>Lime'),
-                                      ("violet", '<i class="swi" style="background:linear-gradient(90deg,#b48cff 60%,#4de1ff 0)"></i>Violet'),
-                                      ("cyan", '<i class="swi" style="background:linear-gradient(90deg,#5ef0ff 60%,#ff6fd8 0)"></i>Cyan'),
-                                      ("ember", '<i class="swi" style="background:linear-gradient(90deg,#ff9d3c 60%,#ffe14d 0)"></i>Ember')])}
+    <p class="set-hint">Spider colours (16 of them) are under Colors.</p>
   </section>
 
   <section class="set-grp"><h3>Alerts</h3>
@@ -529,7 +526,8 @@ JS = r"""
     w.document.write('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + esc(title) + ' · Crawler</title><link rel="icon" type="image/svg+xml" href="' + (document.querySelector('link[rel=icon]') || {}).href + '"></head><body></body></html>');
     w.document.close();
     w.document.head.appendChild(w.document.importNode(document.querySelector("style"), true));
-    w.document.documentElement.style.cssText = document.documentElement.style.cssText;   // spider colours
+    w.document.documentElement.style.cssText = document.documentElement.style.cssText;   // theme and spider colours
+    w.document.documentElement.dataset.scheme = document.documentElement.dataset.scheme || "dark";
     return w;
   }
   // a window that floats above other apps (the browser's Document Picture-in-Picture). Chrome and Edge have it;
@@ -546,6 +544,7 @@ JS = r"""
       d.title = title + " · Crawler"; d.documentElement.lang = "en";
       d.head.appendChild(d.importNode(document.querySelector("style"), true));
       d.documentElement.style.cssText = document.documentElement.style.cssText;
+      d.documentElement.dataset.scheme = document.documentElement.dataset.scheme || "dark";
       return w;
     } catch (e) { return null; }   // refused (for example, no click just happened): the caller says so
   }

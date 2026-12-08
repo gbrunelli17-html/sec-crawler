@@ -320,10 +320,7 @@ __SETTINGS_CSS__
         <button id="sbPause">Pause</button>
         <button class="sp" data-s="0.5">0.5x</button><button class="sp on" data-s="1">1x</button><button class="sp" data-s="2">2x</button><button class="sp" data-s="4">4x</button>
         <button id="sbSkip">Next ›</button><button id="sbPop" title="Open the crawler in its own window" aria-label="Open the crawler in its own window">⧉</button><span class="live replay" id="sbLive" title="Replaying what the last check read from SEC.gov">Replay</span>
-        <button class="sw on" data-c="lime" title="Original lime + pink"><i style="background:linear-gradient(90deg,#d7f542 60%,#ff5fa2 0)"></i></button>
-        <button class="sw" data-c="violet" title="Electric violet"><i style="background:linear-gradient(90deg,#b48cff 60%,#4de1ff 0)"></i></button>
-        <button class="sw" data-c="cyan" title="Ice cyan"><i style="background:linear-gradient(90deg,#5ef0ff 60%,#ff6fd8 0)"></i></button>
-        <button class="sw" data-c="ember" title="Ember"><i style="background:linear-gradient(90deg,#ff9d3c 60%,#ffe14d 0)"></i></button>
+        __SPIDER_BAR__
       </div>
     </div>
     <div class="pop-note" id="popNote" hidden><span>The crawler is running in its own window.</span><button id="popBack">Bring it back</button></div>
@@ -459,12 +456,8 @@ __CMD_HTML__
   const rep = document.getElementById("rep");
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-  const COLORS = {
-    lime:   { leg: "#d7f542", tip: "#ff5fa2", glow: "rgba(215,245,66,.55)" },
-    violet: { leg: "#b48cff", tip: "#4de1ff", glow: "rgba(180,140,255,.55)" },
-    cyan:   { leg: "#5ef0ff", tip: "#ff6fd8", glow: "rgba(94,240,255,.5)" },
-    ember:  { leg: "#ff9d3c", tip: "#ffe14d", glow: "rgba(255,157,60,.5)" },
-  };
+  const COLORS = __SPIDER_COLORS__;   // every spider colour (dashboard/themes.py)
+  window.SPIDER_COLORS = COLORS;
   let C = COLORS.lime;
 
   let W = 0, H = 0, item = null, idx = -1, targets = [], scroll = 0, maxScroll = 0;

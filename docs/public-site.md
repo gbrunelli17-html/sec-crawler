@@ -1,7 +1,8 @@
-# Putting the dashboard online (Vercel)
+# Putting the dashboard online (free)
 
 The dashboard is one HTML file, so it can be hosted as a plain static page: no server, no database. This guide
-says what's ready, what's left out of the public copy and why, and the steps that need your own Vercel account.
+says what's ready, what's left out of the public copy and why, and the steps that need your own accounts.
+The free route is GitHub Pages, from the repo you already have. Vercel is described after it as another option.
 
 Nothing is online yet. Publishing is your call, made by you, from your account.
 
@@ -27,7 +28,8 @@ Before saving, the build looks for anything FINRA-specific (links to FINRA's fil
 interest labels). If it finds any, it stops and saves nothing. Filings that just *name* FINRA (it regulates
 brokers, so Robinhood's risk factors mention it) are fine: that's SEC filing text.
 
-`public/` and `.vercel/` are git-ignored, so the built page never goes into the repo.
+`public/` and `.vercel/` are git-ignored, so the built page never goes into the main branch; only `publish.py` puts
+a copy on the separate `gh-pages` branch.
 
 ## What the public page contains, source by source
 
@@ -39,7 +41,32 @@ brokers, so Robinhood's risk factors mention it) are fine: that's SEC filing tex
 | FINRA | nothing | personal use only |
 | FRED | nothing | see "Adding FRED later" below |
 
-## What you need to do (needs your accounts)
+## Free hosting with GitHub Pages (recommended)
+
+The repo is already public on GitHub, and GitHub Pages hosts a public repo's static page for free. No new
+account, no new tool.
+
+1. **Build, check and save the page** (no SEC requests; it publishes what the last check saved):
+
+   ```bash
+   python3 sec_crawler.py      # a fresh check first, if you want today's data
+   python3 publish.py          # builds public/index.html, checks it, saves it on the gh-pages branch
+   ```
+
+   `publish.py` stops and saves nothing if the page holds any value from `.env`, a personal email address, a
+   `/Users/...` path, FINRA data, the FRED box or the Run panel. The `gh-pages` branch holds only `index.html`
+   and an empty `.nojekyll` file: never the code, `data/` or `.env`. Your working folder isn't touched.
+
+2. **Send it to GitHub:** `python3 publish.py --push` (or `git push origin gh-pages`).
+
+3. **Switch Pages on, once:** on GitHub, open the repo's **Settings → Pages**, set **Source** to "Deploy from
+   a branch", pick **gh-pages** and **/ (root)**, and save. A minute later the site is at
+   `https://<your GitHub name>.github.io/sec-crawler/`.
+
+After that, `python3 publish.py --push` updates the site whenever you want. The page is about 9 MB; GitHub
+Pages allows sites up to 1 GB and files up to 100 MB.
+
+## Another option: Vercel
 
 1. **Make a Vercel account** at vercel.com (the free Hobby plan is enough for one static page). Vercel's Hobby
    plan is for non-commercial, personal projects.
@@ -60,7 +87,8 @@ GitHub secrets and no cloud copy of anything.
 ## Optional: update it every day
 
 Once the steps above work, the daily scheduled check (`python3 schedule.py install`) could also run the two
-deploy lines after each check. That needs a Vercel token saved on your Mac, so it's left for you to decide.
+deploy lines after each check (`python3 publish.py --push` for GitHub Pages; Vercel needs a token saved on
+your Mac). That publishes without you looking first, so it's left for you to decide.
 
 (Running the whole crawler in the cloud, for example on GitHub Actions, would need your SEC contact as a cloud
 secret, and the SEC caches, Form 4 history and news would start from zero there. Running from your Mac keeps it
