@@ -8,7 +8,7 @@
   <img src="https://img.shields.io/badge/Python-2BB3A3?style=for-the-badge&logo=python&logoColor=white" alt="Python">
   <img src="https://img.shields.io/badge/requests-2BB3A3?style=for-the-badge" alt="requests">
   <img src="https://img.shields.io/badge/HTML%20%2B%20JavaScript-2BB3A3?style=for-the-badge&logo=javascript&logoColor=white" alt="HTML + JavaScript">
-  <img src="https://img.shields.io/badge/status-in%20progress-D7F542?style=for-the-badge" alt="status: in progress">
+  <img src="docs/images/status-in-progress.svg" alt="status: in progress">
   <a href="https://www.sec.gov/search-filings/edgar-application-programming-interfaces"><img src="https://img.shields.io/badge/data-SEC%20EDGAR-D7F542?style=for-the-badge" alt="data: SEC EDGAR"></a>
 </p>
 
