@@ -596,6 +596,28 @@ def scan_company_text(keep, all_filings, known):
                 print(f"  couldn't read {f['ticker']} 8-K press release {f['accession']}: {e}")
 
 
+def check_summary(stats, filings, checked, failed):
+    """A few plain lines for the end of a check: how much was asked of the SEC, and what's still waiting."""
+    plural = lambda n, word: f"{n} {word}{'' if n == 1 else 's'}"
+    not_read = sum(1 for f in filings if not f.get("read"))
+    retry = sum(1 for f in filings if f.get("doc_status") == "failed" and f.get("doc_fails", 0) < DOC_MAX_TRIES)
+    gave_up = sum(1 for f in filings if f.get("doc_status") == "failed" and f.get("doc_fails", 0) >= DOC_MAX_TRIES)
+    lines = [f"Check summary: {checked} companies checked, {plural(stats['requests'], 'SEC request')}, "
+             f"{plural(stats['documents'], 'document')} read, {plural(stats['retries'], 'retry').replace('retrys', 'retries')}, "
+             f"{stats['failures']} failed."]
+    waiting = []
+    if failed:
+        waiting.append(f"{plural(len(failed), 'company')} couldn't be checked ({', '.join(failed)})".replace("companys", "companies"))
+    if not_read:
+        waiting.append(f"{plural(not_read, 'filing')} not read yet")
+    if retry:
+        waiting.append(f"{plural(retry, 'document')} to try again next check")
+    if gave_up:
+        waiting.append(f"{plural(gave_up, 'document')} given up on after {DOC_MAX_TRIES} tries")
+    lines.append("Waiting: " + "; ".join(waiting) + "." if waiting else "Nothing waiting.")
+    return "\n".join(lines)
+
+
 def pick_filings(filings, since):
     """Which of a company's filings (newest first, as the SEC lists them) this check reads.
     The latest few of each form, as always (the cap only trims the often huge pile of Form 4s), PLUS every watched
@@ -719,7 +741,9 @@ def run_check(ciks):
     # the day each company's last check went through completely: everything filed since then is read this time
     last_ok = {t: (c or {}).get("last_ok") for t, c in companies.items()}
 
-    new = []
+    new, failed, checked = [], [], 0
+    for key in STATS:   # count this check only (--loop runs many checks in one go)
+        STATS[key] = 0
     for n, (ticker, cik) in enumerate(ciks.items(), 1):
         print(f"  [{n}/{len(ciks)}] {ticker}", end="\r", flush=True)
         DOC_CACHE.clear()   # the previous company's documents aren't needed any more
@@ -786,9 +810,13 @@ def run_check(ciks):
                 info["last_ok"] = date.today().isoformat()   # nothing left behind: next time, start from today
         except SecRefused as e:   # the SEC said no: stop asking it for anything else in this check
             print(f"Stopped the SEC part at {ticker}: {e}")
+            failed += list(ciks)[n - 1:]   # this company and every one after it weren't checked
             break
         except requests.RequestException as e:
             print(f"Error checking {ticker}: {e}")
+            failed.append(ticker)
+        else:
+            checked += 1
 
     print(" " * 40, end="\r")   # clear the progress counter
     DOC_CACHE.clear()   # free the last company's documents
@@ -856,6 +884,7 @@ def run_check(ciks):
             print(f"NEW: {f['ticker']} filed a {f['form']} on {f['date']}: {summary(f)}\n     {f['link']}")
     else:
         print(time.strftime("%H:%M") + " no new filings")
+    print(check_summary(STATS, filings, checked, failed))   # SEC requests here include the frames step
 
 
 # ---------------- formatting ----------------
