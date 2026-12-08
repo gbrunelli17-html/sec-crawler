@@ -65,13 +65,17 @@ SECTORS = {
 }
 TICKERS = [t for group in SECTORS.values() for t in group]
 SECTOR_OF = {t: name for name, group in SECTORS.items() for t in group}
-FORMS = {"10-K", "10-Q", "8-K", "4", "144"}        # filing types you care about (144 = notice of a planned sale)
+FORMS = {"10-K", "10-Q", "8-K", "4", "144", "13G", "13D"}   # filing types you care about (144 = notice of a planned
+# sale; 13G / 13D = someone owning 5%+ of the company)
+# the SEC calls them "SCHEDULE 13G" and "SCHEDULE 13G/A" (an amendment); both are saved as "13G" with an "amend" flag
+SCHEDULES = {"SCHEDULE 13G": "13G", "SCHEDULE 13G/A": "13G", "SCHEDULE 13D": "13D", "SCHEDULE 13D/A": "13D"}
 # The SEC requires a real name + email with every request. It lives in .env (kept out of git) as
 #   SEC_USER_AGENT=Your Name you@example.com
 USER_AGENT = os.environ.get("SEC_USER_AGENT", "").strip()
 CHECK_EVERY_MINUTES = 5
 KEEP_PER_COMPANY = 15                               # recent filings to keep per company (lower = faster runs)
 KEEP_144 = 10                                       # recent Form 144s (planned sales) to keep per company
+KEEP_13 = 12                                        # recent 13G / 13D filings (5%+ owners) to keep per company
 # -----------------------------
 
 HERE = Path(__file__).parent
@@ -85,7 +89,7 @@ NEWS_BUDGET_MIN = 12                     # most minutes one check spends on news
 HEADERS = {"User-Agent": USER_AGENT}
 
 FORM_NAMES = {"10-K": "Annual report", "10-Q": "Quarterly report", "8-K": "Major event", "4": "Insider trade",
-              "144": "Planned sale"}
+              "144": "Planned sale", "13G": "5%+ owner", "13D": "5%+ owner (13D)"}
 
 # 8-K items in plain English. True = worth a closer look.
 ITEMS_8K = {
@@ -175,15 +179,20 @@ def company_info(ticker, cik):
         form = rec["form"][i]
         if form in ("10-K", "10-Q") and last_report is None and col("reportDate", i):
             last_report = (form, col("reportDate", i))
+        amend = form.endswith("/A")
+        form = SCHEDULES.get(form, form)
         if form not in FORMS:
             continue
         acc, doc = rec["accessionNumber"][i], rec["primaryDocument"][i]
+        # a bank's own list also holds the 13Gs IT filed about stakes in other companies; those start with its own CIK
+        if form in ("13G", "13D") and acc.split("-")[0] == cik.zfill(10):
+            continue
         folder = f"https://www.sec.gov/Archives/edgar/data/{int(cik)}/{acc.replace('-', '')}"
         filings.append({
             "ticker": ticker, "company": data["name"], "form": form,
             "date": rec["filingDate"][i], "period": col("reportDate", i),
             "accession": acc, "link": f"{folder}/{doc}", "folder": folder,
-            "doc": doc, "items": col("items", i), "new": False,
+            "doc": doc, "items": col("items", i), "new": False, **({"amend": amend} if form in ("13G", "13D") else {}),
         })
     info = {
         "ticker": ticker, "name": data["name"], "cik": cik,
@@ -266,6 +275,43 @@ def read_form144(f):
         "plan_dates": [d for d in (mdy_to_iso(p.text or "") for p in root.iter("planAdoptionDate")) if d],
         "sold_3m": [s for s in sold if s["date"]],
     }
+
+
+def read_schedule13(f):
+    """A Schedule 13G or 13D: someone owning more than 5% of a class of the company's shares. 13G is the short form for
+    owners who certify they're passive (index funds, most banks); 13D is the longer one for everyone else.
+    Only the newer XML versions (from 2025 on) can be read; older ones are HTML and are left out."""
+    if not f["doc"].endswith(".xml"):
+        return {"unreadable": "older filing, not in the SEC's structured format"}
+    root = ET.fromstring(get(f"{f['folder']}/{f['doc'].split('/')[-1]}").content)
+    for el in root.iter():   # drop the XML namespaces so the paths below stay short
+        el.tag = el.tag.split("}")[-1]
+    txt = lambda node, *paths: next(((node.findtext(p) or "").strip() for p in paths if (node.findtext(p) or "").strip()), "")
+    num = lambda s: float(s.replace(",", "")) if s else None
+    issuer = txt(root, ".//issuerInfo/issuerCik", ".//issuerInfo/issuerCIK").lstrip("0")
+    if issuer and issuer != f["cik"].lstrip("0"):
+        # filed by this company about its stake in a different one (a bank's own holdings, a fund it runs)
+        return {"other_issuer": txt(root, ".//issuerInfo/issuerName")}
+    people = []
+    # 13G lists each owner in a coverPageHeaderReportingPersonDetails block, 13D in reportingPersonInfo
+    for p in list(root.iter("coverPageHeaderReportingPersonDetails")) + list(root.iter("reportingPersonInfo")):
+        people.append({"name": txt(p, "reportingPersonName"),
+                       "shares": num(txt(p, "reportingPersonBeneficiallyOwnedAggregateNumberOfShares", "aggregateAmountOwned")),
+                       "pct": num(txt(p, "classPercent", "percentOfClass"))})
+    people = [p for p in people if p["name"] and p["pct"] is not None]
+    return {"owners": people, "class": txt(root, ".//coverPageHeader/securitiesClassTitle"),
+            "event_date": mdy_to_iso(txt(root, ".//eventDateRequiresFilingThisStatement", ".//dateOfEvent")),
+            "amend": f.get("amend", False)}
+
+
+def shares_text(p):
+    return f"{p['shares']:,.0f}" if p["shares"] else "—"
+
+
+def main_owner(stake):
+    """A filing often lists the parent and its funds or affiliates; the one with the largest share speaks for it."""
+    owners = (stake or {}).get("owners") or []
+    return max(owners, key=lambda p: p["pct"]) if owners else None
 
 
 def read_form4(f):
@@ -487,7 +533,8 @@ def check(ciks):
             # always keep the latest reports and 8-Ks; the limit only trims the (often huge) pile of Form 4s
             keep = ([f for f in filings if f["form"] in ("10-Q", "10-K")][:2] + [f for f in filings if f["form"] == "8-K"][:6]
                     + [f for f in filings if f["form"] == "4"][:KEEP_PER_COMPANY]
-                    + [f for f in filings if f["form"] == "144"][:KEEP_144])
+                    + [f for f in filings if f["form"] == "144"][:KEEP_144]
+                    + [f for f in filings if f["form"] in ("13G", "13D")][:KEEP_13])
             keep.sort(key=lambda f: f["date"], reverse=True)
             for f in keep:
                 f["cik"] = cik
@@ -505,6 +552,8 @@ def check(ciks):
                         f["insider"] = read_form4(f); f["f4v"] = F4_VERSION
                     elif f["form"] == "144":
                         f["planned"] = read_form144(f)
+                    elif f["form"] in ("13G", "13D"):
+                        f["stake"] = read_schedule13(f)
                     f["read"] = True
                     fetch_document(f)
                 except Exception as e:  # keep going; it'll show "Not read yet" and retry next check
@@ -612,7 +661,7 @@ def insider_totals(ins):
 
 
 def summary(f):
-    if not f.get("read") and f["form"] in ("10-Q", "10-K", "4", "144"):
+    if not f.get("read") and f["form"] in ("10-Q", "10-K", "4", "144", "13G", "13D"):
         return "Not read yet"
     if f["form"] in ("10-Q", "10-K"):
         nums = f.get("numbers") or []
@@ -635,6 +684,17 @@ def summary(f):
             return f"{who} bought {bsh:,.0f} shares for {money(buys)}"
         kinds = sorted({t["label"] for t in ins["txs"]}) or ["No stock traded (options only)"]
         return f"{who}: {', '.join(kinds).lower()}"
+    if f["form"] in ("13G", "13D") and f.get("stake"):
+        st = f["stake"]
+        if st.get("other_issuer"):
+            return f"Not about {f['ticker']}: {f['ticker']} reporting its stake in {st['other_issuer'].title()}"
+        if st.get("unreadable"):
+            return "Older format, not read"
+        top = main_owner(st)
+        if not top:
+            return "No owner listed"
+        when = f" as of {nice_date(st['event_date'])}" if st["event_date"] else ""
+        return f"{top['name']} {'reports' if st['amend'] else 'newly reports'} {top['pct']:g}% of the {st['class'] or 'shares'}{when}"
     if f["form"] == "144" and f.get("planned"):
         p = f["planned"]
         who = p["seller"].title() + (f" ({p['relationship']})" if p["relationship"] else "")
@@ -707,6 +767,19 @@ def detail_html(f):
         table = (f'<table><thead><tr><th>Date</th><th>Type</th><th>Shares</th><th>Price</th><th>Value</th></tr></thead>'
                  f'<tbody>{rows}</tbody></table>') if rows else '<p class="muted">No common stock traded (options or derivatives only).</p>'
         return f'<p class="who">{who}</p>{table}'
+    if f["form"] in ("13G", "13D"):
+        st = f.get("stake") or {}
+        if not f.get("read"):
+            return '<p class="muted">Not read yet. It\'ll try again next check.</p>'
+        if st.get("other_issuer") or st.get("unreadable") or not st.get("owners"):
+            return f'<p class="muted">{e(summary(f))}.</p>'
+        rows = "".join(f'<tr><td>{e(p["name"])}</td><td>{shares_text(p)}</td>'
+                       f'<td>{p["pct"]:g}%</td></tr>' for p in st["owners"])
+        what = ("A 13D is the longer form, for 5%+ owners who don't certify that they are passive investors."
+                if f["form"] == "13D" else "A 13G is the short form for 5%+ owners who certify that they are passive investors.")
+        return (f'<table><thead><tr><th>Owner</th><th>Shares</th><th>Of the class</th></tr></thead><tbody>{rows}</tbody></table>'
+                f'<p class="muted small">{e(what)} {"This one updates an earlier filing." if st["amend"] else "This is the first filing, not an update."} '
+                f'Class: {e(st["class"] or "not given")}. As of {e(nice_date(st["event_date"]) or "a date not given")}.</p>')
     if f["form"] == "144":
         if not f.get("planned"):
             return '<p class="muted">Not read yet. It\'ll try again next check.</p>'

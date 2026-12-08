@@ -29,6 +29,8 @@ RULE_TITLES = {
     "insider_cluster": "Insider buying cluster",
     "large_sale": "Unusually large insider sale",
     "planned_sale": "Planned insider sale (Form 144)",
+    "activist_stake": "Schedule 13D (5%+ owner)",
+    "stake_change": "5%+ owner change (13G)",
     "revenue_profit_split": "Revenue and profit split",
     "sector_outlier": "Revenue growth vs its sector",
     "8k_near_insider_trades": "Flagged 8-K near insider trades",

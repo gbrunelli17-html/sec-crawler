@@ -32,6 +32,11 @@ SALE_MEDIUM_X, SALE_HIGH_X = 10, 25          # sale size vs the median of the co
 PLANNED_WINDOW = 14     # days after a Form 144's planned date that its Form 4 sale can still match
 PLANNED_RECENT = 30     # only notices filed in the last month become findings
 PLANNED_BIG = 10_000_000   # with too few saved sales to compare, only notices this big are findings
+STAKE_RECENT = 120      # 13G / 13D filings from roughly the last four months become findings
+STAKE_MOVE, STAKE_BIG_MOVE = 1.0, 2.0   # percentage points a 5%+ owner's stake must move (low / medium)
+HOLDER_WIDE = 10        # the same owner doing the same thing at this many watched companies at once is a
+                        # change on their side (a reorganization, an index rebalance), not about any one company
+HOLDER_WIDE_DAYS = 30
                                              # (5x/10x flagged 41 sales: executives' big sales are routinely 5x the small ones)
 SPLIT_MIN_MOVE = 5                 # revenue and profit must each move at least this many % to count
 SPLIT_MEDIUM_GAP, SPLIT_HIGH_GAP = 20, 50    # percentage points between the revenue and profit moves
@@ -190,6 +195,104 @@ def planned_sales(filings, sector_of, today=None):
             "A Form 144 is filed before a sale and says what the seller expects; the sale may be smaller, later, or not "
             "happen. Saved Form 4s are capped per company, so a matching sale could be missing for that reason.",
             docs=[p["accession"]]))
+    return found
+
+
+def owner_key(name):
+    """'The Vanguard Group, Inc.' and 'THE VANGUARD GROUP INC' are the same owner."""
+    return re.sub(r"[^a-z0-9]", "", name.lower().replace("inc", "").replace("llc", ""))
+
+
+def stake_filings(filings):
+    """Readable 13G / 13D filings about the watched company itself (not a bank's stakes in others), oldest first,
+    each with its main owner: a filing often lists a parent and its funds, and the largest share speaks for it."""
+    out = []
+    for f in filings:
+        st = f.get("stake") if f["form"] in ("13G", "13D") else None
+        if not st or st.get("other_issuer") or st.get("unreadable") or not st.get("owners"):
+            continue
+        top = max(st["owners"], key=lambda p: p["pct"])
+        day = to_date(st["event_date"]) or to_date(f["date"])
+        out.append({"f": f, "st": st, "owner": top, "day": day, "key": (f["ticker"], owner_key(top["name"]))})
+    return sorted(out, key=lambda r: (r["day"], r["f"]["date"]))
+
+
+def ownership_events(filings, today=None):
+    """What each recent 13G / 13D says, compared with the same owner's previous saved filing on that company:
+    '13d' (any 13D), 'new' (first 13G: they crossed 5%), 'move' (stake up or down STAKE_MOVE+ points),
+    'exit' (an update reporting under 5%). Owner-wide changes (HOLDER_WIDE+ companies at once) are set aside."""
+    today = today or date.today()
+    last, events = {}, []
+    for r in stake_filings(filings):
+        prev = last.get(r["key"])
+        last[r["key"]] = r
+        if (today - to_date(r["f"]["date"])).days > STAKE_RECENT:
+            continue
+        pct = r["owner"]["pct"]
+        if r["f"]["form"] == "13D":
+            events.append({**r, "kind": "13d", "prev": prev})
+        elif not r["st"]["amend"]:
+            events.append({**r, "kind": "new", "prev": prev})
+        elif prev and abs(pct - prev["owner"]["pct"]) >= STAKE_MOVE:
+            events.append({**r, "kind": "move", "prev": prev})
+        elif pct < 5:
+            events.append({**r, "kind": "exit", "prev": prev})
+    # the same owner, the same kind of change, at many companies within a month: that's about the owner
+    wide = set()
+    for ev in events:
+        same = {o["f"]["ticker"] for o in events if o["key"][1] == ev["key"][1] and o["kind"] == ev["kind"]
+                and abs((o["day"] - ev["day"]).days) <= HOLDER_WIDE_DAYS}
+        if len(same) >= HOLDER_WIDE:
+            wide.add((ev["key"][1], ev["kind"]))
+    kept = [ev for ev in events if (ev["key"][1], ev["kind"]) not in wide]
+    return kept, sorted(wide)
+
+
+def ownership_findings(filings, sector_of, today=None):
+    """5%+ owners (Schedule 13G / 13D): a 13D, a new 5%+ owner, a stake that moved, or an owner going under 5%."""
+    found = []
+    events, _ = ownership_events(filings, today)
+    for ev in events:
+        f, st, o, prev = ev["f"], ev["st"], ev["owner"], ev["prev"]
+        t, pct = f["ticker"], o["pct"]
+        cls = re.sub(r",?\s*\$[\d.]+ par value.*$", "", st["class"] or "shares", flags=re.I)
+        as_of = f" as of {ev['day'].isoformat()}"
+        before = prev["owner"]["pct"] if prev else None
+        if ev["kind"] == "13d":
+            rule, rule_text = "activist_stake", "a Schedule 13D: the longer form for 5%+ owners who don't certify they are passive"
+            if pct < 5:
+                level, why = "low", "low: a 13D update reporting under 5% (the owner is near or past the end of the 5%+ stake)"
+            elif st["amend"]:
+                level, why = "medium", "medium: an update to a 13D (an original 13D = high)"
+            else:
+                level, why = "high", "high: a first 13D (updates = medium)"
+            text = (f"{o['name']} filed a {'Schedule 13D update' if st['amend'] else 'Schedule 13D'} on {t}: "
+                    f"{pct:g}% of the {cls}{as_of}. A 13D is the longer form for 5%+ owners who don't certify that "
+                    f"they are passive investors.")
+        else:
+            rule, rule_text = "stake_change", "a 5%+ owner (Schedule 13G) newly over 5%, moving 1+ points, or going under 5%"
+            if ev["kind"] == "new":
+                level, why = "low", "low: a first 13G (the owner newly reports 5% or more)"
+                text = f"{o['name']} newly reports owning {pct:g}% of {t}'s {cls}{as_of} (a first Schedule 13G)."
+            elif ev["kind"] == "move":
+                move = pct - before
+                level = "medium" if abs(move) >= STAKE_BIG_MOVE else "low"
+                why = f"{level}: the stake moved {abs(move):.1f} points ({STAKE_BIG_MOVE:g}+ = medium, {STAKE_MOVE:g}+ = low)"
+                text = (f"{o['name']}'s stake in {t} went from {before:g}% to {pct:g}% of the {cls}{as_of} "
+                        f"({'up' if move > 0 else 'down'} {abs(move):.1f} points).")
+            else:
+                level, why = "low", "low: an update reporting under 5%"
+                text = (f"{o['name']} reports {pct:g}% of {t}'s {cls}{as_of}"
+                        + (f", down from {before:g}%" if before is not None else "") + ", under the 5% line.")
+        found.append(make(
+            rule, rule_text, t, sector_of, f["date"], text,
+            [["Owner", o["name"]], ["Share of the class", f"{pct:g}%"],
+             ["Previous saved filing", f"{before:g}%" if before is not None else "none saved"],
+             ["Shares", f"{o['shares']:,.0f}" if o["shares"] else "not given"],
+             ["Form", f["form"] + (" (update)" if st["amend"] else "")], ["As of", ev["day"].isoformat()]],
+            f["link"], level, why, {"type": "none"},
+            "Only filings in the SEC's newer structured format (2025 on) are read, and up to 12 per company are saved, "
+            "so an owner's earlier filings can be missing.", docs=[f["accession"]]))
     return found
 
 
@@ -561,6 +664,7 @@ def build_findings(filings, sector_of, flagged_items, companies=None, news=None,
     rules = [("insider cluster", lambda: insider_clusters(filings, sector_of)),
              ("large sale", lambda: large_sales(filings, sector_of)),
              ("planned sale", lambda: planned_sales(filings, sector_of)),
+             ("5%+ owners", lambda: ownership_findings(filings, sector_of)),
              ("revenue vs profit", lambda: revenue_profit_split(filings, sector_of)),
              ("sector outlier", lambda: sector_outliers(filings, sector_of, stats)),
              ("8-K near insider trades", lambda: insider_trades_near_8k(filings, sector_of, flagged_items)),
