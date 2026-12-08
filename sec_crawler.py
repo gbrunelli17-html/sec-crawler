@@ -19,6 +19,7 @@ Setup:
 Run:
   python sec_crawler.py            # check once and open the dashboard
   python sec_crawler.py --loop     # keep checking; dashboard refreshes itself
+  python sec_crawler.py --news     # only fill in news from GDELT (no SEC requests), up to an hour
   python sec_crawler.py --serve    # show the saved dashboard at http://127.0.0.1:8000 with fresh FRED economy numbers
                                    # (add --loop to keep checking too). Ctrl+C stops it.
 The first run takes a minute or two because it reads every recent filing.
@@ -1415,6 +1416,24 @@ def serve():
     except KeyboardInterrupt:
         print("\nStopped. The economy numbers were only in memory, so nothing about them was saved.")
 
+
+def news_only():
+    """--news: only fill in news from GDELT (no SEC requests), for up to an hour, then save. Ctrl+C saves too."""
+    news = load_news()
+    print("Filling in news from GDELT (one request every 10 seconds; it often asks to slow down)...")
+    try:
+        done, failed = news_source.refresh(news, TICKERS, budget_minutes=60)
+        print(f"News: {done} companies updated" + (f", {failed} couldn't be fetched" if failed else "") + ".")
+    except KeyboardInterrupt:
+        print("\nStopped; saving what was fetched.")
+    NEWS_FILE.write_text(json.dumps(news, indent=1))
+    have = sum(1 for t in TICKERS if news.get(t, {}).get("status") == "ok")
+    print(f"{have} of {len(TICKERS)} companies have news now. Rebuild the page with python3 sec_crawler.py --serve.")
+
+
+if __name__ == "__main__" and "--news" in sys.argv:
+    news_only()
+    sys.exit()
 
 if __name__ == "__main__" and "--serve" in sys.argv:
     serve()

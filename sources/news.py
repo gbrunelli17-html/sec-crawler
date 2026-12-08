@@ -173,6 +173,10 @@ def news_findings(news, sector_of, make):
 
 # ---------------- downloading (the only part that uses the internet) ----------------
 
+class Refused(RuntimeError):
+    """GDELT said "too many requests" even after waiting: it's turning us away for now."""
+
+
 def fetch(ticker, say=print):
     """One request for a company's last DAYS days of articles. Returns the raw list, or raises after BACKOFF."""
     params = {"query": query(ticker), "mode": "artlist", "format": "json", "maxrecords": 250,
@@ -181,14 +185,17 @@ def fetch(ticker, say=print):
         r = requests.get(URL, params=params, headers=HEADERS, timeout=40)
         if r.status_code == 429:
             if wait is None:
-                raise RuntimeError("GDELT kept refusing (HTTP 429, too many requests)")
+                raise Refused("GDELT kept refusing (HTTP 429, too many requests)")
             say(f"  GDELT asked to slow down; waiting {wait}s")
             time.sleep(wait)
             continue
         r.raise_for_status()
         if not r.text.strip():
             return []   # GDELT answers a search with no results with an empty page
-        return r.json().get("articles", [])
+        try:
+            return r.json().get("articles", [])
+        except ValueError:   # GDELT explains some problems (like a search it won't run) in plain text
+            raise RuntimeError("GDELT answered with text instead of data: " + " ".join(r.text.split())[:150])
     return []
 
 
@@ -199,7 +206,10 @@ def refresh(news, tickers, budget_minutes=15, say=print):
     stale = [t for t in tickers if t in TERMS and (
         not news.get(t, {}).get("fetched") or
         now - datetime.fromisoformat(news[t]["fetched"]) > timedelta(hours=REFRESH_HOURS))]
-    stale.sort(key=lambda t: news.get(t, {}).get("fetched", ""))
+    # never-tried companies first, then the ones tried longest ago. Sorting by the last try (not the last success)
+    # sends a company that just failed to the back, so one search that keeps failing can't block the others.
+    last_try = lambda t: max(news.get(t, {}).get("fetched", ""), news.get(t, {}).get("tried", ""))
+    stale.sort(key=last_try)
     start, done, failed = time.time(), 0, 0
     for i, t in enumerate(stale):
         if time.time() - start > budget_minutes * 60:
@@ -220,7 +230,7 @@ def refresh(news, tickers, budget_minutes=15, say=print):
             news[t] = {**old, "status": old.get("status", "not fetched"), "error": str(e)[:200],
                        "tried": now.isoformat()}
             say(f"  news for {t} not fetched: {str(e)[:120]}")
-            if done == 0:   # the very first company was refused after every backoff: GDELT is blocking us for now
+            if isinstance(e, Refused):   # refused after every backoff: GDELT is turning us away for now
                 say("  news: GDELT is refusing requests right now; stopping news for this run")
                 break
     return done, failed

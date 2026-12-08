@@ -262,6 +262,7 @@ python3 sec_crawler.py            # check once, then open the dashboard
 python3 sec_crawler.py --loop     # keep checking every 5 minutes; the open page refreshes itself
 python3 sec_crawler.py --serve    # open the saved dashboard at http://127.0.0.1:8000 with fresh economy numbers
 python3 sec_crawler.py --serve --loop   # the same, and keep checking for new filings
+python3 sec_crawler.py --news     # only fill in news from GDELT (no SEC requests), for up to an hour
 python3 -m findings               # print the findings from saved data, no internet needed
 python3 -m unittest discover tests -v   # run the tests
 ```

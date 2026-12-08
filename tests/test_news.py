@@ -92,5 +92,41 @@ class Spike(unittest.TestCase):
         self.assertIn(["Headline words", "lawsuit 1, recall 1"], f["numbers"])
 
 
+class RefreshOrder(unittest.TestCase):
+    """Which companies get asked about, and when news stops for a check (no internet: fetch is replaced)."""
+
+    def run_refresh(self, saved, answers):
+        from unittest import mock
+        asked = []
+
+        def fake_fetch(t, say):
+            asked.append(t)
+            result = answers.get(t, [])
+            if isinstance(result, Exception):
+                raise result
+            return result
+        with mock.patch.object(ns, "fetch", fake_fetch), mock.patch.object(ns, "WAIT", 0):
+            ns.refresh(saved, ["AAPL", "AMD", "MSFT"], say=lambda *_: None)
+        return asked
+
+    def test_a_company_that_just_failed_goes_last(self):
+        saved = {"AMD": {"status": "not fetched", "tried": "2099-01-01T00:00:00+00:00"}}
+        self.assertEqual(self.run_refresh(saved, {})[-1], "AMD")
+
+    def test_one_failing_search_does_not_stop_the_others(self):
+        asked = self.run_refresh({}, {"AAPL": RuntimeError("GDELT answered with text instead of data: too short")})
+        self.assertEqual(asked, ["AAPL", "AMD", "MSFT"])
+
+    def test_being_refused_stops_news_for_this_check(self):
+        asked = self.run_refresh({}, {"AAPL": ns.Refused("GDELT kept refusing")})
+        self.assertEqual(asked, ["AAPL"])
+
+    def test_failure_keeps_the_reason_and_never_says_no_news(self):
+        saved = {}
+        self.run_refresh(saved, {"AAPL": RuntimeError("GDELT answered with text instead of data: too short")})
+        self.assertEqual(saved["AAPL"]["status"], "not fetched")
+        self.assertIn("too short", saved["AAPL"]["error"])
+
+
 if __name__ == "__main__":
     unittest.main()
