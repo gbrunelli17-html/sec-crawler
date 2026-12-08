@@ -1,0 +1,230 @@
+<p align="center"><img src="icon.svg" width="120" alt="SEC Crawler icon: a spider reading a filing"></p>
+
+<h1 align="center">SEC Crawler</h1>
+
+<p align="center">What stands out in what big companies file with the SEC? A crawler that reads the real filings to find out.</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Python-2BB3A3?style=for-the-badge&logo=python&logoColor=white" alt="Python">
+  <img src="https://img.shields.io/badge/requests-2BB3A3?style=for-the-badge" alt="requests">
+  <img src="https://img.shields.io/badge/HTML%20%2B%20JavaScript-2BB3A3?style=for-the-badge&logo=javascript&logoColor=white" alt="HTML + JavaScript">
+  <img src="https://img.shields.io/badge/status-in%20progress-D7F542?style=for-the-badge" alt="status: in progress">
+  <a href="https://www.sec.gov/search-filings/edgar-application-programming-interfaces"><img src="https://img.shields.io/badge/data-SEC%20EDGAR-D7F542?style=for-the-badge" alt="data: SEC EDGAR"></a>
+</p>
+
+<p align="center"><img src="docs/images/dashboard.jpg" alt="The dashboard: 124 findings across 61 companies" width="900"></p>
+
+## Table of Contents
+
+- [The question](#the-question)
+- [Data](#data)
+- [How it works](#how-it-works)
+- [The dashboard](#the-dashboard)
+- [Progress](#progress)
+- [What it found](#what-it-found)
+- [Project structure](#project-structure)
+- [How to run it](#how-to-run-it)
+- [About me](#about-me)
+
+## The question
+
+**When a big company files something with the SEC, what in it actually stands out?**
+
+Public companies have to tell the SEC about a lot of things:
+- **10-Q / 10-K**: quarterly and annual reports, with the company's numbers.
+- **8-K**: news, like earnings, an executive leaving, or a deal.
+- **Form 4**: an insider (an executive, director or big owner) buying or selling the company's stock.
+
+That's thousands of filings, and most of them are routine. I wanted a tool that watches 61 big companies across 11
+sectors, reads every new filing, and points out the few that look unusual, with the numbers to back it up.
+
+The crawler says what happened. It doesn't give buy or sell advice, predict prices, or claim one thing caused another.
+
+## Data
+
+All of it is free, public and official:
+
+| Source | What it gives |
+| --- | --- |
+| [SEC EDGAR](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) | every filing, plus each company's reported numbers (XBRL) quarter by quarter |
+| The filings themselves on SEC.gov | the actual documents the crawler reads, line by line |
+| [FINRA](https://www.finra.org/finra-data/browse-catalog/short-sale-volume-data) | daily off-exchange **short volume**. This is not short interest |
+| [GDELT](https://www.gdeltproject.org/) | how much news there is about each company. Only counts are saved, never article text |
+| [FRED](https://fred.stlouisfed.org/) | economy numbers like interest rates and unemployment. Optional: needs a free key |
+
+None of the downloaded data is stored in this repo. The code pulls it fresh, so anyone can rerun it.
+
+I followed the SEC's rules:
+- Every request says who is asking (your name and email, kept in a private `.env` file).
+- The crawler stays under 10 requests a second.
+- Each filing is read once and saved, so it's never downloaded again.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[Check the SEC for new filings] --> B[Read each filing's numbers]
+    B --> C[Open the real document and find those numbers]
+    C --> D[Add news, short volume and economy data]
+    D --> E[Run the rules to find what stands out]
+    E --> F[Build the dashboard and Markdown notes]
+
+    classDef step fill:#0B0D0F,stroke:#D7F542,stroke-width:2px,color:#FFFFFF
+    class A,B,C,D,E,F step
+    linkStyle default stroke:#2BB3A3,stroke-width:2px
+```
+
+**How it reads a filing:** the SEC gives each filing's numbers as structured data. The crawler also opens the real
+document and finds the line where each number appears, with the page number. Then it checks the line against the
+structured data. If they agree, the dashboard shows a ✓. If not, it says to double-check.
+For example, for an insider sale it finds:
+- the person's name;
+- each trade's row, with the date, shares and price;
+- any footnote saying the sale was part of a pre-planned selling schedule (a "10b5-1 plan").
+
+**How it decides what stands out:** each finding comes from a written rule. Some examples:
+- an insider sale far bigger than that company's usual insider sales;
+- several insiders buying around the same time;
+- inventory or money owed to the company (receivables) growing much faster than sales;
+- profit margins below the year before for several quarters in a row;
+- risk-factor wording that changed between reports;
+- a company far from the rest of its sector.
+
+The last rule looks for companies where several independent kinds of source (insider trades, filing text, numbers,
+8-Ks, news, short volume) all had findings around the same time.
+
+A few rules keep it honest:
+- **Every finding shows its proof.** Each one has the ticker, the date, one plain sentence, the actual numbers, a
+  link to the filing, and a strength (low, medium or high) with the rule that set it.
+- **Nothing is made up.** If data is missing, the finding is left out or says it's missing.
+- **Insider history is capped.** The crawler saves up to 15 Form 4s per company, so totals cover the saved trades,
+  not a company's full history.
+- **One broken source doesn't stop the run.** If FINRA, GDELT or FRED fails, it prints one line and carries on.
+
+## The dashboard
+
+Everything shows up on one page, `dashboard.html`:
+
+- **What stands out**: all the findings, strongest first. You can filter them by strength and sector, and open any
+  company for charts of its numbers and insider trades.
+- **Live crawl**: a spider walks down the real filing and highlights each line it uses. A report beside it shows
+  each number and whether it matched.
+- **Read a document**: upload your own document and watch the spider read it.
+- **Companies** and **Filings**: everything saved, with search and paging.
+- **Settings**: choose which sections show, pop any section out into its own window, pin companies, and turn on
+  alerts for new filings.
+
+<p align="center"><img src="docs/images/live-crawl.jpg" alt="The spider reading a real Form 4 from Disney, with each trade matched" width="900"></p>
+
+It also exports **Markdown notes**: one per company with its latest findings, and one per filing worth a look.
+Any notes app can open them. When it updates a company note, it only changes the part between its own markers
+(`<!-- crawler:start -->` and `<!-- crawler:end -->`), so anything you write in the rest of the note is kept.
+
+## Progress
+
+- [x] Watch 61 companies and save their 10-Q, 10-K, 8-K and Form 4 filings
+- [x] Pull each report's key numbers and compare them with the period before
+- [x] Read insider trades: who, buy or sale, shares, price, total
+- [x] Build the dashboard with the spider animation
+- [x] Add quarterly history, filing text, news volume, short volume and economy data
+- [x] Write the rules that find what stands out, each with a strength
+- [x] Spot companies where several sources line up
+- [x] Settings, pop-out windows, pins and alerts on the dashboard
+- [x] Read the real documents, including Form 4s, and check each line against the SEC's numbers
+- [ ] Read the Form 4s laid out differently (16 from Tesla and Deere don't match yet)
+- [ ] Fill in news for every company (GDELT often turns requests away, so it fills in slowly)
+- [ ] Turn on the economy data with a FRED key
+
+## What it found
+
+From the check on **December 7, 2026**, which covered 1,467 filings from 61 companies:
+
+- **124 findings** stood out: 24 high, 45 medium and 55 low strength.
+- In **10 companies**, several independent kinds of source had findings around the same time.
+- The crawler read the actual documents for 1,165 filings. In the Form 4s, it found **1,521 trade rows, and every
+  one matched** the shares and price in the SEC's data.
+
+Some of the high-strength findings:
+
+| Company | Date | What happened |
+| --- | --- | --- |
+| NVDA | Sep 2, 2026 | A director sold $410.8M of stock, 57x the median of the company's 6 other saved insider sales |
+| AAPL | Nov 27, 2026 | The COO sold $38.8M of stock, 47x the median of the company's 16 other saved insider sales |
+| BA | Nov 17, 2026 | 3 different insiders bought shares on the open market within 3 weeks, $2.0M in total |
+| AAPL | Nov 3, 2026 | Inventory grew 154.3% in a year, while quarterly revenue grew 11.7% |
+| META | Oct 22, 2026 | Revenue rose 26.1% from a year earlier, while operating income fell 36.8% |
+| MU | Oct 9, 2026 | Revenue was up 256.3% from a year earlier, 171 points above the Chips & AI median (+85.5%) |
+
+**Big doesn't mean unusual.** A $10M sale is routine at one company and huge at another. That's why the crawler
+compares each sale with the same company's other sales, not with a fixed dollar amount.
+
+**Where the documents disagree, it says so.** The crawler doesn't hide a number it couldn't match. It shows
+"double-check it" next to that number.
+
+## Project structure
+
+```text
+sec-crawler/
+├── .gitignore                 # keeps .env (secrets) and the saved data out of the repo
+├── README.md
+├── icon.svg
+├── sec_crawler.py             # fetching from the SEC, reading documents, the dashboard, the spider, Markdown notes
+├── findings.py                # insider and filing rules, how rare each finding is, the findings list
+├── findings_accounting.py     # checks on quarterly numbers
+├── findings_convergence.py    # spotting independent sources lining up (runs last)
+├── findings_view.py           # charts, overview cards, company deep-dive panels
+├── dashboard_settings.py      # settings drawer, pop-out windows, pins, filings search
+├── envfile.py                 # loads private settings from .env
+├── sources/
+│   ├── sec_text.py            # the words in filings: press releases, risk factors, red flags
+│   ├── xbrl_series.py         # quarter-by-quarter history of each company's numbers
+│   ├── news.py                # news volume from GDELT
+│   ├── shorts.py              # short volume from FINRA
+│   └── macro.py               # economy numbers from FRED
+├── tests/                     # 134 tests, all on made-up data
+└── docs/
+    ├── plan-next-stages.md    # the plan, and what was checked about each data source
+    └── images/                # screenshots for this README
+```
+
+## How to run it
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate        # on Windows: .venv\Scripts\activate
+pip install requests
+```
+
+The SEC asks every program that uses its data to say who is running it. Make a file called `.env` in the main
+folder containing this line:
+
+```text
+SEC_USER_AGENT=Your Name you@example.com
+```
+
+Optional: get a free key at [fredaccount.stlouisfed.org](https://fredaccount.stlouisfed.org) for economy numbers, and add it to `.env`:
+
+```text
+FRED_API_KEY=your-key
+```
+
+Then run:
+
+```bash
+python3 sec_crawler.py            # check once, then open the dashboard
+python3 sec_crawler.py --loop     # keep checking every 5 minutes; the open page refreshes itself
+python3 findings.py               # print the findings from saved data, no internet needed
+python3 -m unittest discover tests -v   # run the tests
+```
+
+Heads-up: the first check takes about 10 minutes because it reads every recent filing. After that, each check
+only reads what's new. Saved data goes into `.json` files in the main folder. Delete them to start fresh.
+
+The Markdown notes go into a `notes/` folder by default. To put them somewhere else, like your notes app's folder,
+add `NOTES_FOLDER=/path/to/folder` to `.env`. Add `NOTES_FOLDER=off` to turn them off.
+
+Built with Python and requests. The dashboard is plain HTML, CSS and JavaScript.
+
+## About me
+
+Built by [Gio Brunelli](https://github.com/gbrunelli17-html), a high school senior interested in economics and data science. I'm building this one stage at a time to learn how to work with real financial data.

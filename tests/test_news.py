@@ -1,0 +1,96 @@
+"""
+Tests for the news counting and the news-spike rule (sources/news.py). Made-up headlines only; no internet.
+"""
+
+import sys
+import unittest
+from datetime import date, timedelta
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import findings as fd
+from sources import news as ns
+
+TODAY = date(2026, 12, 7)
+SECTORS = {"FORD": "Autos"}
+
+
+def art(title, day, domain="example.test", lang="English"):
+    return {"title": title, "url": f"https://{domain}/{abs(hash((title, day)))}", "domain": domain,
+            "language": lang, "seendate": day.strftime("%Y%m%dT120000Z")}
+
+
+def news_for(per_day_normal, per_day_recent):
+    """Ford headlines: `per_day_normal` a day for 11 days, then `per_day_recent` a day for the last 3 full days."""
+    arts = []
+    for back in range(1, ns.DAYS + 1):
+        day = TODAY - timedelta(days=back)
+        n = per_day_recent if back <= ns.RECENT_DAYS else per_day_normal
+        arts += [art(f"Ford story {back}-{i}", day, f"site{i}.test") for i in range(n)]
+    clean = ns.clean(arts, ["Ford"])
+    return {"FORD": {"status": "ok", "articles": clean, "daily": ns.daily_counts(clean, False, TODAY), "capped": False}}
+
+
+class Cleaning(unittest.TestCase):
+    def test_headline_must_name_the_company(self):
+        out = ns.clean([art("Ford recalls 50,000 trucks", TODAY), art("Car prices rise again", TODAY)], ["Ford"])
+        self.assertEqual([a["title"] for a in out], ["Ford recalls 50,000 trucks"])
+
+    def test_name_must_be_a_whole_word_with_matching_case(self):
+        out = ns.clean([art("Affordable homes are scarce", TODAY), art("Stanford study on sleep", TODAY)], ["Ford"])
+        self.assertEqual(out, [])
+
+    def test_same_story_counts_once(self):
+        a = [art("Ford cuts prices", TODAY, "a.test"), art("Ford cuts prices", TODAY, "b.test"), art("Ford cuts prices!", TODAY, "a.test")]
+        self.assertEqual(len(ns.clean(a, ["Ford"])), 1)
+
+    def test_other_languages_are_left_out(self):
+        self.assertEqual(ns.clean([art("Ford baja precios", TODAY, lang="Spanish")], ["Ford"]), [])
+
+    def test_never_the_bare_ticker_in_the_search(self):
+        for t in ("T", "V", "F", "C", "GE"):
+            self.assertNotIn(f'"{t}"', ns.query(t))
+
+
+class Counting(unittest.TestCase):
+    def test_today_is_left_out_because_it_is_not_over(self):
+        counts = ns.daily_counts([{"date": TODAY.isoformat(), "title": "x"}], False, TODAY)
+        self.assertNotIn(TODAY.isoformat(), counts)
+        self.assertEqual(len(counts), ns.DAYS)
+
+    def test_days_before_the_cap_are_unknown_not_zero(self):
+        oldest = TODAY - timedelta(days=4)
+        arts = [{"date": oldest.isoformat(), "title": "x"}, {"date": (TODAY - timedelta(days=1)).isoformat(), "title": "y"}]
+        counts = ns.daily_counts(arts, True, TODAY)
+        self.assertEqual(min(counts), (oldest + timedelta(days=1)).isoformat())   # the oldest, partial day is out too
+
+    def test_too_little_normal_history_means_no_call(self):
+        counts = {(TODAY - timedelta(days=i)).isoformat(): 5 for i in range(1, 6)}
+        self.assertIsNone(ns.spike(counts))
+
+
+class Spike(unittest.TestCase):
+    def test_strength_follows_the_multiple(self):
+        for normal, recent, want in ((2, 7, "low"), (2, 11, "medium"), (2, 21, "high")):
+            found = ns.news_findings(news_for(normal, recent), SECTORS, fd.make)
+            self.assertEqual(found[0]["strength"], want, (normal, recent))
+
+    def test_a_busy_but_normal_company_is_not_a_finding(self):
+        self.assertEqual(ns.news_findings(news_for(20, 22), SECTORS, fd.make), [])
+
+    def test_needs_enough_articles(self):
+        self.assertEqual(ns.news_findings(news_for(0, 3), SECTORS, fd.make), [])   # 9 articles, under 10
+
+    def test_not_fetched_is_never_a_finding_or_no_news(self):
+        self.assertEqual(ns.news_findings({"FORD": {"status": "not fetched"}}, SECTORS, fd.make), [])
+
+    def test_finding_has_headlines_and_counts_keywords(self):
+        n = news_for(1, 5)
+        n["FORD"]["articles"][0]["title"] = "Ford faces lawsuit over recall"
+        f = ns.news_findings(n, SECTORS, fd.make)[0]
+        self.assertTrue(f["chart"]["headlines"])
+        self.assertIn(["Headline words", "lawsuit 1, recall 1"], f["numbers"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+  <!-- a filing page with a spider reading it -->
+  <rect width="120" height="120" rx="26" fill="#0b0d0f"/>
+  <rect x="28" y="20" width="64" height="80" rx="6" fill="#16191c" stroke="#2bb3a3" stroke-width="2.5"/>
+  <g stroke="#3a4047" stroke-width="3" stroke-linecap="round">
+    <line x1="38" y1="34" x2="76" y2="34"/>
+    <line x1="38" y1="44" x2="70" y2="44"/>
+    <line x1="38" y1="74" x2="74" y2="74"/>
+    <line x1="38" y1="84" x2="62" y2="84"/>
+  </g>
+  <rect x="36" y="53" width="46" height="11" rx="3" fill="none" stroke="#d7f542" stroke-width="2.5"/>
+  <g stroke="#d7f542" stroke-width="2.6" stroke-linecap="round" fill="none">
+    <path d="M76 70 L66 62 L58 66"/><path d="M76 70 L68 74 L60 80"/>
+    <path d="M76 70 L72 82 L66 92"/><path d="M76 70 L66 54 L60 48"/>
+    <path d="M86 70 L96 62 L104 66"/><path d="M86 70 L94 74 L102 80"/>
+    <path d="M86 70 L90 82 L96 92"/><path d="M86 70 L96 54 L102 48"/>
+  </g>
+  <ellipse cx="81" cy="71" rx="8" ry="9.5" fill="#d7f542"/>
+  <circle cx="81" cy="60" r="4.5" fill="#d7f542"/>
+  <circle cx="79.3" cy="59" r="1.1" fill="#ff5fa2"/><circle cx="82.7" cy="59" r="1.1" fill="#ff5fa2"/>
+</svg>

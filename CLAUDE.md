@@ -1,0 +1,45 @@
+# SEC crawler: rules for AI coding sessions
+
+Claude Code reads this file at the start of every session in this folder. Keep it short and true.
+
+## What this is
+A Python tool that watches 61 companies (`SECTORS` in `sec_crawler.py`), reads their SEC filings and outside data,
+finds what stands out, shows it on `dashboard.html`, and exports Markdown notes.
+- `sec_crawler.py`: fetching (SEC via `get()`), the dashboard template, the spider, Markdown notes
+- `findings.py` (filing/insider rules, rarity, `build_findings`), `findings_accounting.py` (quarterly checks),
+  `findings_convergence.py` (independent kinds of source lining up; runs last)
+- `findings_view.py`: every chart, the overview cards, the company deep-dive panels
+- `dashboard_settings.py`: the Settings drawer, pop-out windows, pins, folding, filings search/paging (browser-only;
+  choices live in the browser's localStorage)
+- `sources/`: `sec_text.py` (press releases, risk factors, red flags), `xbrl_series.py` (quarterly history),
+  `news.py` (GDELT), `shorts.py` (FINRA off-exchange short volume), `macro.py` (FRED, needs `FRED_API_KEY`)
+- Caches (git-ignored): `filings.json`, `findings.json`, `news.json`, `shorts.json`, `macro.json`
+The plan and what was checked about each API are in `docs/plan-next-stages.md`.
+
+## How the owner works
+- Learning Python: simple code, comment the *why*, and explain what you built in plain words after each stage.
+- One stage at a time: run it for real, show the actual output, commit, then stop until told to continue.
+- Data-heavy UI: real charts, colorblind-checked colors (buys/up `#2bb3a3`, sales/down `#f0703c`, highlight amber, the rest gray).
+
+## Hard rules
+- Never make up data. If something is missing, leave it out or say it's missing.
+- Say what happened, not what to do: no buy/sell advice, no price predictions, no claiming one thing caused another.
+- Check each API's current official docs (and a real response) before coding against it.
+- Official APIs and public data files only. No scraping sites that block bots, no paywalls/logins, no saving news article text.
+- SEC requests go through `get()` in `sec_crawler.py` (under 10 per second, contact from `.env`).
+- One broken source must never crash the crawler: catch, print one line, carry on.
+- Don't break the spider animation, document upload, pop-out window, filings list or sector filter.
+- Notes: only write between `<!-- crawler:start -->` and `<!-- crawler:end -->` in company notes. Never touch anything outside them.
+- The notes folder is the owner's own: its path lives in `.env` (`NOTES_FOLDER`), never in code, docs or commits.
+- Every finding: ticker, date, one plain-English sentence, the actual numbers, a source link, strength low/medium/high with the rule that set it.
+- Saved Form 4s are capped per company: never describe them as a complete history.
+- Secrets live in `.env` only (git-ignored). Never put the owner's email or keys in code, commands or commits.
+
+## Commands
+- `python3 sec_crawler.py` (check once), `python3 sec_crawler.py --loop` (keep checking)
+- `python3 findings.py` (print findings from saved data, no internet)
+- `python3 -m unittest discover tests -v` (tests use made-up data only)
+
+## Known limits
+- GDELT often refuses requests (HTTP 429). News fills in over several checks; never show "not fetched" as "no news".
+- FINRA files are off-exchange volume only: always "short volume", never "short interest".

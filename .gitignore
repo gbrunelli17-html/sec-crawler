@@ -1,0 +1,14 @@
+# secrets (FRED_API_KEY lives here)
+.env
+
+# data caches the crawler rebuilds itself
+*.json
+
+# generated output
+dashboard.html
+notes/
+
+# Python clutter
+__pycache__/
+*.pyc
+.DS_Store
