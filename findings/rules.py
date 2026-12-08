@@ -45,6 +45,7 @@ SECTOR_MEDIUM_GAP, SECTOR_HIGH_GAP = 20, 40  # percentage points away from the s
 NEAR_8K_DAYS, NEAR_8K_CLOSE_DAYS = 30, 7     # insider trades this many days from a flagged 8-K
 RF_MEDIUM_SHARE, RF_HIGH_SHARE = 10, 30      # % of the risk-factor section's sentences that are new vs the previous same-form filing
 STAKE_RAISE = 50                             # a sale of at least this % of the person's direct holding ranks one level higher
+INSIDER_RECENT = 180                         # insider findings only for trades in the last ~6 months; older trades are history to compare with
 FIRST_BUY_MIN_PAST = 2                       # an insider needs this many earlier saved Form 4s (with no buys) for a "first buy"
 RARE_SHARE = 30                              # a rule that flags more than this % of the companies it could check ranks one level lower
 RF_MIN_NEW = 3                               # fewer new sentences than this is always low (a short section can hit 30% with 1)
@@ -358,10 +359,15 @@ def move_words(n):
 
 # ---------------- rule 1: insider cluster ----------------
 
-def insider_clusters(filings, sector_of):
+def recent_enough(day, today):
+    """Is a trade from `day` recent enough to be a finding (not just history)?"""
+    return (today - day).days <= INSIDER_RECENT
+
+
+def insider_clusters(filings, sector_of, today=None):
     """2+ different insiders making open-market buys (code P) within CLUSTER_DAYS of each other.
     Several people choosing to buy with their own money around the same time is uncommon."""
-    found = []
+    found, today = [], today or date.today()
     buys = insider_trades(filings, {"P"})
     for ticker in sorted({b["ticker"] for b in buys}):
         mine = sorted((b for b in buys if b["ticker"] == ticker), key=lambda b: b["date"])
@@ -374,6 +380,9 @@ def insider_clusters(filings, sector_of):
                 continue
             total = sum(b["value"] for b in window)
             first, last = window[0]["date"], window[-1]["date"]
+            if not recent_enough(last, today):
+                i += len(window)   # an old cluster is history, not news
+                continue
             tops = sorted({b["owner"] for b in window if TOP_ROLE.search(b["role"] or "")})
             high = len(owners) >= 3 or total >= CLUSTER_BIG_TOTAL or bool(tops)
             found.append(make(
@@ -397,11 +406,11 @@ def insider_clusters(filings, sector_of):
 
 # ---------------- rule 2: unusually large sale ----------------
 
-def large_sales(filings, sector_of):
+def large_sales(filings, sector_of, today=None):
     """A sale far bigger than the median of the same company's EARLIER saved sales. Only earlier ones: comparing with
     sales that came later would use what wasn't known on the day (and an old sale would keep being re-judged).
     Pre-planned 10b5-1 sales are set up months ahead, so they rank one level lower."""
-    found = []
+    found, today = [], today or date.today()
     # one sale per Form 4: a single sale is often split into many lines at slightly different prices
     events = {}
     for s in insider_trades(filings, {"S"}):
@@ -418,6 +427,8 @@ def large_sales(filings, sector_of):
     for ticker in sorted({e["ticker"] for e in events}):
         mine = [e for e in events if e["ticker"] == ticker]
         for e in mine:
+            if not recent_enough(e["date"], today):
+                continue   # an old sale is only history for the ones after it
             others = [o["value"] for o in mine if o is not e and o["date"] < e["date"]]   # earlier sales only
             if len(others) < SALE_MIN_OTHERS:
                 continue
@@ -472,7 +483,7 @@ def large_sales(filings, sector_of):
     return found
 
 
-def first_buys(filings, sector_of):
+def first_buys(filings, sector_of, today=None):
     """An insider's first open-market buy in the saved history, when the same person has at least
     FIRST_BUY_MIN_PAST earlier saved Form 4s with no buy (grants, sales, tax withholding...).
     Worded as "first in the saved history": the saved Form 4s are capped, so it may not be their first ever."""
@@ -487,6 +498,8 @@ def first_buys(filings, sector_of):
         if first is None or first < FIRST_BUY_MIN_PAST:
             continue
         f = fs[first]
+        if not recent_enough(to_date(f["date"]), today or date.today()):
+            continue   # an old first buy is history, not news
         buys = [t for t in f["insider"]["txs"] if t["code"] == "P"]
         value, shares = sum(t["value"] for t in buys), sum(t["shares"] for t in buys)
         role = f["insider"].get("role", "")

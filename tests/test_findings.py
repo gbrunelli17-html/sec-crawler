@@ -7,6 +7,7 @@ Run from the project folder:
 
 import sys
 import unittest
+from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # so "import findings" finds ../findings/
@@ -14,6 +15,9 @@ from findings import rules as fd
 
 SECTORS = {"AAA": "Tools", "BBB": "Tools", "CCC": "Tools", "DDD": "Tools", "EEE": "Pairs", "FFF": "Pairs"}
 FLAGGED = {"2.05": "Layoffs or restructuring costs", "4.01": "Changed auditors"}
+# the insider rules only turn recent trades into findings (fd.INSIDER_RECENT), so tests that use fixed 2026 dates
+# pass a fixed "today" close to them, instead of depending on the real calendar
+TODAY = date(2026, 8, 15)
 
 
 # ---- builders for fake filings, shaped like the ones the crawler saves ----
@@ -46,7 +50,7 @@ class InsiderCluster(unittest.TestCase):
     def test_two_insiders_within_30_days(self):
         fs = [form4("AAA", "a1", "Ann", [("2026-03-01", "P", 1000, 50)]),
               form4("AAA", "a2", "Bob", [("2026-03-20", "P", 1000, 50)])]
-        out = fd.insider_clusters(fs, SECTORS)
+        out = fd.insider_clusters(fs, SECTORS, today=TODAY)
         self.assertEqual(len(out), 1)
         self.assertEqual(out[0]["strength"], "medium")
         self.assertEqual(out[0]["date"], "2026-03-20")
@@ -55,32 +59,32 @@ class InsiderCluster(unittest.TestCase):
     def test_same_insider_twice_is_not_a_cluster(self):
         fs = [form4("AAA", "a1", "Ann", [("2026-03-01", "P", 1000, 50)]),
               form4("AAA", "a2", "Ann", [("2026-03-05", "P", 1000, 50)])]
-        self.assertEqual(fd.insider_clusters(fs, SECTORS), [])
+        self.assertEqual(fd.insider_clusters(fs, SECTORS, today=TODAY), [])
 
     def test_too_far_apart(self):
         fs = [form4("AAA", "a1", "Ann", [("2026-03-01", "P", 1000, 50)]),
               form4("AAA", "a2", "Bob", [("2026-04-15", "P", 1000, 50)])]
-        self.assertEqual(fd.insider_clusters(fs, SECTORS), [])
+        self.assertEqual(fd.insider_clusters(fs, SECTORS, today=TODAY), [])
 
     def test_sales_and_grants_dont_count(self):
         fs = [form4("AAA", "a1", "Ann", [("2026-03-01", "S", 1000, 50)]),
               form4("AAA", "a2", "Bob", [("2026-03-02", "A", 1000, 0)])]
-        self.assertEqual(fd.insider_clusters(fs, SECTORS), [])
+        self.assertEqual(fd.insider_clusters(fs, SECTORS, today=TODAY), [])
 
     def test_three_insiders_is_high(self):
         fs = [form4("AAA", f"a{i}", name, [(f"2026-03-0{i}", "P", 100, 10)]) for i, name in enumerate(["Ann", "Bob", "Cy"], 1)]
-        self.assertEqual(fd.insider_clusters(fs, SECTORS)[0]["strength"], "high")
+        self.assertEqual(fd.insider_clusters(fs, SECTORS, today=TODAY)[0]["strength"], "high")
 
     def test_big_total_is_high(self):
         fs = [form4("AAA", "a1", "Ann", [("2026-03-01", "P", 20000, 50)]),
               form4("AAA", "a2", "Bob", [("2026-03-02", "P", 1, 50)])]
-        self.assertEqual(fd.insider_clusters(fs, SECTORS)[0]["strength"], "high")   # $1M+ in total
+        self.assertEqual(fd.insider_clusters(fs, SECTORS, today=TODAY)[0]["strength"], "high")   # $1M+ in total
 
     def test_big_holder_reporting_other_company_is_ignored(self):
         f1 = form4("AAA", "a1", "Ann", [("2026-03-01", "P", 1000, 50)])
         f2 = form4("AAA", "a2", "Bob", [("2026-03-02", "P", 1000, 50)])
         f2["insider"]["other_issuer"] = "Some Other Co"
-        self.assertEqual(fd.insider_clusters([f1, f2], SECTORS), [])
+        self.assertEqual(fd.insider_clusters([f1, f2], SECTORS, today=TODAY), [])
 
 
 class LargeSale(unittest.TestCase):
@@ -93,50 +97,50 @@ class LargeSale(unittest.TestCase):
 
     def test_high_multiple_is_high(self):
         fs = self.normal_sales() + [self.big(fd.SALE_HIGH_X, plan=False)]
-        out = fd.large_sales(fs, SECTORS)
+        out = fd.large_sales(fs, SECTORS, today=TODAY)
         self.assertEqual(len(out), 1)
         self.assertEqual(out[0]["strength"], "high")
         self.assertIn("does not mark it", out[0]["text"])
 
     def test_10b5_1_plan_ranks_lower(self):
         fs = self.normal_sales() + [self.big(fd.SALE_HIGH_X, plan=True)]
-        out = fd.large_sales(fs, SECTORS)
+        out = fd.large_sales(fs, SECTORS, today=TODAY)
         self.assertEqual(out[0]["strength"], "medium")
         self.assertIn("pre-planned 10b5-1", out[0]["text"])
         self.assertIn("lowered", out[0]["strength_why"])
 
     def test_plan_not_stated_says_so(self):
         fs = self.normal_sales() + [self.big(fd.SALE_MEDIUM_X)]
-        out = fd.large_sales(fs, SECTORS)
+        out = fd.large_sales(fs, SECTORS, today=TODAY)
         self.assertEqual(out[0]["strength"], "medium")
         self.assertIn("doesn't say", out[0]["text"])
 
     def test_split_lines_add_up_to_one_sale(self):
         # one Form 4 with SALE_HIGH_X lines of $100K each counts as one big sale
         big = form4("BBB", "big", "Bob", [("2026-08-01", "S", 1000, 100)] * fd.SALE_HIGH_X)
-        out = fd.large_sales(self.normal_sales() + [big], SECTORS)
+        out = fd.large_sales(self.normal_sales() + [big], SECTORS, today=TODAY)
         self.assertEqual(len(out), 1)
         self.assertIn(fd.money(100_000 * fd.SALE_HIGH_X), out[0]["text"])
 
     def test_needs_enough_other_sales(self):
         fs = self.normal_sales()[:3] + [self.big(fd.SALE_HIGH_X)]
-        self.assertEqual(fd.large_sales(fs, SECTORS), [])
+        self.assertEqual(fd.large_sales(fs, SECTORS, today=TODAY), [])
 
     def test_normal_sale_is_not_flagged(self):
-        self.assertEqual(fd.large_sales(self.normal_sales(), SECTORS), [])
+        self.assertEqual(fd.large_sales(self.normal_sales(), SECTORS, today=TODAY), [])
 
     def test_just_under_the_bar_is_not_flagged(self):
-        self.assertEqual(fd.large_sales(self.normal_sales() + [self.big(fd.SALE_MEDIUM_X - 1)], SECTORS), [])
+        self.assertEqual(fd.large_sales(self.normal_sales() + [self.big(fd.SALE_MEDIUM_X - 1)], SECTORS, today=TODAY), [])
 
     def test_only_earlier_sales_are_compared(self):
         # 2 sales before the big one and 3 after: only the 2 earlier ones may be used, which is too few
         early = [form4("BBB", f"e{i}", "Ann", [(f"2026-0{i}-10", "S", 1000, 100)]) for i in (1, 2)]
         late = [form4("BBB", f"l{i}", "Ann", [(f"2026-1{i}-10", "S", 1000, 100)]) for i in (0, 1, 2)]
         big = form4("BBB", "big", "Bob", [("2026-03-01", "S", 1000 * fd.SALE_HIGH_X, 100)])
-        self.assertEqual(fd.large_sales(early + [big] + late, SECTORS), [])
+        self.assertEqual(fd.large_sales(early + [big] + late, SECTORS, today=TODAY), [])
 
     def test_count_and_percentile_are_shown(self):
-        out = fd.large_sales(self.normal_sales() + [self.big(fd.SALE_HIGH_X)], SECTORS)
+        out = fd.large_sales(self.normal_sales() + [self.big(fd.SALE_HIGH_X)], SECTORS, today=TODAY)
         nums = dict(out[0]["numbers"])
         self.assertEqual(nums["Earlier sales compared"], "5")
         self.assertEqual(nums["Percentile among earlier sales"], "bigger than 100% of them")
@@ -338,35 +342,35 @@ class InsiderDetail(unittest.TestCase):
         return f
 
     def test_selling_most_of_a_stake_raises_the_level(self):
-        out = fd.large_sales(self.sales() + [self.big(after=5000)], SECTORS)   # sold 10,000 of 15,000
+        out = fd.large_sales(self.sales() + [self.big(after=5000)], SECTORS, today=TODAY)   # sold 10,000 of 15,000
         self.assertEqual(out[0]["strength"], "high")
         self.assertIn("67% of their direct holding", out[0]["text"])
 
     def test_small_share_of_stake_keeps_the_level(self):
-        out = fd.large_sales(self.sales() + [self.big(after=990000)], SECTORS)
+        out = fd.large_sales(self.sales() + [self.big(after=990000)], SECTORS, today=TODAY)
         self.assertEqual(out[0]["strength"], "medium")
         self.assertEqual(dict(out[0]["numbers"])["Share of direct holding sold"], "1.0%")
 
     def test_missing_holding_is_said_not_guessed(self):
-        out = fd.large_sales(self.sales() + [self.big(after=None)], SECTORS)
+        out = fd.large_sales(self.sales() + [self.big(after=None)], SECTORS, today=TODAY)
         self.assertEqual(dict(out[0]["numbers"])["Share of direct holding sold"], "not reported")
 
     def test_ceo_sale_ranks_higher(self):
-        out = fd.large_sales(self.sales() + [self.big(after=990000, role="Chief Executive Officer")], SECTORS)
+        out = fd.large_sales(self.sales() + [self.big(after=990000, role="Chief Executive Officer")], SECTORS, today=TODAY)
         self.assertEqual(out[0]["strength"], "high")
         self.assertIn("seller is the Chief Executive Officer", out[0]["strength_why"])
 
     def test_first_buy_after_earlier_forms(self):
         fs = [form4("AAA", f"g{i}", "Cara", [(f"2026-0{i}-01", "A", 100, 0)]) for i in (1, 2)]
         fs.append(form4("AAA", "buy", "Cara", [("2026-05-01", "P", 1000, 50)]))
-        out = fd.first_buys(fs, SECTORS)
+        out = fd.first_buys(fs, SECTORS, today=TODAY)
         self.assertEqual((len(out), out[0]["strength"]), (1, "low"))
         self.assertIn("first buy among this person's 3 saved Form 4s", out[0]["text"])
         self.assertIn("not necessarily first ever", out[0]["note"])
 
     def test_no_first_buy_without_earlier_history(self):
         fs = [form4("AAA", "buy", "Cara", [("2026-05-01", "P", 1000, 50)])]
-        self.assertEqual(fd.first_buys(fs, SECTORS), [])
+        self.assertEqual(fd.first_buys(fs, SECTORS, today=TODAY), [])
 
 
 class Rarity(unittest.TestCase):
