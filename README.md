@@ -163,7 +163,7 @@ on one scrolling page instead. The tabs, in order:
 
 <p align="center"><img src="docs/images/big-picture.jpg" alt="Big picture, across the market: revenue growth by sector, how the watched companies place among all large companies, insider buying and selling, and kinds of finding lately" width="900"></p>
 
-<p align="center"><img src="docs/images/colors.jpg" alt="The Colors picker (an earlier version, with ten themes), here Ocean with a rose highlight" width="900"></p>
+<p align="center"><img src="docs/images/colors.jpg" alt="The Colors picker: 30 dark and light themes, 8 highlight colours and the spider colours, here Night City with a violet highlight" width="900"></p>
 
 <p align="center"><img src="docs/images/charts.jpg" alt="Insider trades by week for each sector, and each sector's operating margins against the middle of all large companies" width="900"></p>
 
