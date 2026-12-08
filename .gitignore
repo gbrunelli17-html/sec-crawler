@@ -1,11 +1,11 @@
 # secrets (FRED_API_KEY lives here)
 .env
 
-# data caches the crawler rebuilds itself
+# data the crawler saves and rebuilds itself
+data/
 *.json
 
 # generated output
-crawler.lock
 logs/
 dashboard.html
 notes/

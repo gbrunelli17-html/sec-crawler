@@ -1,4 +1,4 @@
-<p align="center"><img src="icon.svg" width="120" alt="SEC Crawler icon: a spider reading a filing"></p>
+<p align="center"><img src="docs/images/icon.svg" width="120" alt="SEC Crawler icon: a spider reading a filing"></p>
 
 <h1 align="center">SEC Crawler</h1>
 
@@ -211,8 +211,8 @@ compares each sale with the same company's other sales, not with a fixed dollar 
 sec-crawler/
 ├── .gitignore                 # keeps .env (secrets) and the saved data out of the repo
 ├── README.md
+├── CLAUDE.md                  # rules for AI coding sessions on this project
 ├── requirements.txt           # the one library it needs (requests)
-├── icon.svg
 ├── sec_crawler.py             # run this: checks the SEC, reads the documents, builds the dashboard
 ├── server.py                  # --serve: shows the dashboard on this computer, with fresh FRED numbers
 ├── schedule.py                # run one check every day by itself (Mac)
@@ -235,9 +235,16 @@ sec-crawler/
 │   ├── macro.py               # economy numbers from FRED (in memory only)
 │   └── frames.py              # one number for every company: where the watched ones sit among all large ones
 ├── tests/                     # 199 tests, all on made-up data
-└── docs/
-    ├── plan-next-stages.md    # the plan, and what was checked about each data source
-    └── images/                # screenshots for this README
+├── docs/
+│   ├── plan-next-stages.md    # the plan, and what was checked about each data source
+│   ├── archive/               # older planning notes, kept for the record
+│   └── images/                # the icon and screenshots for this README
+│
+│   made when you run it (not in the repo):
+├── data/                      # saved filings, findings, news, short volume, frames
+├── logs/                      # what the daily check printed
+├── dashboard.html             # the page you open
+└── .env                       # your SEC contact and keys
 ```
 
 ## How to run it
@@ -287,7 +294,7 @@ what it prints goes to `logs/daily.log`. Pick another time with `python3 schedul
 same time: if one is already running, the other skips.
 
 Heads-up: the first check takes about 10 minutes because it reads every recent filing. After that, each check
-only reads what's new. Saved data goes into `.json` files in the main folder. Delete them to start fresh.
+only reads what's new. Saved data goes into the `data/` folder. Delete it to start fresh.
 
 The Markdown notes go into a `notes/` folder by default. To put them somewhere else, like your notes app's folder,
 add `NOTES_FOLDER=/path/to/folder` to `.env`. Add `NOTES_FOLDER=off` to turn them off.

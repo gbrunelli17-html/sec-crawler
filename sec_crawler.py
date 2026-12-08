@@ -84,12 +84,14 @@ KEEP_13 = 12                                        # recent 13G / 13D filings (
 # -----------------------------
 
 HERE = Path(__file__).parent
-DATA_FILE = HERE / "filings.json"
-DASHBOARD = HERE / "dashboard.html"
-FINDINGS_FILE = HERE / "findings.json"
-SHORTS_FILE = HERE / "shorts.json"      # FINRA off-exchange short volume, watched tickers only
-FRAMES_FILE = HERE / "frames.json"      # SEC frames: every large company's revenue and profit, last two quarters
-NEWS_FILE = HERE / "news.json"          # GDELT headline counts per company (sources/news.py)
+DASHBOARD = HERE / "dashboard.html"     # the page you open
+DATA = HERE / "data"                    # everything the crawler saves and rebuilds itself (git-ignored)
+DATA.mkdir(exist_ok=True)
+DATA_FILE = DATA / "filings.json"       # every saved filing and company record
+FINDINGS_FILE = DATA / "findings.json"
+SHORTS_FILE = DATA / "shorts.json"      # FINRA off-exchange short volume, watched tickers only
+FRAMES_FILE = DATA / "frames.json"      # SEC frames: every large company's revenue and profit, last two quarters
+NEWS_FILE = DATA / "news.json"          # GDELT headline counts per company (sources/news.py)
 NEWS_BUDGET_MIN = 12                     # most minutes one check spends on news; the rest waits for the next check
 HEADERS = {"User-Agent": USER_AGENT}
 
@@ -158,7 +160,7 @@ def get(url):
 
 def get_ciks(tickers):
     """Turn tickers into the SEC's company ID numbers (CIKs)."""
-    cache = HERE / "tickers_cache.json"
+    cache = DATA / "tickers_cache.json"
     if cache.exists() and time.time() - cache.stat().st_mtime < 7 * 86400:
         lookup = json.loads(cache.read_text())
     else:
@@ -523,7 +525,7 @@ def outside_data():
     return {"news": load_news(), "shorts": load_cache(SHORTS_FILE), "frames": load_cache(FRAMES_FILE)}
 
 
-LOCK_FILE = HERE / "crawler.lock"
+LOCK_FILE = DATA / "crawler.lock"
 
 
 def check(ciks):

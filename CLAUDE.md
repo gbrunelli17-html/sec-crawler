@@ -17,7 +17,8 @@ finds what stands out, shows it on `dashboard.html`, and exports Markdown notes.
 - `sources/`: `sec_text.py` (press releases, risk factors, red flags), `xbrl_series.py` (quarterly history),
   `news.py` (GDELT), `shorts.py` (FINRA off-exchange short volume), `macro.py` (FRED, needs `FRED_API_KEY`; in memory only),
   `frames.py` (SEC frames: every large company's revenue and margins, to place the watched ones)
-- Caches (git-ignored): `filings.json`, `findings.json`, `news.json`, `shorts.json`, `frames.json`
+- Caches (git-ignored) in `data/`: `filings.json`, `findings.json`, `news.json`, `shorts.json`, `frames.json`,
+  `tickers_cache.json`, `crawler.lock`. Paths are set once near the top of `sec_crawler.py`.
 The plan and what was checked about each API are in `docs/plan-next-stages.md`.
 
 ## How the owner works
@@ -31,7 +32,7 @@ The plan and what was checked about each API are in `docs/plan-next-stages.md`.
 - Check each API's current official docs (and a real response) before coding against it.
 - Official APIs and public data files only. No scraping sites that block bots, no paywalls/logins, no saving news article text.
 - SEC requests go through `get()` in `sec_crawler.py` (under 10 per second, contact from `.env`). `check()` holds
-  `crawler.lock`, so two checks never run at once; keep any new SEC-fetching entry point behind it.
+  `data/crawler.lock`, so two checks never run at once; keep any new SEC-fetching entry point behind it.
 - One broken source must never crash the crawler: catch, print one line, carry on.
 - Don't break the spider animation, document upload, pop-out window, filings list or sector filter.
 - Notes: only write between `<!-- crawler:start -->` and `<!-- crawler:end -->` in company notes. Never touch anything outside them.
