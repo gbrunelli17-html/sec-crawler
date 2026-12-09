@@ -186,8 +186,13 @@ class Refused(RuntimeError):
 
 def fetch(ticker, say=print):
     """One request for a company's last DAYS days of articles. Returns the raw list, or raises after BACKOFF."""
-    params = {"query": query(ticker), "mode": "artlist", "format": "json", "maxrecords": 250,
-              "timespan": f"{DAYS}d", "sort": "datedesc"}
+    return search(query(ticker), f"{DAYS}d", 250, say)
+
+
+def search(q, timespan, maxrecords, say=print):
+    """Any GDELT DOC search (artlist, newest first). Returns the raw articles, or raises Refused after BACKOFF."""
+    params = {"query": q, "mode": "artlist", "format": "json", "maxrecords": maxrecords,
+              "timespan": timespan, "sort": "datedesc"}
     for wait in (*BACKOFF, None):
         r = requests.get(URL, params=params, headers=HEADERS, timeout=40)
         if r.status_code == 429:

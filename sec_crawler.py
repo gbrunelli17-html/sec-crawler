@@ -63,6 +63,7 @@ from sources import news as news_source   # news volume from GDELT
 from sources import shorts as short_source   # off-exchange short volume from FINRA
 from sources import short_interest as short_interest_source   # FINRA short interest, twice a month
 from sources import headlines as headline_store   # one store for every headline, duplicates merged
+from sources import gdelt_topics   # world, economy, oil and gas headlines (GDELT)
 from sources import fed_rss   # Federal Reserve press releases and speeches (RSS)
 from sources import holdings_13f as holdings_source   # big funds' holdings (Form 13F data sets)
 from sources import frames as frames_source   # one number for every company, to place the watched ones among all
@@ -753,13 +754,16 @@ def refresh_headlines():
     """Every headline source in turn, each in its own try, into data/headlines.json. A source that fails or has
     no key is noted (the dashboard shows it) and skipped; the others still run."""
     store = load_cache(HEADLINES_FILE)
-    sources = [("Fed RSS", fed_rss.fetch)]
+    sources = [("Fed RSS", fed_rss.fetch), ("GDELT topics", gdelt_topics.fetch)]
     for name, fetch in sources:
         try:
             got = fetch()
             added, merged = headline_store.add(store, got)
             headline_store.note_source(store, name, "ok", f"{added} new, {merged} merged into saved stories")
             print(f"Headlines ({name}): {added} new" + (f", {merged} copies of saved stories" if merged else "") + ".")
+        except news_source.Refused as e:   # GDELT's "too many requests": not broken, just busy
+            headline_store.note_source(store, name, "refused for now", str(e))
+            print(f"Headlines ({name}): refused for now ({e}); trying again next check.")
         except Exception as e:
             headline_store.note_source(store, name, "failed", str(e))
             print(f"Couldn't get headlines from {name}: {str(e)[:150]}")
@@ -919,6 +923,7 @@ def run_check(ciks):
     DOC_CACHE.clear()   # free the last company's documents
     filings = sorted(known.values(), key=lambda f: f["date"], reverse=True)
     DATA_FILE.write_text(json.dumps({"filings": filings, "companies": companies}, indent=1))
+    refresh_headlines()   # first, so GDELT's four topic searches come before the company searches
     news = load_news()
     try:   # news is an outside source: if GDELT is down, the SEC part still finishes
         print("Checking news (GDELT, one request every 10 seconds)...")
@@ -949,7 +954,6 @@ def run_check(ciks):
         print(f"All large companies (SEC frames): " + (f"{got} frames saved." if got else "already up to date today."))
     except Exception as e:
         print(f"Couldn't get SEC frames: {e}")
-    refresh_headlines()
     holdings = load_cache(HOLDINGS_13F_FILE)
     try:   # an SEC source (big funds' quarterly holdings); downloads only when the SEC publishes a new data set
         got = holdings_source.refresh(holdings, get, companies, filings)

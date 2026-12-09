@@ -33,7 +33,8 @@ class StoreTests(unittest.TestCase):
     def test_prune_drops_old(self):
         s = {}
         hl.add(s, [h("Old made-up story", "https://a.example/old", published="2026-01-01T00:00:00+00:00"),
-                   h("New made-up story", "https://a.example/new", published="2026-12-01T00:00:00+00:00")])
+                   h("New made-up story", "https://a.example/new", published="2026-12-01T00:00:00+00:00")],
+               today=hl.when("2026-02-01T00:00:00+00:00"))
         hl.prune(s, today=hl.when("2026-12-08T00:00:00+00:00"))
         self.assertEqual([i["title"] for i in s["items"].values()], ["New made-up story"])
 
@@ -57,6 +58,7 @@ class FedTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d, \
                 mock.patch.object(sec_crawler, "HEADLINES_FILE", Path(d) / "h.json"), \
                 mock.patch.object(sec_crawler.fed_rss, "fetch", side_effect=OSError("made-up outage")), \
+                mock.patch.object(sec_crawler.gdelt_topics, "fetch", return_value=[]), \
                 mock.patch("builtins.print"):
             sec_crawler.refresh_headlines()
             saved = json.loads((Path(d) / "h.json").read_text())
@@ -65,3 +67,37 @@ class FedTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class GdeltTopicTests(unittest.TestCase):
+    def test_seendate_kept_as_gdelt_time_and_stops_at_refusal(self):
+        from sources import gdelt_topics, news
+        calls = []
+
+        def fake(q, span, n, say):
+            calls.append(q)
+            if len(calls) == 2:
+                raise news.Refused("made-up 429")
+            return [{"title": "Made-up oil story", "domain": "a.example", "url": "https://a.example/oil", "seendate": "20261208T153000Z"},
+                    {"title": "No date", "domain": "a.example", "url": "https://a.example/x"}]
+        got = gdelt_topics.fetch(say=lambda *_: None, sleep=lambda s: None, search=fake)
+        self.assertEqual(len(calls), 2)   # stopped after the refusal
+        self.assertEqual(got[0]["published"], "2026-12-08T15:30:00+00:00")
+        self.assertEqual(got[0]["published_note"], "GDELT first saw it")
+        self.assertEqual(got[0]["commodities"], ["crude oil"])
+        self.assertEqual(len(got), 1)   # the article without a date is skipped
+
+    def test_refused_with_nothing_raises(self):
+        from sources import gdelt_topics, news
+        def fake(*a):
+            raise news.Refused("made-up 429")
+        with self.assertRaises(news.Refused):
+            gdelt_topics.fetch(say=lambda *_: None, sleep=lambda s: None, search=fake)
+
+
+class TooOldTests(unittest.TestCase):
+    def test_too_old_never_added(self):
+        s = {}
+        got = hl.add(s, [h("Old made-up story", "https://a.example/old", published="2026-01-01T00:00:00+00:00")],
+                     today=hl.when("2026-12-08T00:00:00+00:00"))
+        self.assertEqual(got, (0, 0))

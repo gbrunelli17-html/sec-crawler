@@ -48,15 +48,18 @@ def item_id(link):
     return hashlib.sha1(link.encode()).hexdigest()[:16]
 
 
-def add(store, new, seen_at=None):
+def add(store, new, seen_at=None, today=None):
     """Add headlines to store["items"]. new: dicts with title, source, link, published (ISO, UTC), feed, and
     optional tickers / commodities / topics lists. Returns (added, merged): new stories, and copies of saved ones."""
     items = store.setdefault("items", {})
     seen_at = seen_at or now_iso()
     known_links = {i["link"] for i in items.values()} | {a["link"] for i in items.values() for a in i.get("also", [])}
     added = merged = 0
+    too_old = (today or datetime.now(timezone.utc)) - timedelta(days=KEEP_DAYS)   # prune() would drop it again
     for h in new:
         if not h.get("title") or not h.get("link") or not h.get("published") or h["link"] in known_links:
+            continue
+        if when(h["published"]) < too_old:
             continue
         w, t = words(h["title"]), when(h["published"])
         twin = next((i for i in items.values()
@@ -72,7 +75,8 @@ def add(store, new, seen_at=None):
             items[item_id(h["link"])] = {"title": h["title"].strip(), "source": h["source"], "link": h["link"],
                                          "published": h["published"], "first_seen": seen_at, "feed": h["feed"],
                                          "tickers": sorted(set(h.get("tickers", []))), "commodities": sorted(set(h.get("commodities", []))),
-                                         "topics": sorted(set(h.get("topics", []))), "also": []}
+                                         "topics": sorted(set(h.get("topics", []))), "also": [],
+                                         **({"published_note": h["published_note"]} if h.get("published_note") else {})}
             added += 1
         known_links.add(h["link"])
     return added, merged
