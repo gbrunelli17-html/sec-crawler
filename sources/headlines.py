@@ -59,7 +59,7 @@ def add(store, new, seen_at=None, today=None):
     too_old = (today or datetime.now(timezone.utc)) - timedelta(days=KEEP_DAYS)   # prune() would drop it again
     by_day = {}   # saved stories by publication day, so a new headline is only compared with the few days around it
     for i in items.values():
-        by_day.setdefault(when(i["published"]).date(), []).append(i)
+        by_day.setdefault(when(i["published"]).date(), []).append((i, words(i["title"])))   # each title split once
     for h in new:
         if not h.get("title") or not h.get("link") or not h.get("published") or h["link"] in known_links:
             continue
@@ -67,8 +67,8 @@ def add(store, new, seen_at=None, today=None):
             continue
         w, t = words(h["title"]), when(h["published"])
         near = [i for k in range(-2, 3) for i in by_day.get((t + timedelta(days=k)).date(), [])]
-        twin = next((i for i in near
-                     if abs(when(i["published"]) - t) <= timedelta(hours=DUP_HOURS) and similar(w, words(i["title"])) >= DUP_SIMILAR), None)
+        twin = next((i for i, iw in near
+                     if similar(w, iw) >= DUP_SIMILAR and abs(when(i["published"]) - t) <= timedelta(hours=DUP_HOURS)), None)
         if twin:   # the same story from another site: one more copy, and any new tags, on the saved one
             twin.setdefault("also", []).append({"source": h["source"], "link": h["link"], "published": h["published"]})
             for k in ("tickers", "commodities", "topics"):
@@ -82,7 +82,7 @@ def add(store, new, seen_at=None, today=None):
                                          "tickers": sorted(set(h.get("tickers", []))), "commodities": sorted(set(h.get("commodities", []))),
                                          "topics": sorted(set(h.get("topics", []))), "also": [],
                                          **({"published_note": h["published_note"]} if h.get("published_note") else {})}
-            by_day.setdefault(t.date(), []).append(items[item_id(h["link"])])
+            by_day.setdefault(t.date(), []).append((items[item_id(h["link"])], w))
             added += 1
         known_links.add(h["link"])
     return added, merged
