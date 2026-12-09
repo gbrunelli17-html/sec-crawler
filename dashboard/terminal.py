@@ -84,14 +84,6 @@ def last_check(log_rows):
                        "s": r.get("strength"), "text": str(r.get("sentence", ""))[:220], "why": r.get("why_logged")} for r in after[:8]]}
 
 
-# the live crawl's spider as a 15x11 pixel sprite, two frames so it walks (l = leg, b = body, e = eye)
-SPIDER_FRAMES = (
-    ["..l.........l..", "...l.......l...", "l...l.bbb.l...l", ".l...bbbbb...l.", "..l.bbbbbbb.l..", "lllbbebbbebblll",
-     "..l.bbbbbbb.l..", ".l...bbbbb...l.", "l...l.bbb.l...l", "...l.......l...", "..l.........l.."],
-    [".l...........l.", "..l.........l..", "...ll.bbb.ll...", "l....bbbbb....l", ".ll.bbbbbbb.ll.", "...bbebbbebb...",
-     ".ll.bbbbbbb.ll.", "l....bbbbb....l", "...ll.bbb.ll...", "..l.........l..", ".l...........l."],
-)
-
 # how far along a check is, worked out from its own log lines (sec_crawler.check prints "[k/61] TICKER" while it reads
 # each company, then one line per later step). An estimate, and the screen says so.
 PROGRESS_JS = r"""
@@ -933,7 +925,7 @@ CSS = CSS + PIXEL_CSS
 JS = JS + PIXEL_JS
 
 
-# ---- phase 4: game feel. The Start button, a loading bar while a check runs, the results screen, the pixel spider,
+# ---- phase 4: game feel. The Start button, a loading bar while a check runs, the results screen (the live crawl keeps its own spider),
 # CRT scanlines and 8-bit sounds (both off unless switched on in Settings) ----
 GAME_HTML_NOTE = "built by GAME_JS: #tmStart, #tmLoad and #tmResults are added to the page when it loads"
 
@@ -989,14 +981,6 @@ GAME_CSS = (r"""
 """.replace("NOT_T", NOT_T).replace("T[", T + "[").replace("T {", T + " {").replace("T ", T + " "))
 
 GAME_JS = (PROGRESS_JS + r"""
-  // ---- Pixel terminal: the pixel spider sprite (template.py's live crawl calls this in the terminal layout) ----
-  window.tmPixelSpider = (ctx, body, clock, C, still) => {
-    const FR = __SPRITE__, frame = FR[still ? 0 : Math.floor(clock * 5) % 2], P = 4;
-    const w = frame[0].length * P, h = frame.length * P, x0 = Math.round(body.x - w / 2), y0 = Math.round(body.y - h / 2);
-    const ink = { l: C.leg, b: C.leg, e: C.tip };
-    frame.forEach((row, y) => [...row].forEach((c, x) => { if (ink[c]) { ctx.fillStyle = ink[c]; ctx.fillRect(x0 + x * P, y0 + y * P, P, P); } }));
-  };
-
   // ---- Pixel terminal: Start, the loading bar, the results screen, 8-bit sounds (dashboard/terminal.py) ----
   (() => {
     const el = id => document.getElementById(id);
@@ -1095,7 +1079,7 @@ GAME_JS = (PROGRESS_JS + r"""
     let just = null; try { just = JSON.parse(sessionStorage.getItem("crawler.justRan") || "null"); sessionStorage.removeItem("crawler.justRan"); } catch (e) {}
     if (just && just.job === "check" && inTerminal()) setTimeout(showResults, quiet() ? 0 : 300);
   })();
-""").replace("__SPRITE__", json.dumps(SPIDER_FRAMES))
+""")
 
 CSS = CSS + GAME_CSS
 JS = JS + GAME_JS

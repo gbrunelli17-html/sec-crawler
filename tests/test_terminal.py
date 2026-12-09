@@ -297,12 +297,13 @@ class GameSettingsTest(unittest.TestCase):
         self.assertTrue(crt)
         self.assertTrue(all("data-layout=terminal" in sel.replace('"', "") for sel in crt))
 
-    def test_sprite_frames_are_the_same_size(self):
-        a, b = tm.SPIDER_FRAMES
-        self.assertEqual(len(a), len(b))
-        self.assertTrue(all(len(row) == len(a[0]) for row in a + b))
-        self.assertTrue(set("".join(a + b)) <= set(".lbe"))
-        self.assertNotEqual(a, b)   # two frames, so it walks
+    def test_live_crawl_keeps_its_own_spider(self):
+        # owner's choice (2026-12-09): the live crawl looks the same in every layout, the terminal included
+        from dashboard import template
+        page = template.PAGE if hasattr(template, "PAGE") else open(template.__file__).read()
+        self.assertNotIn("tmPixelSpider", page)
+        self.assertNotIn("tmPixelSpider", tm.JS)
+        self.assertFalse(hasattr(tm, "SPIDER_FRAMES"))
 
     def test_start_uses_the_run_panel(self):
         # the Start button asks the same server, with the same token, as Check now (no new endpoint)

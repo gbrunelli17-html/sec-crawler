@@ -189,7 +189,7 @@ All other tabs work as usual.
   source line up, and which public sources have data for it.
 - **Game feel** (your own copy): **▶ Start** on the dock runs a check (the same as the Run panel's Check now), a
   block loading bar shows how far it has got (an estimate from its log), and a **Check complete** screen afterwards
-  lists what the findings log gained. **Last check** brings it back. In Live crawl the spider becomes a pixel sprite.
+  lists what the findings log gained. **Last check** brings it back. Live crawl stays exactly as it is in the other layouts.
   CRT scanlines and 8-bit sounds (made in the browser) are in Settings, both off until you switch them on.
 - **Keys**: `[` and `]` go to the watchlist and the findings, `j`/`k` move through the watchlist, `⇧1`, `⇧3` and
   `A` set the timeframe, `D` shows or hides the dock.
