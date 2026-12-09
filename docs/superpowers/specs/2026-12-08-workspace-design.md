@@ -1,6 +1,6 @@
 # Design: the company workspace (dashboard redesign)
 
-Date: 2026-12-08. Status: for the owner's approval (reviewed by a builder; the owner's answers are in).
+Date: 2026-12-08. Status: approved by the owner 2026-12-08 (reviewed by a builder; the owner's answers are in).
 
 ## Intent and why
 
@@ -113,6 +113,12 @@ Price history (owner chose "do both"):
 - **Findings rail (right):** this company's findings, strongest first then newest: strength, date, the plain-English
   sentence, the numbers, the source link, the rule that set the strength (as today's finding cards). A second tab,
   "Lined up", shows the convergence detail.
+
+### The crawler stays (owner, 2026-12-08: "we need to keep the crawler too")
+
+The crawler itself (sec_crawler.py, its checks, the daily job, the Run panel) does not change in this project.
+The spider stays visible: while a check runs, the top bar shows a small spider status (the spider and the company
+it's on); clicking it opens the full Live crawl view, which keeps its own menu entry and pop-out window.
 
 ### The other views
 
