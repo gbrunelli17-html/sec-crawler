@@ -15,6 +15,14 @@ Checked against the docs and a real file (01jun2026-31aug2026, 100 MB zipped, 39
     $22 million. So a filer is left out when its value per share is more than 2x away from the middle of everyone's,
     and the number left out is shown.
 
+The SEC's Official List of Section 13(f) Securities (a text file each quarter, fixed columns: CUSIP 0-9, issuer 10-40,
+class 40-67, "*A*" added / "*D*" deleted this quarter at 67-70) fills two gaps, matching on the company's SEC name:
+  - a company with no usable CUSIP in its own 13G/13Ds (Berkshire's give 0000000000): its row in the list, picked by
+    share class (BRK-B -> "CL B"), used only when exactly one row fits.
+  - a predecessor: a CUSIP the list marks deleted, under the same name (Exxon Mobil Corp's 30231G102 when ExxonMobil
+    Holdings Corp's 30233Q108 replaced it). Shown beside the company's own numbers, never added to them: the list
+    doesn't say how old shares turned into new ones.
+
 What's counted: original quarterly reports (13F-HR) only, not amendments; shares (SH) only, not options (put/call)
 or bonds (PRN). Every download goes through sec_crawler.get().
 """
@@ -27,6 +35,9 @@ import zipfile
 from datetime import datetime
 
 INDEX_URL = "https://www.sec.gov/data-research/sec-markets-data/form-13f-data-sets"
+LIST_URL = "https://www.sec.gov/rules-regulations/staff-guidance/official-list-section-13f-securities"
+LIST_RE = re.compile(r'href="(/files/investment/13flist(\d{4})q([1-4])(?:-txt)?\.txt)"')
+NAME_WORDS = {"INC", "CORP", "CORPORATION", "CO", "COMPANY", "DEL", "NEW", "HOLDINGS", "HLDGS", "THE", "LTD", "PLC", "GROUP"}
 LINK_RE = re.compile(r'href="(/files/[^"]*?/([^"/]+)_form13f\.zip)"')
 TOP = 10          # holders kept per company
 BAND = 2          # a filer's value per share must be within this factor of the middle of everyone's
@@ -56,6 +67,37 @@ def _rows(z, name):
     with z.open(name) as raw:
         yield from csv.DictReader(io.TextIOWrapper(raw, encoding="utf-8", errors="replace"), delimiter="\t",
                                   quoting=csv.QUOTE_NONE)
+
+
+def name_key(name):
+    """'BERKSHIRE HATHAWAY INC DEL' and 'Berkshire Hathaway Inc' -> 'BERKSHIREHATHAWAY': company names without
+    punctuation, spaces or words like Inc / Corp / Holdings, so the SEC's two spellings of one company line up."""
+    words = re.sub(r"[^A-Z0-9 ]", " ", name.upper()).split()
+    return "".join(w for w in words if w not in NAME_WORDS)
+
+
+def official_list(text):
+    """The official 13(f) list text -> [{"cusip", "issuer", "class", "status"}]; status is "A", "D" or ""."""
+    out = []
+    for line in text.splitlines():
+        if len(line) < 70 or not re.fullmatch(r"[0-9A-Z]{9}", line[:9]):
+            continue
+        out.append({"cusip": line[:9], "issuer": line[10:40].strip(), "class": line[40:67].strip(),
+                    "status": line[67:70].strip("* ")})
+    return out
+
+
+def from_list(rows, ticker, company_name):
+    """(cusip or None, [predecessor cusips]) for one company, from the official list rows."""
+    key = name_key(company_name)
+    mine = [r for r in rows if name_key(r["issuer"]) == key and not re.search(r"\b(CALL|PUT)\b|^\*W|WT|WARRANT|NOTE|PFD|PREF", r["class"])]
+    suffix = ticker.split("-")[1] if "-" in ticker else None   # BRK-B -> B
+    if suffix:
+        fits = [r for r in mine if re.search(rf"\bCL {suffix}\b", r["class"]) and r["status"] != "D"]
+    else:
+        fits = [r for r in mine if re.match(r"COM\b|COMMON", r["class"]) and r["status"] != "D"]
+    cusip = fits[0]["cusip"] if len(fits) == 1 else None
+    return cusip, [r["cusip"] for r in mine if r["status"] == "D"]
 
 
 def cusip_from_13g(xml, company_cik):
@@ -103,7 +145,7 @@ def plausible(holders):
     return kept, len(holders) - len(kept)
 
 
-def summarize(ticker_cusips, now, before):
+def summarize(ticker_cusips, now, before, predecessors=None):
     """now/before: (period, {cusip: holders}). -> {ticker: summary}. For each quarter, the company's CUSIP that most
     filers used (a company that reorganized can have two; they're never added together)."""
     out = {}
@@ -121,6 +163,13 @@ def summarize(ticker_cusips, now, before):
                   "left_out_before": left_before,
                   "top": [{"cik": k, "name": h["name"], "shares": h["shares"], "value": h["value"],
                            "shares_before": held_before[k]["shares"] if k in held_before else None} for k, h in top]}
+        # an old CUSIP of the same company (see the top of this file): its own numbers, kept apart
+        for old in (predecessors or {}).get(t, []):
+            was_now, was_before = plausible(now[1].get(old, {}))[0], plausible(before[1].get(old, {}))[0]
+            if was_now or was_before:
+                out[t].setdefault("predecessors", []).append({
+                    "cusip": old, "filers": len(was_now), "shares": sum(h["shares"] for h in was_now.values()),
+                    "filers_before": len(was_before), "shares_before": sum(h["shares"] for h in was_before.values())})
     return out
 
 
@@ -143,15 +192,28 @@ def refresh(store, get, companies, filings, log=print):
                 continue
             if cusip and cusip not in k["cusips"]:
                 k["cusips"].append(cusip)
-    ticker_cusips = {t: k["cusips"] for t, k in known.items() if t in companies and k["cusips"]}
+    # 1b. the SEC's official 13(f) list, once a quarter: a CUSIP for companies still without one, and predecessors
+    links = sorted(LIST_RE.findall(get(LIST_URL).text), key=lambda m: (m[1], m[2]), reverse=True)
+    if links and store.get("list_quarter") != f"{links[0][1]}q{links[0][2]}":
+        rows = official_list(get("https://www.sec.gov" + links[0][0]).text)
+        store["from_list"] = {}
+        for t, c in companies.items():
+            cusip, before = from_list(rows, t, c.get("name", ""))
+            store["from_list"][t] = {"cusip": cusip, "predecessors": [b for b in before if b not in known.get(t, {}).get("cusips", [])]}
+        store["list_quarter"] = f"{links[0][1]}q{links[0][2]}"
+    listed = store.get("from_list", {})
+    ticker_cusips = {t: k["cusips"] or ([listed[t]["cusip"]] if listed.get(t, {}).get("cusip") else [])
+                     for t, k in known.items() if t in companies}
+    ticker_cusips = {t: cs for t, cs in ticker_cusips.items() if cs}
+    predecessors = {t: v["predecessors"] for t, v in listed.items() if t in ticker_cusips and v["predecessors"]}
     # 2. the newest two data sets, only when there's a new one (each is about 100 MB)
     wanted = windows(get(INDEX_URL).text)[:2]
     names = [n for n, _ in wanted]
-    every = sorted({c for cs in ticker_cusips.values() for c in cs})
+    every = sorted({c for cs in [*ticker_cusips.values(), *predecessors.values()] for c in cs})
     if store.get("windows") == names and store.get("cusip_list") == every and store.get("companies"):
         return 0
     log(f"  13F: reading {names[0]} and {names[1]} (about 100 MB each)...")
     parsed = [parse_window(get(url).content, set(every)) for _, url in wanted]
-    store.update({"windows": names, "cusip_list": every, "companies": summarize(ticker_cusips, parsed[0], parsed[1]),
+    store.update({"windows": names, "cusip_list": every, "companies": summarize(ticker_cusips, parsed[0], parsed[1], predecessors),
                   "missing": sorted(t for t in companies if t not in ticker_cusips)})
     return len(store["companies"])

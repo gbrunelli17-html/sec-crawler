@@ -67,3 +67,35 @@ class ParseTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def line(cusip, issuer, cls, status=""):
+    """One made-up line of the official 13(f) list, in its fixed columns."""
+    return f"{cusip} {issuer:<30}{cls:<27}{('*' + status + '*') if status else '':<12}E"
+
+
+class OfficialListTests(unittest.TestCase):
+    ROWS = h.official_list("\n".join([
+        line("111111108", "MADE UP HOLDINGS INC DEL", "CL A"),
+        line("111111702", "MADE UP HOLDINGS INC DEL", "CL B NEW"),
+        line("111111902", "MADE UP HOLDINGS INC DEL", "CALL"),
+        line("222222102", "OTHER MADE UP CORP", "COM", "D"),
+        line("222223108", "OTHERMADEUP HOLDINGS CORP", "COM SHS", "A")]))
+
+    def test_columns(self):
+        self.assertEqual(self.ROWS[3], {"cusip": "222222102", "issuer": "OTHER MADE UP CORP", "class": "COM", "status": "D"})
+
+    def test_share_class_from_the_ticker(self):
+        self.assertEqual(h.from_list(self.ROWS, "MADE-B", "Made Up Holdings Inc"), ("111111702", []))
+        self.assertEqual(h.from_list(self.ROWS, "MADE", "Made Up Holdings Inc"), (None, []))   # no plain common stock row
+
+    def test_predecessor_under_the_same_name(self):
+        self.assertEqual(h.from_list(self.ROWS, "OMU", "OtherMadeUp Holdings Corp"), ("222223108", ["222222102"]))
+
+    def test_predecessor_kept_apart_in_the_summary(self):
+        new = {str(i): {"name": f"F{i}", "shares": 10, "value": 500} for i in range(3)}
+        old = {str(i): {"name": f"F{i}", "shares": 100, "value": 5000} for i in range(4)}
+        s = h.summarize({"OMU": ["222223108"]}, ("2026-06-30", {"222223108": new, "222222102": old}),
+                        ("2026-03-31", {"222222102": old}), {"OMU": ["222222102"]})["OMU"]
+        self.assertEqual((s["filers"], s["shares"], s["filers_before"]), (3, 30, 0))
+        self.assertEqual(s["predecessors"], [{"cusip": "222222102", "filers": 4, "shares": 400, "filers_before": 4, "shares_before": 400}])

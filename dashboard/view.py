@@ -930,6 +930,11 @@ def funds_block(t, h):
     then = (f'; {h["filers_before"]:,} funds and {shares(h["shares_before"])} shares on {nice(h["before"])}' if comparable
             else f"; no fund listed this CUSIP on {nice(h['before'])}, so there's no comparison")
     head = (f'<p class="small">{h["filers"]:,} funds reported {shares(h["shares"])} shares on {nice(h["period"])}{e(then)}.</p>')
+    for old in h.get("predecessors", []):   # an old CUSIP of the same company: its own numbers, never added in
+        head += (f'<p class="small muted">Under the old CUSIP {e(old["cusip"])} (the SEC\'s 13(f) list marks it removed): '
+                 f'{old["filers"]:,} funds and {shares(old["shares"])} shares on {nice(h["period"])}, '
+                 f'{old["filers_before"]:,} funds and {shares(old["shares_before"])} shares on {nice(h["before"])}. '
+                 "Not added together: the list doesn't say how old shares became new ones.</p>")
     items = h["top"]
     hi = max(x["shares"] for x in items)
     L, R, rh, top = 170, W - 60, 20, 4
