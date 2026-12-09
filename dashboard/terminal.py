@@ -53,7 +53,7 @@ def pick_drop(found, log_rows, rarity):
     if not checks:
         return None
     day = max(checks)
-    fresh = {r["id"] for r in log_rows if r.get("type") == "finding" and r.get("first_seen") == day
+    fresh = {r.get("id") for r in log_rows if r.get("type") == "finding" and r.get("first_seen") == day
              and r.get("why_logged") in (flog.NEW, flog.STRENGTH_CHANGED)}
     cands = [f for f in found if f["strength"] == "high" and flog.stable_id(f) in fresh]
     if not cands:
@@ -64,6 +64,48 @@ def pick_drop(found, log_rows, rarity):
     f = cands[0]
     return {"t": f["ticker"], "rule": f["rule"], "link": f["link"], "d": str(f["date"])[:10], "day": day,
             "companies": share(f).get("companies"), "out_of": share(f).get("out_of"), "pct": share(f).get("pct")}
+
+
+def last_check(log_rows):
+    """What the last check added to the findings log (findings/log.py writes one "check" line, then a line per new or
+    changed finding): counts by strength and the findings themselves, strongest first. Findings that only appear
+    because a rule changed aren't company news, so they're left out. None if no check was ever logged."""
+    from findings import log as flog
+    from dashboard.workspace import KIND, TITLES
+    rows = list(log_rows or [])
+    starts = [i for i, r in enumerate(rows) if r.get("type") == "check"]
+    if not starts:
+        return None
+    after = [r for r in rows[starts[-1] + 1:] if r.get("type") == "finding" and r.get("why_logged") in (flog.NEW, flog.STRENGTH_CHANGED)]
+    order = ("high", "medium", "low")
+    after.sort(key=lambda r: order.index(r.get("strength", "low")) if r.get("strength") in order else 3)
+    return {"date": rows[starts[-1]].get("date"), "counts": {s: sum(1 for r in after if r.get("strength") == s) for s in order},
+            "items": [{"t": r.get("ticker"), "rule": r.get("rule"), "title": TITLES.get(r.get("rule"), r.get("rule")), "k": KIND.get(r.get("rule"), "F"),
+                       "s": r.get("strength"), "text": str(r.get("sentence", ""))[:220], "why": r.get("why_logged")} for r in after[:8]]}
+
+
+# the live crawl's spider as a 15x11 pixel sprite, two frames so it walks (l = leg, b = body, e = eye)
+SPIDER_FRAMES = (
+    ["..l.........l..", "...l.......l...", "l...l.bbb.l...l", ".l...bbbbb...l.", "..l.bbbbbbb.l..", "lllbbebbbebblll",
+     "..l.bbbbbbb.l..", ".l...bbbbb...l.", "l...l.bbb.l...l", "...l.......l...", "..l.........l.."],
+    [".l...........l.", "..l.........l..", "...ll.bbb.ll...", "l....bbbbb....l", ".ll.bbbbbbb.ll.", "...bbebbbebb...",
+     ".ll.bbbbbbb.ll.", "l....bbbbb....l", "...ll.bbb.ll...", "..l.........l..", ".l...........l."],
+)
+
+# how far along a check is, worked out from its own log lines (sec_crawler.check prints "[k/61] TICKER" while it reads
+# each company, then one line per later step). An estimate, and the screen says so.
+PROGRESS_JS = r"""
+  function tmProgress(lines) {
+    const text = (lines || []).join("\n");
+    const later = [[/Check summary/, 1, "Done"], [/^Notes:/m, .97, "Writing notes"], [/^Findings:/m, .93, "Findings worked out"],
+                   [/Findings log/, .9, "Logging findings"], [/Big funds/, .86, "Big funds (13F)"], [/All large companies/, .82, "All large companies"],
+                   [/Short (volume|interest)/, .78, "Short data"], [/Checking news|^\s*news:/m, .7, "News counts"], [/^Headlines/m, .64, "Headlines"]];
+    for (const [re, p, step] of later) if (re.test(text)) return { p, step };
+    const m = [...text.matchAll(/\[(\d+)\/(\d+)\]\s*([A-Z][A-Z.\-]*)?/g)].pop();
+    if (m) return { p: .05 + .55 * (+m[1] / +m[2]), step: `Reading filings: ${m[1]} of ${m[2]}${m[3] ? " · " + m[3] : ""}` };
+    return { p: .03, step: "Starting" };
+  }
+"""
 
 
 def _coverage(t, c, mine, news):
@@ -163,7 +205,8 @@ def payload(companies, filings, sector_of, insider_filings=None, today=None, fou
     cov = {t: _coverage(t, c, [x for x in filings if x["ticker"] == t], news) for t, c in companies.items()}
     kinds_of = [k for k in KINDS if not (public and k == "Short selling")]   # FINRA isn't on the public copy
     drop = pick_drop(found or [], log_rows, rarity) if log_rows is not None else None
-    return {"fx": fx, "mk": mk, "measures": list(MEASURES), "cov": cov, "kinds_of": kinds_of, "rarity": RARITY, "drop": drop}
+    return {"fx": fx, "mk": mk, "measures": list(MEASURES), "cov": cov, "kinds_of": kinds_of, "rarity": RARITY, "drop": drop,
+            "last_check": last_check(log_rows) if log_rows is not None else None}
 
 
 CHART_HTML = """
@@ -883,3 +926,171 @@ PIXEL_JS = r"""
 
 CSS = CSS + PIXEL_CSS
 JS = JS + PIXEL_JS
+
+
+# ---- phase 4: game feel. The Start button, a loading bar while a check runs, the results screen, the pixel spider,
+# CRT scanlines and 8-bit sounds (both off unless switched on in Settings) ----
+GAME_HTML_NOTE = "built by GAME_JS: #tmStart, #tmLoad and #tmResults are added to the page when it loads"
+
+GAME_CSS = (r"""
+  NOT_T .tm-start, NOT_T .tm-load, NOT_T .tm-res { display:none !important; }
+  T .run-std { display:none; } T .run-tm { display:inline; }   /* the Run panel's Check now is "Start a check" here */
+
+  /* the Start button: the biggest pixel button on the screen */
+  T .tm-start { display:inline-flex; gap:6px; margin-left:auto; }
+  T .tm-start + .tm-x { margin-left:0; }
+  T .tm-start button { font:10px var(--pxf); letter-spacing:.06em; padding:5px 10px; border:0; cursor:pointer;
+    background:var(--amber); color:var(--bg); box-shadow:3px 3px 0 var(--line2); clip-path:var(--notch); }
+  T .tm-start button.tm-ghost { background:var(--card2); color:var(--text); box-shadow:inset 0 0 0 2px var(--line2); }
+  T .tm-start button:active:not(:disabled) { transform:translate(2px, 2px); box-shadow:1px 1px 0 var(--line2); }
+  T .tm-start button:disabled { opacity:.55; cursor:default; }
+  T .tm-start button:focus-visible { outline:2px solid var(--text); outline-offset:2px; }
+
+  /* the loading bar takes the meters' place while a check runs */
+  T .tm-load { display:none; align-items:center; gap:8px; font:10px var(--pxf); color:var(--dim); min-width:0; }
+  T[data-running="1"] .tm-load { display:flex; }
+  T[data-running="1"] #tmMeters { display:none; }
+  T .tm-load .tm-blocks i { width:7px; }
+  T .tm-load b { color:var(--text); font-weight:400; white-space:nowrap; }
+  T .tm-load span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:260px; font-family:var(--mono, ui-monospace, monospace); font-size:11px; }
+
+  /* the results screen at the end of a check: a dialogue box over a dimmed screen */
+  T .tm-res { position:fixed; inset:0; z-index:60; display:grid; place-items:center; background:color-mix(in srgb, var(--bg) 70%, transparent); }
+  T .tm-res[hidden] { display:none; }
+  T .tm-res-box { width:min(560px, calc(100vw - 32px)); max-height:calc(100vh - 64px); overflow:auto; background:var(--card); color:var(--text);
+    padding:20px 22px; clip-path:var(--notch); box-shadow:inset 0 0 0 var(--px) var(--line2); }
+  T .tm-res h2 { font:16px var(--pxf); letter-spacing:.06em; margin:0 0 4px; }
+  T .tm-res .tm-res-sub { color:var(--dim); font-size:13px; margin:0 0 14px; }
+  T .tm-res-tally { display:flex; gap:10px; flex-wrap:wrap; margin:0 0 14px; padding:0; list-style:none; }
+  T .tm-res-tally li { display:flex; align-items:center; gap:6px; font-size:14px; }
+  T .tm-res-tally b { font:18px var(--pxf); }
+  T .tm-res ol { list-style:none; margin:0 0 16px; padding:0; display:grid; gap:6px; }
+  T .tm-res ol button { all:unset; box-sizing:border-box; width:100%; cursor:pointer; display:grid; grid-template-columns:auto auto 1fr; gap:4px 8px;
+    align-items:baseline; padding:8px 10px; background:var(--card2); box-shadow:inset 0 0 0 2px var(--line); }
+  T .tm-res ol button:hover, T .tm-res ol button:focus-visible { box-shadow:inset 0 0 0 2px var(--amber); }
+  T .tm-res ol small { grid-column:1 / -1; color:var(--dim); font-size:12.5px; line-height:1.4; }
+  T .tm-res .tm-res-none { color:var(--dim); font-size:14px; margin:0 0 16px; }
+  T .tm-res-go { display:flex; justify-content:flex-end; }
+  T .tm-res-go.tm-start { margin-left:0; }
+  T[data-motion=on] .tm-res ol li { animation:tm-in .32s steps(4, end) both; }
+  T[data-motion=on] .tm-res ol li:nth-child(2) { animation-delay:.12s; } T[data-motion=on] .tm-res ol li:nth-child(3) { animation-delay:.24s; }
+  T[data-motion=on] .tm-res ol li:nth-child(n+4) { animation-delay:.36s; }
+  @keyframes tm-in { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
+  @media (prefers-reduced-motion:reduce) { T .tm-res ol li { animation:none !important; } }
+
+  /* scanlines: thin dark lines over everything, never moving; clicks go through them */
+  T[data-crt=on] body::after { content:""; position:fixed; inset:0; z-index:90; pointer-events:none;
+    background:repeating-linear-gradient(to bottom, transparent 0 2px, rgba(0, 0, 0, .13) 2px 3px); }
+""".replace("NOT_T", NOT_T).replace("T[", T + "[").replace("T {", T + " {").replace("T ", T + " "))
+
+GAME_JS = (PROGRESS_JS + r"""
+  // ---- Pixel terminal: the pixel spider sprite (template.py's live crawl calls this in the terminal layout) ----
+  window.tmPixelSpider = (ctx, body, clock, C, still) => {
+    const FR = __SPRITE__, frame = FR[still ? 0 : Math.floor(clock * 5) % 2], P = 4;
+    const w = frame[0].length * P, h = frame.length * P, x0 = Math.round(body.x - w / 2), y0 = Math.round(body.y - h / 2);
+    const ink = { l: C.leg, b: C.leg, e: C.tip };
+    frame.forEach((row, y) => [...row].forEach((c, x) => { if (ink[c]) { ctx.fillStyle = ink[c]; ctx.fillRect(x0 + x * P, y0 + y * P, P, P); } }));
+  };
+
+  // ---- Pixel terminal: Start, the loading bar, the results screen, 8-bit sounds (dashboard/terminal.py) ----
+  (() => {
+    const el = id => document.getElementById(id);
+    const dataEl = el("tmData"); if (!dataEl) return;
+    const T = JSON.parse(dataEl.textContent), R = T.rarity || {}, html = document.documentElement;
+    const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    const inTerminal = () => html.dataset.layout === "terminal";
+    const quiet = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    // 8-bit sounds: square-wave beeps made in the browser (no sound files), only when switched on in Settings
+    let ac = null;
+    const beep = notes => {
+      if (!(window.SETTINGS || {}).sounds || !inTerminal()) return;
+      try {
+        ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+        let t = ac.currentTime;
+        for (const [hz, len] of notes) {
+          const o = ac.createOscillator(), g = ac.createGain();
+          o.type = "square"; o.frequency.value = hz; g.gain.setValueAtTime(.05, t); g.gain.exponentialRampToValueAtTime(.0001, t + len);
+          o.connect(g).connect(ac.destination); o.start(t); o.stop(t + len); t += len * .9;
+        }
+      } catch (e) {}
+    };
+    const SOUND = { click: [[880, .04]], start: [[523, .07], [659, .07], [784, .1]], done: [[784, .08], [988, .08], [1319, .16]],
+                    legendary: [[659, .08], [784, .08], [988, .08], [1319, .1], [1568, .22]] };
+    document.addEventListener("click", ev => {
+      if (ev.target.closest(".ws button, .tm-dock button, .tm-chart button, .tm-res button") && !ev.target.closest(".tm-start")) beep(SOUND.click);
+    });
+
+    // Start (and Last check) on the dock's bar, next to the run log they feed; the loading bar takes the meters' place
+    const own = el("wsOwn"), dockX = el("tmDockX"); if (!own || !dockX) return;
+    if (!el("ctlBtn")) return;   // the public copy has no Run panel, so no Start, loading bar or results either
+    const box = document.createElement("span"); box.className = "tm-start";
+    box.innerHTML = `<button type="button" id="tmStart" title="Run one check now: the same as Check now in the Run panel">▶ Start</button>`
+      + (T.last_check ? `<button type="button" class="tm-ghost" id="tmLastBtn" title="What the last check found">Last check</button>` : "");
+    dockX.before(box);
+    const load = document.createElement("div"); load.className = "tm-load"; load.id = "tmLoad"; load.setAttribute("role", "status");
+    (el("tmMeters") || own).before(load);
+    const served = /^https?:$/.test(location.protocol);
+    el("tmStart").onclick = async () => {
+      if (!served || !window.runJob) { el("ctlBtn")?.click(); return; }   // opened as a file: the Run panel explains why nothing can start
+      beep(SOUND.start); el("tmStart").disabled = true;
+      await window.runJob("check");
+    };
+
+    // the loading bar follows the Run panel's own status updates (no extra requests)
+    const N = 20;
+    addEventListener("run:status", ev => {
+      const st = ev.detail, running = !!(st && st.running);
+      el("tmStart").disabled = running;
+      el("tmStart").textContent = running ? "Running…" : "▶ Start";
+      if (!running) return;
+      const job = st.running === "check" ? tmProgress(st.lines) : null;
+      const lit = job ? Math.round(job.p * N) : 0;
+      load.innerHTML = `<b>${job ? "Checking" : esc(st.label)}</b><span class="tm-blocks" aria-hidden="true">${
+        Array.from({ length: N }, (_, i) => `<i class="${i < lit ? "on" : ""}"></i>`).join("")}</span>`
+        + `<span>${job ? esc(job.step) : "running"}</span>`;
+      load.title = job ? "How far along, estimated from the check's own log lines" : "";
+    });
+
+    // the results screen: what the last check added to the findings log, strongest first
+    const res = document.createElement("div"); res.className = "tm-res"; res.id = "tmResults"; res.hidden = true;
+    res.setAttribute("role", "dialog"); res.setAttribute("aria-modal", "true"); res.setAttribute("aria-labelledby", "tmResH");
+    document.body.append(res);
+    const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const nice = d => { const [y, m, dd] = String(d).split("-"); return `${MONTHS[+m - 1]} ${+dd}, ${y}`; };
+    let back = null;
+    function showResults() {
+      const L = T.last_check; if (!L) return;
+      const c = L.counts, any = c.high + c.medium + c.low;
+      const tally = ["high", "medium", "low"].map(s => `<li><span class="tm-badge ${({ high: "legendary", medium: "rare", low: "common" })[s]}">${esc(R[s])}</span><b>${c[s]}</b> new</li>`).join("");
+      res.innerHTML = `<div class="tm-res-box"><h2 id="tmResH">Check complete</h2>
+        <p class="tm-res-sub">${nice(L.date)}: ${any ? `${c.high} new legendary, ${c.medium} rare and ${c.low} common, counted from the findings log (new findings and ones whose strength changed).` : "nothing new or changed in the findings log."}</p>
+        <ul class="tm-res-tally">${tally}</ul>
+        ${any ? `<ol>${L.items.map(i => `<li><button type="button" data-t="${esc(i.t)}">`
+          + `<span class="tm-badge ${({ high: "legendary", medium: "rare", low: "common" })[i.s]}">${esc(R[i.s] || i.s)}</span><b>${esc(i.t)}</b>`
+          + `<span>${esc(i.title)}${i.why === "strength changed" ? " (strength changed)" : ""}</span><small>${esc(i.text)}</small></button></li>`).join("")}</ol>`
+          + (any > L.items.length ? `<p class="tm-res-none">${any - L.items.length} more in the Findings tab.</p>` : "")
+        : `<p class="tm-res-none">The findings already on the page are unchanged.</p>`}
+        <div class="tm-res-go tm-start"><button type="button" id="tmResOk">Continue</button></div></div>`;
+      back = document.activeElement; res.hidden = false; el("tmResOk").focus();
+      beep(c.high ? SOUND.legendary : SOUND.done);
+    }
+    const hideResults = () => { res.hidden = true; back && back.focus && back.focus(); };
+    res.addEventListener("click", ev => {
+      if (ev.target === res || ev.target.closest("#tmResOk")) return hideResults();
+      const pick = ev.target.closest("[data-t]"); if (!pick) return;
+      hideResults();
+      const row = document.querySelector(`#wsList [data-t="${CSS.escape(pick.dataset.t)}"]`); row && row.click();
+    });
+    res.addEventListener("keydown", ev => { if (ev.key === "Escape") { ev.stopPropagation(); hideResults(); } });
+    if (el("tmLastBtn")) el("tmLastBtn").onclick = showResults;
+    window.tmShowResults = showResults;
+
+    // straight after a check this page started, the new page opens on the results (controls.py leaves the note)
+    let just = null; try { just = JSON.parse(sessionStorage.getItem("crawler.justRan") || "null"); sessionStorage.removeItem("crawler.justRan"); } catch (e) {}
+    if (just && just.job === "check" && inTerminal()) setTimeout(showResults, quiet() ? 0 : 300);
+  })();
+""").replace("__SPRITE__", json.dumps(SPIDER_FRAMES))
+
+CSS = CSS + GAME_CSS
+JS = JS + GAME_JS

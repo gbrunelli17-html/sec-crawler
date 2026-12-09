@@ -39,7 +39,9 @@ HEAD_JS = r"""<script>
     termView: "price",         // Pixel terminal chart: price (private page) / fund (quarterly numbers)
     termRange: "1Y",           // Pixel terminal chart: 1Y / 3Y / All
     termMeasure: "Revenue",    // Pixel terminal chart: which quarterly number
-    termOver: [],              // Pixel terminal chart: overlays switched on (ma50 ma200 ret vol dd); none at first
+    termOver: [],
+    crt: false,                // Pixel terminal: scanlines over the screen, like an old monitor
+    sounds: false,             // Pixel terminal: short 8-bit beeps on clicks, Start and the results              // Pixel terminal chart: overlays switched on (ma50 ma200 ret vol dd); none at first
     tab: "ws",                 // the tab that was open last
     startTab: "last",          // the tab the page opens on: last / ws / big / findings / filings
     tabCounts: true,           // the numbers on the tabs
@@ -67,6 +69,7 @@ HEAD_JS = r"""<script>
   document.documentElement.dataset.layout = SETTINGS.layout;
   document.documentElement.dataset.width = SETTINGS.width;
   document.documentElement.dataset.motion = SETTINGS.motion ? "on" : "off";
+  document.documentElement.dataset.crt = SETTINGS.crt ? "on" : "off";
   document.documentElement.dataset.tabcounts = SETTINGS.tabCounts ? "on" : "off";
   // Big picture panels you switched off, as one list the CSS can match ("growth insiders")
   document.documentElement.dataset.bphide = ["Since", "Pinned", "Newest", "Growth", "Place", "Insiders", "Kinds", "Recent", "Energy", "Headlines", "Paper"]
@@ -116,6 +119,8 @@ __THEMES_SETTINGS__
     {toggle("tabCounts", "Show counts on the tabs", "They follow the sector filter.")}
     {seg("width", "Page width", [("normal", "Normal"), ("wide", "Wide"), ("full", "Full")])}
     {toggle("motion", "Animations", "Off: nothing slides or fades (the live crawl still moves).")}
+    {toggle("crt", "CRT scanlines", "Pixel terminal only: thin lines over the screen, like an old monitor.")}
+    {toggle("sounds", "8-bit sounds", "Pixel terminal only: short beeps on clicks, Start and the results screen.")}
   </section>
 
   <section class="set-grp"><h3>Big picture</h3>
@@ -453,6 +458,7 @@ JS = r"""
     colors: v => document.querySelector(`.sw[data-c="${v}"]`)?.click(),
     coSort: () => typeof arrangeCompanies === "function" && arrangeCompanies(),
     coView: () => typeof arrangeCompanies === "function" && arrangeCompanies(),
+    crt: v => document.documentElement.dataset.crt = v ? "on" : "off",
   };
   const asValue = (key, raw) => typeof SETTING_DEFAULTS[key] === "number" ? +raw : raw;
   function drawControls() {

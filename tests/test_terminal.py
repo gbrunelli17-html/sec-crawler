@@ -80,8 +80,9 @@ class MarkupTest(unittest.TestCase):
         self.assertNotIn('data-dock="log"', html)
 
     def test_every_looked_up_id_exists(self):
-        html = tm.render(public=False) + workspace.render({"cos": [], "fd": {}, "kinds": {}}) + controls.PANEL_HTML + ds.PANEL_HTML
-        ids = set(re.findall(r'\bid="([\w-]+)"', html)) | set(re.findall(r'\.id = "([\w-]+)"', tm.JS))   # some the script makes
+        html = (tm.render(public=False) + workspace.render({"cos": [], "fd": {}, "kinds": {}}) + controls.BUTTON_HTML + controls.PANEL_HTML
+                + ds.PANEL_HTML + tm.JS)   # the script writes some markup itself (Start, the results screen)
+        ids = set(re.findall(r'\bid="([\w-]+)"', html)) | set(re.findall(r'\.id = "([\w-]+)"', tm.JS))
         wanted_ids = set(re.findall(r'\bel\("([\w-]+)"\)', tm.JS))
         self.assertIn("tmDock", wanted_ids)
         for wanted in wanted_ids:
@@ -241,6 +242,87 @@ class MetersTest(unittest.TestCase):
                         and have["Event reports"] and have["News counts"])
         self.assertFalse(have["Quarterly and yearly reports"])   # no 10-Q or 10-K in the made-up filings
         self.assertFalse(dict(p["cov"]["NEW"])["News counts"])   # GDELT refused: not counted as having news
+
+
+# ---- phase 4: game feel ----
+import json as _json
+
+
+class ResultsTest(unittest.TestCase):
+    ROWS = [{"type": "check", "date": "2026-12-08"},
+            {"type": "finding", "first_seen": "2026-12-08", "why_logged": flog.NEW, "ticker": "OLD", "rule": "margins", "strength": "high", "sentence": "old"},
+            {"type": "check", "date": "2026-12-09"},
+            {"type": "finding", "first_seen": "2026-12-09", "why_logged": flog.NEW, "ticker": "AAA", "rule": "large_sale", "strength": "high", "sentence": "A sold."},
+            {"type": "finding", "first_seen": "2026-12-09", "why_logged": flog.NEW, "ticker": "BBB", "rule": "margins", "strength": "low", "sentence": "B."},
+            {"type": "finding", "first_seen": "2026-12-09", "why_logged": flog.STRENGTH_CHANGED, "ticker": "CCC", "rule": "first_buy", "strength": "medium", "sentence": "C."},
+            {"type": "finding", "first_seen": "2026-12-09", "why_logged": flog.RULE_CHANGED, "ticker": "DDD", "rule": "margins", "strength": "high", "sentence": "D."}]
+
+    def test_counts_only_what_the_last_check_logged(self):
+        r = tm.last_check(self.ROWS)
+        self.assertEqual(r["date"], "2026-12-09")
+        self.assertEqual(r["counts"], {"high": 1, "medium": 1, "low": 1})   # a rule change isn't company news
+        self.assertEqual([i["t"] for i in r["items"]], ["AAA", "CCC", "BBB"])   # strongest first
+        self.assertEqual(r["items"][0]["text"], "A sold.")
+
+    def test_nothing_without_a_check(self):
+        self.assertIsNone(tm.last_check([]))
+        self.assertEqual(tm.last_check([{"type": "check", "date": "2026-12-09"}])["counts"], {"high": 0, "medium": 0, "low": 0})
+
+    def test_results_only_on_the_private_page(self):
+        self.assertEqual(tm.payload(COS, FILINGS, SECTORS, log_rows=self.ROWS)["last_check"]["date"], "2026-12-09")
+        self.assertIsNone(tm.payload(COS, FILINGS, SECTORS, log_rows=None)["last_check"])
+
+
+class GameSettingsTest(unittest.TestCase):
+    def test_crt_and_sounds_start_off(self):
+        d = setting_defaults()
+        self.assertEqual(d["crt"].strip(), "false")
+        self.assertEqual(d["sounds"].strip(), "false")
+        self.assertIn('data-key="crt"', ds.PANEL_HTML)
+        self.assertIn('data-key="sounds"', ds.PANEL_HTML)
+
+    def test_crt_only_in_the_terminal_and_never_animated(self):
+        self.assertIn("data-crt=on", tm.CSS.replace('"', ""))
+        crt = [sel for sel in selectors(tm.CSS) if "data-crt" in sel]
+        self.assertTrue(crt)
+        self.assertTrue(all("data-layout=terminal" in sel.replace('"', "") for sel in crt))
+
+    def test_sprite_frames_are_the_same_size(self):
+        a, b = tm.SPIDER_FRAMES
+        self.assertEqual(len(a), len(b))
+        self.assertTrue(all(len(row) == len(a[0]) for row in a + b))
+        self.assertTrue(set("".join(a + b)) <= set(".lbe"))
+        self.assertNotEqual(a, b)   # two frames, so it walks
+
+    def test_start_uses_the_run_panel(self):
+        # the Start button asks the same server, with the same token, as Check now (no new endpoint)
+        self.assertIn("window.runJob", controls.JS)
+        self.assertIn('"run:status"', controls.JS)
+        self.assertIn("runJob(\"check\")", tm.JS)
+
+
+@unittest.skipUnless(shutil.which("node"), "needs Node.js to run the script")
+class ProgressTest(unittest.TestCase):
+    def progress(self, lines):
+        code = tm.PROGRESS_JS + f"\nconsole.log(JSON.stringify(tmProgress({_json.dumps(lines)})));"
+        out = subprocess.run(["node", "-e", code], capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return _json.loads(out.stdout)
+
+    def test_reading_companies_counts_up(self):
+        a = self.progress(["Insider history: up to date.", "  [1/61] AAPL  [2/61] MSFT"])
+        b = self.progress(["Insider history: up to date.", "  [1/61] AAPL  [2/61] MSFT  [40/61] NVDA"])
+        self.assertLess(a["p"], b["p"])
+        self.assertIn("40 of 61", b["step"])
+
+    def test_news_numbers_dont_go_back(self):
+        # the news step numbers its companies from 1 again: that's later in the check, not a step back
+        p = self.progress(["  [61/61] WMT", "Headlines (Fed RSS): 0 new.", "  [1/61] NVDA: not fetched"])
+        self.assertGreater(p["p"], self.progress(["  [61/61] WMT"])["p"])
+
+    def test_summary_means_done(self):
+        self.assertEqual(self.progress(["Check summary: 61 companies checked"])["p"], 1)
+        self.assertLess(self.progress([])["p"], 0.1)
 
 
 @unittest.skipUnless(shutil.which("node"), "needs Node.js to check the script")

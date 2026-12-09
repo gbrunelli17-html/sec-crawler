@@ -16,7 +16,7 @@ PANEL_HTML = """
   <p class="run-status" id="runStatus" role="status">Looking for the local server…</p>
 
   <div class="run-acts" id="runActs">
-    <button type="button" class="run-act run-main" data-job="check"><b>Check now</b><span>Reads new SEC filings for every watched company, then refreshes this page. A few minutes.</span></button>
+    <button type="button" class="run-act run-main" data-job="check"><b><span class="run-std">Check now</span><span class="run-tm">▶ Start a check</span></b><span>Reads new SEC filings for every watched company, then refreshes this page. A few minutes.</span></button>
     <label class="run-act run-loop"><span><b>Keep checking</b><span id="runEvery">Checks again every 5 minutes while this server is running.</span></span>
       <input type="checkbox" id="runLoop"><i aria-hidden="true"></i></label>
     <div class="run-act run-loop run-daily"><span><b>Check every day</b><span id="dayText">Runs one check a day by itself, even with this page closed.</span></span>
@@ -57,6 +57,7 @@ PANEL_HTML = """
 
 CSS = r"""
   /* ---- Run button and panel ---- */
+  .run-tm { display:none; }   /* the Pixel terminal's name for Check now (dashboard/terminal.py shows it there) */
   .run-btn { display:inline-flex; align-items:center; gap:8px; background:var(--text); color:var(--bg); border:0; border-radius:8px;
              padding:6px 13px 6px 11px; font:700 13px var(--sans); cursor:pointer; transition:transform .1s; }
   .run-btn:active { transform:translateY(1px); }
@@ -195,10 +196,12 @@ JS = r"""
       if (!served) { st = null; draw(); return; }
       try { st = await (await fetch("/api/run", { cache: "no-store" })).json(); } catch (e) { st = null; }
       draw();
+      dispatchEvent(new CustomEvent("run:status", { detail: st }));   // the Pixel terminal's loading bar follows the run
       // a job that rewrites the page just ended: load the new page (the open tab and filters come back)
       if (st && wasRunning && !st.running && st.last && st.last.ended !== seenEnd) notifyDone(st.last);
       if (st && wasRunning && !st.running && st.last && st.last.ended !== seenEnd && st.last.ok && st.last.job !== "news") {
         status.innerHTML = "<b>Done.</b> Loading the new page…";
+        try { sessionStorage.setItem("crawler.justRan", JSON.stringify({ job: st.last.job, ended: st.last.ended })); } catch (e) {}   // the new page can say how it went
         setTimeout(() => location.reload(), 900); return;
       }
       if (st && st.last) seenEnd = seenEnd ?? st.last.ended;
@@ -221,6 +224,9 @@ JS = r"""
       } catch (e) { status.textContent = "Couldn't reach the local server."; }
       poll();
     }
+
+    // the Pixel terminal's Start button: the same request as Check now, with the same token (no new way in)
+    window.runJob = async job => { if (!st) await poll(); return send(job); };
 
     const open = on => {
       panel.hidden = !on; btn.setAttribute("aria-expanded", on);

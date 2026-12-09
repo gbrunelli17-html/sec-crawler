@@ -706,6 +706,8 @@ __CMD_HTML__
       ctx.beginPath(); ctx.moveTo(body.x, body.y + 6); ctx.lineTo(x, y); ctx.stroke();
     }
     ctx.globalAlpha = 1;
+    // in the Pixel terminal layout the spider is a pixel sprite (dashboard/terminal.py); everywhere else, the one below
+    if (window.tmPixelSpider && document.documentElement.dataset.layout === "terminal") { ctx.shadowBlur = 0; tmPixelSpider(ctx, body, clock, C, still); return; }
     // legs
     ctx.shadowColor = C.glow; ctx.shadowBlur = 7;
     for (let i = 0; i < legs.length; i++) {
