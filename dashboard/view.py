@@ -48,6 +48,7 @@ RULE_TITLES = {
     "news_spike": "News volume spike",
     "short_volume": "Off-exchange short volume jump",
     "short_interest": "Short interest change",
+    "fund_count": "Change in funds holding (13F)",
     "convergence": "Several sources lined up",
 }
 
@@ -603,6 +604,20 @@ def chart_rfdiff(c):
     return bar + f'<ul class="rf-list">{rows}</ul>'
 
 
+def chart_funds(c):
+    """Big funds (13F): how many funds reported the company, the quarter before (gray) and the latest (colored)."""
+    hi = max(c["before"], c["now"])
+    L, R = 150, W - 64
+    out = []
+    for i, (label, day, n, color) in enumerate((("Quarter before", c["before_day"], c["before"], OTHER),
+                                                 ("Latest quarter", c["day"], c["now"], BUY if c["now"] >= c["before"] else SALE))):
+        y = 6 + i * 28
+        out.append(text(L - 10, y + 11, label, "lbl", "end"))
+        out.append(hbar(L, scale(n, 0, hi, L, R), y, 14, color, f"{n:,} funds on {nice(day)}"))
+        out.append(text(scale(n, 0, hi, L, R) + 6, y + 11, f"{n:,}", "lbl"))
+    return svg(W, 64, "Number of funds reporting the company", out)
+
+
 def chart_quote(c):
     """The sentence the red flag was found in, with its page, exactly as written."""
     return "".join(f'<blockquote class="fd-quote">{e(q["text"])}<cite>p. {q["page"]}</cite></blockquote>' for q in c["quotes"][:2])
@@ -610,7 +625,7 @@ def chart_quote(c):
 
 CHARTS = {"market": chart_market, "share": chart_share, "trades": chart_trades, "sales": chart_sales, "bars": chart_bars, "strip": chart_strip, "timeline": chart_timeline,
           "rfdiff": chart_rfdiff, "quote": chart_quote, "lines": chart_lines, "news": chart_news, "shorts": chart_shorts, "stack": chart_stack,
-          "short_interest": chart_short_interest}
+          "short_interest": chart_short_interest, "funds": chart_funds}
 LEGENDS = {"timeline": f'<div class="vlegend"><span><i style="color:{BUY}">▲</i> buys (above the line)</span>'
                        f'<span><i style="color:{SALE}">▼</i> sales (below)</span></div>',
            "rfdiff": f'<div class="vlegend"><span><i style="color:{BUY}">■</i> added (+)</span><span><i style="color:{SALE}">■</i> removed (−, struck through)</span>'

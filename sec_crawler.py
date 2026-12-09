@@ -755,9 +755,10 @@ def outside_data(public=False):
     public=True leaves out FINRA (short volume and short interest): its terms allow personal use only."""
     # FRED isn't here on purpose: its numbers are never saved (fetched fresh by --serve instead)
     history = load_cache(INSIDER_HISTORY_FILE)   # SEC data, public
+    funds = load_cache(HOLDINGS_13F_FILE)        # SEC data, public
     return {"news": load_news(), "shorts": load_cache(SHORTS_FILE), "frames": load_cache(FRAMES_FILE),
-            "short_interest": load_cache(SHORT_INTEREST_FILE), "insider_history": history} if not public else \
-        {"news": load_news(), "frames": load_cache(FRAMES_FILE), "insider_history": history}
+            "short_interest": load_cache(SHORT_INTEREST_FILE), "insider_history": history, "holdings_13f": funds} if not public else \
+        {"news": load_news(), "frames": load_cache(FRAMES_FILE), "insider_history": history, "holdings_13f": funds}
 
 
 LOCK_FILE = DATA / "crawler.lock"
@@ -935,7 +936,8 @@ def run_check(ciks):
         print(f"Couldn't get SEC 13F holdings: {e}")
     try:   # findings are extra; if they break, the dashboard and notes still get made
         found, stats = findings.build_findings(filings, SECTOR_OF, FLAGGED_8K, companies, news=news, shorts=shorts, frames=frames,
-                                                       short_interest=short_interest, insider_history=history)
+                                                       short_interest=short_interest, insider_history=history,
+                                                       holdings_13f=holdings)
         # before saving over the old findings: alert about high-strength ones that weren't there last time
         old = json.loads(FINDINGS_FILE.read_text())["findings"] if FINDINGS_FILE.exists() else None
         finding_alerts.alert_new(old, found)

@@ -217,3 +217,40 @@ def refresh(store, get, companies, filings, log=print):
     store.update({"windows": names, "cusip_list": every, "companies": summarize(ticker_cusips, parsed[0], parsed[1], predecessors),
                   "missing": sorted(t for t in companies if t not in ticker_cusips)})
     return len(store["companies"])
+
+
+# ---------------- the finding ----------------
+# Only the NUMBER of funds reporting a company is used. Checked on real data (June vs March 2026): single holders
+# jump around for paperwork reasons (Invesco rose 200-340% at a dozen companies at once; nearly every top ten had
+# "new" funds that are big fund families filing under another SEC number), so a rule on them would flag filing
+# habits, not decisions. Across the 61 companies the count of funds moved 3.7% in the middle and 11% at the 90th.
+COUNT_CHANGE = (15, 25, 40)   # % change in the number of funds: low, medium, high
+DATA_PAGE = "https://www.sec.gov/data-research/sec-markets-data/form-13f-data-sets"
+
+
+def findings(store, sector_of, make):
+    """The number of funds reporting a company changed COUNT_CHANGE[0]%+ from the quarter before."""
+    found = []
+    for t, c in (store.get("companies") or {}).items():
+        if t not in sector_of or not c["filers_before"]:
+            continue
+        change = round((c["filers"] / c["filers_before"] - 1) * 100, 1)   # rounded, so 15.0% isn't 14.999...%
+        lv = next((name for name, cut in zip(("high", "medium", "low"), reversed(COUNT_CHANGE)) if abs(change) >= cut), None)
+        if not lv:
+            continue
+        way = "more" if change > 0 else "fewer"
+        found.append(make(
+            "fund_count", f"the number of funds reporting the company changed {COUNT_CHANGE[0]}%+ in a quarter",
+            t, sector_of, c["period"],
+            f"{c['filers']:,} funds reported holding {t} on {c['period']}, {abs(change):.0f}% {way} than the "
+            f"{c['filers_before']:,} on {c['before']} (SEC Form 13F reports).",
+            [["Funds, this quarter", f"{c['filers']:,}"], ["Funds, quarter before", f"{c['filers_before']:,}"],
+             ["Change", f"{change:+.1f}%"], ["Shares they reported", f"{c['shares']:,}"],
+             ["Shares, quarter before", f"{c['shares_before']:,}"]],
+            DATA_PAGE, lv,
+            f"{lv}: {abs(change):.0f}% change in the number of funds ({COUNT_CHANGE[2]}%+ = high, "
+            f"{COUNT_CHANGE[1]}%+ = medium, {COUNT_CHANGE[0]}%+ = low)",
+            {"type": "funds", "before": c["filers_before"], "now": c["filers"], "before_day": c["before"], "day": c["period"]},
+            "Form 13F reports as filed, original reports only; funds file up to 45 days after the quarter ends, so this "
+            "describes the quarter's last day, not today. It counts funds, not why they bought or sold."))
+    return found

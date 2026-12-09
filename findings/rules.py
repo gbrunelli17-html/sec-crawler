@@ -724,7 +724,7 @@ def rank(found):
 
 
 def build_findings(filings, sector_of, flagged_items, companies=None, news=None, shorts=None, frames=None,
-                   short_interest=None, insider_history=None):
+                   short_interest=None, insider_history=None, holdings_13f=None):
     """Run every rule on the watched companies. Returns (ranked findings, stats).
     companies (saved company records, with their quarterly "history") adds the accounting checks;
     stats["accounting"] then says, per company and check, whether it flagged, passed, or couldn't run.
@@ -765,6 +765,9 @@ def build_findings(filings, sector_of, flagged_items, companies=None, news=None,
         stats["market_missing"] = {t: frames_source.why_not_placed(frames, c) for t, c in ciks.items() if t not in stats["market"]}
         # the middle of all large companies on each measure, for the charts' reference lines
         stats["market_medians"] = {k: statistics.median(v) for k, v in pools.items() if v}
+    if holdings_13f:
+        from sources import holdings_13f as holdings_source
+        rules.append(("big funds", lambda: holdings_source.findings(holdings_13f, sector_of, make)))
     if news:
         from sources import news as news_source
         rules.append(("news spike", lambda: news_source.news_findings(news, sector_of, make)))

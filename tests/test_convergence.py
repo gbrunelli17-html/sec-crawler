@@ -58,7 +58,7 @@ class Convergence(unittest.TestCase):
     def test_every_rule_has_a_kind(self):
         from dashboard import view as findings_view
         for rule in findings_view.RULE_TITLES:
-            if rule != "convergence":
+            if rule != "convergence" and rule not in fc.LEFT_OUT:
                 self.assertIn(rule, fc.KIND, rule)
 
 

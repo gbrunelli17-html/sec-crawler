@@ -99,3 +99,25 @@ class OfficialListTests(unittest.TestCase):
                         ("2026-03-31", {"222222102": old}), {"OMU": ["222222102"]})["OMU"]
         self.assertEqual((s["filers"], s["shares"], s["filers_before"]), (3, 30, 0))
         self.assertEqual(s["predecessors"], [{"cusip": "222222102", "filers": 4, "shares": 400, "filers_before": 4, "shares_before": 400}])
+
+
+class FundCountFindingTests(unittest.TestCase):
+    def store(self, before, now):
+        return {"companies": {"MADE": {"filers": now, "filers_before": before, "shares": 1, "shares_before": 1,
+                                       "period": "2026-06-30", "before": "2026-03-31"}}}
+
+    def test_strength_by_change(self):
+        from findings.rules import make
+        sector = {"MADE": "Made-up"}
+        got = lambda b, n: [f["strength"] for f in h.findings(self.store(b, n), sector, make)]
+        self.assertEqual(got(1000, 1100), [])          # +10%: ordinary
+        self.assertEqual(got(1000, 1150), ["low"])
+        self.assertEqual(got(1000, 740), ["medium"])   # -26%
+        self.assertEqual(got(1000, 1400), ["high"])
+        self.assertEqual(got(0, 400), [])              # nothing to compare with
+
+    def test_card_chart_draws(self):
+        from dashboard import view
+        from findings.rules import make
+        f = h.findings(self.store(1000, 1400), {"MADE": "Made-up"}, make)[0]
+        self.assertIn("1,400 funds on", view.CHARTS[f["chart"]["type"]](f["chart"]))

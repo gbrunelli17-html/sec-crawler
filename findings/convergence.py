@@ -32,6 +32,9 @@ KIND = {
     "news_spike": "News",
     "short_volume": "Short selling", "short_interest": "Short selling",
 }
+# rules kept out of the score on purpose (each with the reason); a test checks every other rule has a kind
+LEFT_OUT = {"fund_count": "13F counts describe a quarter's last day and arrive up to 4.5 months later, so they "
+                          "can't line up in time with this week's filings"}
 KINDS = ["Insider trades", "Ownership", "Filing text", "Financials", "8-K", "News", "Short selling"]
 
 
