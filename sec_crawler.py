@@ -68,6 +68,7 @@ from sources import eia   # oil and natural gas prices and stocks (EIA, needs EI
 from sources import finnhub_news   # company headlines (Finnhub, needs FINNHUB_API_KEY; personal use only)
 from sources import fed_rss   # Federal Reserve press releases and speeches (RSS)
 from sources import prices as price_source   # daily closes (Finnhub quote, needs FINNHUB_API_KEY), for the paper predictions
+from sources import tiingo_prices   # past daily prices (Tiingo, needs TIINGO_API_KEY; personal use only)
 import predictions   # paper predictions: logged before the result is known, scored later (private only)
 from sources import holdings_13f as holdings_source   # big funds' holdings (Form 13F data sets)
 from sources import frames as frames_source   # one number for every company, to place the watched ones among all
@@ -103,7 +104,7 @@ HERE = Path(__file__).parent
 DASHBOARD = HERE / "dashboard.html"     # the page you open
 PUBLIC_PAGE = HERE / "public" / "index.html"   # --public: a copy safe to put online (no FINRA, no FRED)
 PUBLIC_NEVER = ("finra.org", "FINRA-reported", "reported to FINRA", "Off-exchange short volume", "Short interest",
-                "short_volume", "short_interest", "id=\"econ\"", "finnhub", "Finnhub", "paper-predictions", "Paper predictions")   # must not appear in the public page
+                "short_volume", "short_interest", "id=\"econ\"", "finnhub", "Finnhub", "paper-predictions", "Paper predictions", "tiingo", "Tiingo")   # must not appear in the public page
 DATA = HERE / "data"                    # everything the crawler saves and rebuilds itself (git-ignored)
 DATA.mkdir(exist_ok=True)
 DATA_FILE = DATA / "filings.json"       # every saved filing and company record
@@ -113,7 +114,7 @@ SHORTS_FILE = DATA / "shorts.json"      # FINRA off-exchange short volume, watch
 SHORT_INTEREST_FILE = DATA / "short_interest.json"   # FINRA short interest, watched tickers only (personal use)
 ENERGY_FILE = DATA / "energy.json"   # EIA oil and gas prices and inventories (public domain)
 HEADLINES_FILE = DATA / "headlines.json"   # headlines from news sources (titles and links only)
-PRICES_FILE = DATA / "prices.json"   # daily closes from Finnhub, watched companies only (personal use; predictions only)
+PRICES_FILE = DATA / "prices.json"   # daily prices (Finnhub each day, Tiingo for the past), watched companies only (personal use)
 PREDICTIONS_LOG_FILE = DATA / "predictions_log.jsonl"   # append-only paper predictions (predictions.py), private
 HOLDINGS_13F_FILE = DATA / "holdings_13f.json"   # big funds holding each company (SEC 13F data sets), a small summary
 FRAMES_FILE = DATA / "frames.json"      # SEC frames: every large company's revenue and profit, last two quarters
@@ -810,6 +811,14 @@ def refresh_predictions(found, tickers):
     except Exception as e:   # one broken source never stops the check
         print(f"Couldn't get closing prices: {str(e)[:150]}")
         prices.setdefault("status", {})["status"] = "failed"
+    try:   # past prices: Tiingo fills the year before and any gaps; never overwrites a saved day
+        got = tiingo_prices.refresh(prices, tickers)
+        st = prices["tiingo_status"]
+        print(f"Past prices (Tiingo): {st['status']}, {st['detail']}.")
+    except KeyError:
+        print("Past prices: skipped, TIINGO_API_KEY isn't in .env.")
+    except Exception as e:
+        print(f"Couldn't get past prices: {tiingo_prices.scrub(e, os.environ.get('TIINGO_API_KEY', ''))[:150]}")
     PRICES_FILE.write_text(json.dumps(prices))
     if found is None:
         return

@@ -180,6 +180,13 @@ class PublicCopyTest(unittest.TestCase):
         import sec_crawler
         self.assertIn("paper-predictions", sec_crawler.PUBLIC_NEVER)
 
+    def test_never_lists_cover_tiingo(self):
+        import re
+        import check_public
+        import sec_crawler
+        self.assertIn("tiingo", sec_crawler.PUBLIC_NEVER)
+        self.assertTrue(any(re.search(p, "price data from tiingo", re.I) for p, _ in check_public.NEVER))
+
 
 if __name__ == "__main__":
     unittest.main()

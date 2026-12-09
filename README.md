@@ -313,6 +313,7 @@ All of it is free, public and official:
 | [Federal Reserve RSS](https://www.federalreserve.gov/feeds/feeds.htm) | Fed press releases and speeches (titles and links) |
 | [EIA API](https://www.eia.gov/opendata/) | oil and natural gas spot prices, crude stocks and gas storage. Optional: needs a free key (`EIA_API_KEY`) |
 | [Finnhub](https://finnhub.io/docs/api/company-news) | headlines about the watched companies (titles and links). Optional: needs a free key (`FINNHUB_API_KEY`). Personal use only, never in the public copy |
+| [Tiingo](https://www.tiingo.com/documentation/end-of-day) | past daily prices (about a year) for the watched companies. Optional: needs a free key (`TIINGO_API_KEY`). Internal use only, never in the public copy |
 | [FINRA short volume](https://www.finra.org/finra-data/browse-catalog/short-sale-volume-data) | daily off-exchange **short volume**. This is not short interest. Personal use only (see below) |
 | [FINRA short interest](https://www.finra.org/finra-data/browse-catalog/equity-short-interest) | twice a month: how many shares are sold short and not yet bought back, and how many days of normal trading that is. Personal use only (see below) |
 | [GDELT](https://www.gdeltproject.org/) | how much news there is about each company. Only counts are saved, never article text |

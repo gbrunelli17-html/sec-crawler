@@ -19,7 +19,8 @@ finds what stands out, shows it on `dashboard.html`, and exports Markdown notes.
   choices live in localStorage), `tape.py` (insider tape), `heatmap.py` (findings by week), `coverage.py` (what each source saved),
   `compare.py` (the Compare tab), `headlines_view.py` (Big picture's oil and gas tiles and headline list; no Finnhub in public), `predictions_view.py` (private only), `command_bar.py` (Jump to…, ⌘K; `/` stays "search the filings"). A new section needs BLOCKS/ANCHOR in settings.py and
   a place in SETTING_DEFAULTS.order
-- `sources/`: `sec_documents.py` (reads the actual filing documents; fetches via `sec_crawler.get`), `sec_text.py` (press releases, risk factors, red flags), `xbrl_series.py` (quarterly history),
+- `sources/`: `tiingo_prices.py` (past daily prices, needs `TIINGO_API_KEY`; "Internal Use Only": private page only;
+  fills each company's past year once, then gaps; `prices.merge_day` never overwrites a saved day), `sec_documents.py` (reads the actual filing documents; fetches via `sec_crawler.get`), `sec_text.py` (press releases, risk factors, red flags), `xbrl_series.py` (quarterly history),
   `news.py` (GDELT), `shorts.py` (FINRA off-exchange short volume), `short_interest.py` (FINRA short interest, twice a month), `macro.py` (FRED, needs `FRED_API_KEY`; in memory only),
   `frames.py` (SEC frames: every large company's revenue and margins, to place the watched ones),
   `insider_history.py` (SEC insider data sets, 12 quarters, watched companies only; history for the insider rules)
