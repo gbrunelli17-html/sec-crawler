@@ -177,8 +177,13 @@ def pick(store, public=False, now=None):
 
 
 def tidy(title):
-    """GDELT returns titles with a space before punctuation ('China , Hong Kong'); shown without it."""
-    return re.sub(r"\s+([,.;:!?%])(?=\s|$)", r"\1", title)
+    """GDELT returns titles split into words and marks ('U . S . stocks', '120 . 3 billion', 'two - day',
+    'China , Hong Kong'); this puts them back together for showing. Only spacing changes, never a word."""
+    t = re.sub(r"(\d) \. (\d)", r"\1.\2", title)                           # 120 . 3 -> 120.3
+    t = re.sub(r"(?<![A-Za-z])([A-Z]) \. ([A-Z]) \.", r"\1.\2.", t)         # U . S . -> U.S.
+    t = re.sub(r"(\w) - (?=[a-z])|(\d) - (?=\w)", lambda m: (m.group(1) or m.group(2)) + "-", t)   # two - day, 2 - Year
+    t = re.sub(r"\s+([,.;:!?%])(?=\s|$)", r"\1", t)                        # China , Hong Kong
+    return re.sub(r"\s{2,}", " ", t).strip()
 
 
 def row(t, h):
@@ -193,7 +198,7 @@ def row(t, h):
         more = f'<details class="hl-also"><summary>+{len(also)} other {"site" if len(also) == 1 else "sites"}</summary>{links}{" …" if len(also) > 8 else ""}</details>'
     return (f'<li data-k="{kinds}"><time datetime="{e(h["published"])}" title="{e(t.strftime("%b %-d, %Y %H:%M UTC") + when_note)}">{t:%b %-d}</time>'
             f'<span class="hl-src">{e(h.get("source", ""))}</span>'
-            f'<span class="hl-ti"><a href="{e(h["link"])}" target="_blank" rel="noopener">{e(tidy(h["title"]))}</a>{more}</span>'
+            f'<span class="hl-ti"><a href="{e(h["link"])}" target="_blank" rel="noopener">{e(tidy(h["title"]) if h.get("feed") == "gdelt" else h["title"])}</a>{more}</span>'
             f'<span class="hl-tags">{tags}</span></li>')
 
 

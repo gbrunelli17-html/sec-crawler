@@ -91,6 +91,10 @@ class HeadlinesTest(unittest.TestCase):
         self.assertIn("fill in over several checks", out)
 
     def test_titles_are_escaped_and_tidied(self):
+        for raw, shown in [("rises by 15 % to USD 120 . 3 billion", "rises by 15% to USD 120.3 billion"),
+                           ("Canadian and U . S . stock markets in late - morning trading", "Canadian and U.S. stock markets in late-morning trading"),
+                           ("Hits 2 - Year Low ?", "Hits 2-Year Low?"), ("Oil rises - Reuters", "Oil rises - Reuters")]:
+            self.assertEqual(hv.tidy(raw), shown)
         s = {"items": {"x": head("<b>Oil</b> , gas up", commodities=["crude oil"])}}
         out = hv.headlines_panel(s, now=NOW)
         self.assertIn("&lt;b&gt;Oil&lt;/b&gt;, gas up", out)
