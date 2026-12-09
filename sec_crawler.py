@@ -62,6 +62,8 @@ from sources import xbrl_series   # quarter-by-quarter history from the XBRL num
 from sources import news as news_source   # news volume from GDELT
 from sources import shorts as short_source   # off-exchange short volume from FINRA
 from sources import short_interest as short_interest_source   # FINRA short interest, twice a month
+from sources import headlines as headline_store   # one store for every headline, duplicates merged
+from sources import fed_rss   # Federal Reserve press releases and speeches (RSS)
 from sources import holdings_13f as holdings_source   # big funds' holdings (Form 13F data sets)
 from sources import frames as frames_source   # one number for every company, to place the watched ones among all
 from sources import insider_history   # the SEC's quarterly insider data sets: older trades to compare with
@@ -104,6 +106,7 @@ FINDINGS_FILE = DATA / "findings.json"
 FINDINGS_LOG_FILE = DATA / "findings_log.jsonl"   # append-only: when each finding was first seen (findings/log.py)
 SHORTS_FILE = DATA / "shorts.json"      # FINRA off-exchange short volume, watched tickers only
 SHORT_INTEREST_FILE = DATA / "short_interest.json"   # FINRA short interest, watched tickers only (personal use)
+HEADLINES_FILE = DATA / "headlines.json"   # headlines from news sources (titles and links only)
 HOLDINGS_13F_FILE = DATA / "holdings_13f.json"   # big funds holding each company (SEC 13F data sets), a small summary
 FRAMES_FILE = DATA / "frames.json"      # SEC frames: every large company's revenue and profit, last two quarters
 INSIDER_HISTORY_FILE = DATA / "insider_history.json"   # Form 4s from the SEC's quarterly data sets, watched companies only
@@ -746,6 +749,25 @@ def load_cache(path):
         return {}
 
 
+def refresh_headlines():
+    """Every headline source in turn, each in its own try, into data/headlines.json. A source that fails or has
+    no key is noted (the dashboard shows it) and skipped; the others still run."""
+    store = load_cache(HEADLINES_FILE)
+    sources = [("Fed RSS", fed_rss.fetch)]
+    for name, fetch in sources:
+        try:
+            got = fetch()
+            added, merged = headline_store.add(store, got)
+            headline_store.note_source(store, name, "ok", f"{added} new, {merged} merged into saved stories")
+            print(f"Headlines ({name}): {added} new" + (f", {merged} copies of saved stories" if merged else "") + ".")
+        except Exception as e:
+            headline_store.note_source(store, name, "failed", str(e))
+            print(f"Couldn't get headlines from {name}: {str(e)[:150]}")
+    headline_store.prune(store)
+    HEADLINES_FILE.write_text(json.dumps(store))
+    return store
+
+
 def load_news():
     return load_cache(NEWS_FILE)
 
@@ -927,6 +949,7 @@ def run_check(ciks):
         print(f"All large companies (SEC frames): " + (f"{got} frames saved." if got else "already up to date today."))
     except Exception as e:
         print(f"Couldn't get SEC frames: {e}")
+    refresh_headlines()
     holdings = load_cache(HOLDINGS_13F_FILE)
     try:   # an SEC source (big funds' quarterly holdings); downloads only when the SEC publishes a new data set
         got = holdings_source.refresh(holdings, get, companies, filings)

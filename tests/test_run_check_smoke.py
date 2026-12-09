@@ -19,13 +19,14 @@ class RunCheckSmokeTest(unittest.TestCase):
             d = Path(d)
             patches = [mock.patch.object(sec_crawler, name, d / f"{name}.json") for name in
                        ("DATA_FILE", "FINDINGS_FILE", "SHORTS_FILE", "SHORT_INTEREST_FILE", "FRAMES_FILE", "NEWS_FILE",
-                        "INSIDER_HISTORY_FILE")]
+                        "INSIDER_HISTORY_FILE", "HEADLINES_FILE", "HOLDINGS_13F_FILE")]
             patches += [mock.patch.object(sec_crawler, "FINDINGS_LOG_FILE", d / "log.jsonl"),
                         mock.patch.object(sec_crawler.news_source, "refresh", return_value=(0, 3)),   # 3 news failures
                         mock.patch.object(sec_crawler.short_source, "refresh", return_value=0),
                         mock.patch.object(sec_crawler.short_interest_source, "refresh", return_value=0),
                         mock.patch.object(sec_crawler.frames_source, "refresh", return_value=0),
                         mock.patch.object(sec_crawler.insider_history, "refresh", return_value=0),
+                        mock.patch.object(sec_crawler.fed_rss, "fetch", side_effect=OSError("made-up outage")),   # a source that's down
                         # nothing in a test may reach the internet: a source that isn't patched above fails loudly
                         mock.patch.object(sec_crawler, "get", side_effect=AssertionError("a test tried to reach the SEC")),
                         mock.patch.object(sec_crawler, "write_dashboard"),
