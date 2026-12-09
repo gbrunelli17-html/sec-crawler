@@ -12,7 +12,7 @@
   <a href="https://www.sec.gov/search-filings/edgar-application-programming-interfaces"><img src="https://img.shields.io/badge/data-SEC%20EDGAR-D7F542?style=for-the-badge" alt="data: SEC EDGAR"></a>
 </p>
 
-<p align="center"><img src="docs/images/dashboard.jpg" alt="The dashboard opening on the Big picture tab: 193 findings across 61 companies, the tab strip with counts, and where to look first" width="900"></p>
+<p align="center"><img src="docs/images/dashboard.jpg" alt="The Workspace tab: the watchlist on the left, Boeing's findings flagged on a time axis in the middle with its signal timeline under it, and its findings on the right" width="900"></p>
 
 SEC Crawler is a Python tool that watches 61 big companies across 11 sectors. It reads their SEC filings and some
 free outside data, and flags what looks unusual. Each finding has a strength (low, medium or high), the numbers
@@ -120,7 +120,13 @@ row of tabs, one per section, and a sector filter that applies to every tab. Eac
 follows the filter. Only one tab is on screen at a time; Settings → Layout → **One long page** puts every section
 on one scrolling page instead. The tabs, in order:
 
-1. **Big picture**. The summary, and the tab the page opens on:
+1. **Workspace**. The tab the page opens on: one company at a glance. A watchlist on the left (↑/↓ move through
+   it, ordered by how much there is to look at), the company's daily price chart in the middle with its findings
+   flagged on the dates they happened, and its findings on the right. Under the chart, tabs for its numbers by
+   quarter, insiders, owners, news, headlines and filings. Prices come from Tiingo and Finnhub, so they are shown
+   on your own copy only; the public copy shows the findings on a time axis instead. Esc on any other tab comes back
+   here.
+2. **Big picture**. The summary of everything:
    - **New since you last looked**: findings that weren't there when you last pressed **Mark as seen**. The tab
      shows how many (for example "4 new"). On your first visit everything counts as seen. Kept in your browser only.
    - **My pinned companies**: each company you starred (☆ on the Companies tab), with its findings and the
@@ -139,7 +145,7 @@ on one scrolling page instead. The tabs, in order:
      - Which kinds of finding came up in the last 30 days compared with the 30 before.
 
    It describes what happened. It's not advice, and no FINRA or FRED numbers are used in it.
-1. **Findings** ("What stands out"). Overview charts first, then every finding as a card, strongest first. Filter
+3. **Findings** ("What stands out"). Overview charts first, then every finding as a card, strongest first. Filter
    by strength, by kind of finding, or by sector. The charts include:
    - where several independent kinds of source line up for a company;
    - **findings by week**: the busiest companies over the last 12 weeks, each square shaded by that week's
@@ -150,20 +156,20 @@ on one scrolling page instead. The tabs, in order:
 
    Click a company to open its panel: a findings timeline, quarterly trends, free cash flow, insider trades, who owns 5% or more,
    and where it sits among all large companies.
-2. **Insider tape**. Every saved open-market buy and sale across all companies, newest first, in a dense table.
+4. **Insider tape**. Every saved open-market buy and sale across all companies, newest first, in a dense table.
    A bar on each row shows the trade's size on a log scale (each step is 10x more money), since trades run from
    thousands to hundreds of millions of dollars. It follows the sector filter, and **Buys** / **Sales** narrows it
    further.
-3. **Live crawl**. A spider walks down a real filing and highlights each line it uses. A report beside it shows
+5. **Live crawl**. A spider walks down a real filing and highlights each line it uses. A report beside it shows
    each number and whether it matched the SEC's data.
-4. **Read a document**. Drop in your own filing and watch the spider read it, right in your browser.
-5. **Companies**. A card per company with its insider buys and sales over the last year, and when its next
+6. **Read a document**. Drop in your own filing and watch the spider read it, right in your browser.
+7. **Companies**. A card per company with its insider buys and sales over the last year, and when its next
    report is due. Click a card to filter.
-6. **Compare**. Pick two companies and see them side by side: the latest report's revenue, net income, operating
+8. **Compare**. Pick two companies and see them side by side: the latest report's revenue, net income, operating
    income and margin, and cash (each with its period, and a warning when one covers a year and the other a
    quarter), saved insider trades, findings by strength, and their strongest findings. Nothing new is fetched.
-7. **Filings**. Everything saved, newest first, with search and paging.
-8. **Data coverage**. What each source has saved, as bars on one time axis, with counts and limits (like the cap
+9. **Filings**. Everything saved, newest first, with search and paging.
+10. **Data coverage**. What each source has saved, as bars on one time axis, with counts and limits (like the cap
    on saved Form 4s).
 
 <p align="center"><img src="docs/images/big-picture.jpg" alt="Big picture, across the market: revenue growth by sector, how the watched companies place among all large companies, insider buying and selling, and kinds of finding lately" width="900"></p>
@@ -172,7 +178,7 @@ on one scrolling page instead. The tabs, in order:
 
 <p align="center"><img src="docs/images/charts.jpg" alt="Insider trades by week for each sector, and each sector's operating margins against the middle of all large companies" width="900"></p>
 
-<p align="center"><img src="docs/images/company.jpg" alt="Micron's company panel: findings timeline, quarterly trends, 5%+ owners, and its place among all large companies" width="900"></p>
+<p align="center"><img src="docs/images/company.jpg" alt="Micron in the Workspace: findings on a time axis, the Numbers tab with revenue, operating margin, diluted shares and free cash flow by quarter, and its findings on the right" width="900"></p>
 
 <p align="center"><img src="docs/images/live-crawl.jpg" alt="The spider reading a real Form 4 from Disney, with each trade matched" width="900"></p>
 

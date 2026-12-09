@@ -201,11 +201,13 @@ CSS = r"""
   .ws-seg { display:inline-flex; border:1px solid var(--line); border-radius:6px; overflow:hidden; }
   .ws-seg button { background:none; border:0; border-right:1px solid var(--line); color:var(--dim); padding:3px 10px; font:600 12px var(--sans); cursor:pointer; }
   .ws-seg button:last-child { border-right:0; }
+  .ws-seg[hidden] { display:none; }
   .ws-seg button[aria-pressed="true"] { background:var(--card2); color:var(--text); }
   .ws-read { margin-left:auto; color:var(--dim); font-size:12.5px; font-variant-numeric:tabular-nums; white-space:nowrap; }
   .ws-read b { color:var(--text); font-weight:600; }
   .ws-chart { position:relative; height:420px; }
   .ws-chart .u-over { cursor:crosshair; }
+  .ws-chart.ws-chart-tl { height:140px; }
   .ws-none { color:var(--dim); padding:30px 6px; margin:0; }
   /* read by screen readers, not shown: the chart in words */
   .ws-sr { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0; }
@@ -495,7 +497,7 @@ JS = r"""
         return el;
       });
       // split days: a label so the jump isn't read as a move
-      Object.entries(px.split || {}).forEach(([d, f]) => {
+      Object.entries((px && px.split) || {}).forEach(([d, f]) => {
         const el = document.createElement("span");
         el.className = "ws-flag-split ws-split"; el.dataset.ts = tsOf(d);
         el.textContent = `${f >= 1 ? `${+f}-for-1` : `1-for-${+(1 / f).toFixed(2)}`} split`;
@@ -532,13 +534,39 @@ JS = r"""
       return { ...p, o: by(p.o), h: by(p.h), l: by(p.l), c: by(p.c), adjusted: splits };
     }
 
+    // no prices (the public copy, or none saved yet): the findings alone, flagged on a time axis from a month before
+    // the first to today, so when things happened is still visible. Nothing is drawn where a price would be.
+    function timeline(t, box, note) {
+      const fs = D.fd[t], days = fs.map(f => tsOf(f.d));
+      const end = Math.floor(Date.now() / 86400000) * 86400, start = Math.min(...days) - 31 * 86400;
+      xs = []; for (let x = start; x <= end; x += 86400) xs.push(x);
+      const axis = cssVar("--dim") || "#93a4b3", grid = cssVar("--line") || "#2a3a4a";
+      box.classList.add("ws-chart-tl");
+      $("wsMode").hidden = true;   // candles or a line mean nothing without prices
+      plot = new uPlot({
+        width: Math.max(300, box.clientWidth), height: 130,
+        scales: { x: { time: true }, y: { range: [0, 1] } },
+        series: [{}, { stroke: "transparent", points: { show: false } }],
+        axes: [{ stroke: axis, grid: { stroke: grid, width: 1 }, ticks: { stroke: grid, width: 1 }, font: `11px ${cssVar("--sans") || "system-ui"}` }, { show: false }],
+        cursor: { drag: { x: true, y: false, setScale: true }, points: { show: false }, y: false }, legend: { show: false },
+        hooks: { draw: [placeFlags], setScale: [placeFlags] },
+      }, [xs, xs.map(() => null)], box);
+      makeFlags(plot, t); placeFlags(plot); requestAnimationFrame(() => plot && placeFlags(plot));
+      plot.over.addEventListener("dblclick", () => setTimeout(() => plot && plot.setScale("x", { min: xs[0], max: xs[xs.length - 1] }), 0));
+      $("wsRead").innerHTML = "";
+      $("wsSum").textContent = `${t}: ${fs.length} finding${fs.length === 1 ? "" : "s"} between ${nice(dayOf(Math.min(...days)))} and ${nice(dayOf(Math.max(...days)))}, listed under Findings.`;
+      note.textContent = (D.px ? `No prices saved for ${t} yet: they fill in from the next check. ` : "No prices on this copy of the page. ")
+        + "Each flag is a finding on the day it's dated; hover to read it, click to find it on the right.";
+    }
+
     function chart(t) {
       const box = $("wsChart"), note = $("wsNote");
       if (plot) { plot.destroy(); plot = null; }
-      box.innerHTML = ""; hideTip(); flagEls = [];
+      box.innerHTML = ""; hideTip(); flagEls = []; box.classList.remove("ws-chart-tl"); $("wsMode").hidden = false;
       box.removeAttribute("aria-hidden");
       document.querySelectorAll("#wsMode button").forEach(b => b.setAttribute("aria-pressed", b.dataset.m === st.mode));
       px = D.px && D.px[t] ? splitAdjusted(D.px[t]) : null;
+      if ((!px || px.d.length < 2) && typeof uPlot !== "undefined" && (D.fd[t] || []).length) return timeline(t, box, note);
       if (!px || px.d.length < 2 || typeof uPlot === "undefined") {
         const fs = D.fd[t] || [];
         box.innerHTML = `<p class="ws-none">${!D.px ? "No prices on this copy of the page." : `No prices saved for ${esc(t)} yet: they fill in from the next check.`}</p>`;
