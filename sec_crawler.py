@@ -65,6 +65,7 @@ from sources import short_interest as short_interest_source   # FINRA short inte
 from sources import headlines as headline_store   # one store for every headline, duplicates merged
 from sources import gdelt_topics   # world, economy, oil and gas headlines (GDELT)
 from sources import eia   # oil and natural gas prices and stocks (EIA, needs EIA_API_KEY)
+from sources import finnhub_news   # company headlines (Finnhub, needs FINNHUB_API_KEY; personal use only)
 from sources import fed_rss   # Federal Reserve press releases and speeches (RSS)
 from sources import holdings_13f as holdings_source   # big funds' holdings (Form 13F data sets)
 from sources import frames as frames_source   # one number for every company, to place the watched ones among all
@@ -100,7 +101,7 @@ HERE = Path(__file__).parent
 DASHBOARD = HERE / "dashboard.html"     # the page you open
 PUBLIC_PAGE = HERE / "public" / "index.html"   # --public: a copy safe to put online (no FINRA, no FRED)
 PUBLIC_NEVER = ("finra.org", "FINRA-reported", "reported to FINRA", "Off-exchange short volume", "Short interest",
-                "short_volume", "short_interest", "id=\"econ\"")   # must not appear in the public page
+                "short_volume", "short_interest", "id=\"econ\"", "finnhub", "Finnhub")   # must not appear in the public page
 DATA = HERE / "data"                    # everything the crawler saves and rebuilds itself (git-ignored)
 DATA.mkdir(exist_ok=True)
 DATA_FILE = DATA / "filings.json"       # every saved filing and company record
@@ -756,14 +757,18 @@ def refresh_headlines():
     """Every headline source in turn, each in its own try, into data/headlines.json. A source that fails or has
     no key is noted (the dashboard shows it) and skipped; the others still run."""
     store = load_cache(HEADLINES_FILE)
-    sources = [("Fed RSS", fed_rss.fetch), ("GDELT topics", gdelt_topics.fetch)]
+    sources = [("Fed RSS", fed_rss.fetch), ("GDELT topics", gdelt_topics.fetch),
+               ("Finnhub", lambda: finnhub_news.fetch(list(SECTOR_OF)))]
     for name, fetch in sources:
         try:
             got = fetch()
             added, merged = headline_store.add(store, got)
             headline_store.note_source(store, name, "ok", f"{added} new, {merged} merged into saved stories")
             print(f"Headlines ({name}): {added} new" + (f", {merged} copies of saved stories" if merged else "") + ".")
-        except news_source.Refused as e:   # GDELT's "too many requests": not broken, just busy
+        except KeyError as e:   # no key in .env: skipped, and the dashboard says so
+            headline_store.note_source(store, name, "key missing", str(e).strip("'\""))
+            print(f"Headlines ({name}): skipped, key missing.")
+        except (news_source.Refused, finnhub_news.Refused) as e:   # "too many requests": not broken, just busy
             headline_store.note_source(store, name, "refused for now", str(e))
             print(f"Headlines ({name}): refused for now ({e}); trying again next check.")
         except Exception as e:

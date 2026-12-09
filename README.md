@@ -310,6 +310,9 @@ All of it is free, public and official:
 | The filings themselves on SEC.gov | the actual documents the crawler reads, line by line |
 | [SEC frames](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) | one number for *every* company in one request, used to compare the watched companies with about 780 large ones |
 | [SEC Form 13F data sets](https://www.sec.gov/data-research/sec-markets-data/form-13f-data-sets) | which big funds held each company at the last two quarters' ends; a finding when the number of funds changes 15%+. CUSIPs from each company's 13G/13Ds and the SEC's [official 13(f) list](https://www.sec.gov/rules-regulations/staff-guidance/official-list-section-13f-securities) |
+| [Federal Reserve RSS](https://www.federalreserve.gov/feeds/feeds.htm) | Fed press releases and speeches (titles and links) |
+| [EIA API](https://www.eia.gov/opendata/) | oil and natural gas spot prices, crude stocks and gas storage. Optional: needs a free key (`EIA_API_KEY`) |
+| [Finnhub](https://finnhub.io/docs/api/company-news) | headlines about the watched companies (titles and links). Optional: needs a free key (`FINNHUB_API_KEY`). Personal use only, never in the public copy |
 | [FINRA short volume](https://www.finra.org/finra-data/browse-catalog/short-sale-volume-data) | daily off-exchange **short volume**. This is not short interest. Personal use only (see below) |
 | [FINRA short interest](https://www.finra.org/finra-data/browse-catalog/equity-short-interest) | twice a month: how many shares are sold short and not yet bought back, and how many days of normal trading that is. Personal use only (see below) |
 | [GDELT](https://www.gdeltproject.org/) | how much news there is about each company. Only counts are saved, never article text |
@@ -346,7 +349,7 @@ python3 schedule.py install       # on a Mac: run one check every day at 7:00 by
 python3 -m findings               # print the findings from saved data, no internet needed
 python3 readme_numbers.py         # update the numbers in "What it found" from saved data
 python3 check_public.py           # build the public copy and check it for anything private (never uploads)
-python3 -m unittest discover tests -v   # run the tests (408 of them, all on made-up data)
+python3 -m unittest discover tests -v   # run the tests (423 of them, all on made-up data)
 ```
 
 **`--serve`** runs a small server that only this computer can reach. It hands out the dashboard, the economy
@@ -437,7 +440,7 @@ sec-crawler/
 │   ├── frames.py              # one number for every company: where the watched ones sit among all large ones
 │   ├── insider_history.py     # the SEC's quarterly insider data sets: three years of Form 4s to compare with
 │   └── holdings_13f.py        # big funds' holdings from the SEC's Form 13F data sets
-├── tests/                     # 408 tests, all on made-up data
+├── tests/                     # 423 tests, all on made-up data
 ├── docs/
 │   ├── how-it-works.md        # a plain-words tour of one check through the code
 │   ├── public-site.md         # putting the dashboard online (Vercel): what's left out and why

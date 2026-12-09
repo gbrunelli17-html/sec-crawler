@@ -22,8 +22,11 @@ finds what stands out, shows it on `dashboard.html`, and exports Markdown notes.
   `frames.py` (SEC frames: every large company's revenue and margins, to place the watched ones),
   `insider_history.py` (SEC insider data sets, 12 quarters, watched companies only; history for the insider rules)
   `holdings_13f.py` (SEC Form 13F data sets: big funds' holdings, newest two quarters; CUSIPs from each company's own 13G/13Ds)
+  `headlines.py` (one store for all headlines: titles and links only, copies merged), `fed_rss.py` (Fed RSS),
+  `gdelt_topics.py` (GDELT oil/gas/economy/world searches), `finnhub_news.py` (needs `FINNHUB_API_KEY`; personal use only,
+  never public), `eia.py` (oil and gas prices and stocks; needs `EIA_API_KEY`; the key is in EIA's URL, so errors are scrubbed)
 - Caches (git-ignored) in `data/`: `filings.json`, `findings.json`, `news.json`, `shorts.json`, `short_interest.json`, `frames.json`,
-  `tickers_cache.json`, `insider_history.json`, `holdings_13f.json`, `crawler.lock`, `findings_log.jsonl` (append-only, never rewritten). Paths are set once near the top of `sec_crawler.py`.
+  `tickers_cache.json`, `insider_history.json`, `holdings_13f.json`, `headlines.json`, `energy.json`, `crawler.lock`, `findings_log.jsonl` (append-only, never rewritten). Paths are set once near the top of `sec_crawler.py`.
 The plan and what was checked about each API are in `docs/plan-next-stages.md`.
 
 ## How the owner works

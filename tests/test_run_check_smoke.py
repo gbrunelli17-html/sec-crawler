@@ -29,6 +29,7 @@ class RunCheckSmokeTest(unittest.TestCase):
                         mock.patch.object(sec_crawler.fed_rss, "fetch", side_effect=OSError("made-up outage")),   # a source that's down
                         mock.patch.object(sec_crawler.gdelt_topics, "fetch", return_value=[]),
                         mock.patch.object(sec_crawler.eia, "refresh", return_value=0),
+                        mock.patch.object(sec_crawler.finnhub_news, "fetch", side_effect=KeyError("key missing")),
                         # nothing in a test may reach the internet: a source that isn't patched above fails loudly
                         mock.patch.object(sec_crawler, "get", side_effect=AssertionError("a test tried to reach the SEC")),
                         mock.patch.object(sec_crawler, "write_dashboard"),

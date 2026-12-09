@@ -59,6 +59,7 @@ class FedTests(unittest.TestCase):
                 mock.patch.object(sec_crawler, "HEADLINES_FILE", Path(d) / "h.json"), \
                 mock.patch.object(sec_crawler.fed_rss, "fetch", side_effect=OSError("made-up outage")), \
                 mock.patch.object(sec_crawler.gdelt_topics, "fetch", return_value=[]), \
+                mock.patch.object(sec_crawler.finnhub_news, "fetch", side_effect=KeyError("key missing")), \
                 mock.patch("builtins.print"):
             sec_crawler.refresh_headlines()
             saved = json.loads((Path(d) / "h.json").read_text())
@@ -101,3 +102,53 @@ class TooOldTests(unittest.TestCase):
         got = hl.add(s, [h("Old made-up story", "https://a.example/old", published="2026-01-01T00:00:00+00:00")],
                      today=hl.when("2026-12-08T00:00:00+00:00"))
         self.assertEqual(got, (0, 0))
+
+
+class Reply:
+    def __init__(self, code, payload=None):
+        self.status_code, self.payload = code, payload
+
+    def json(self):
+        return self.payload
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise RuntimeError(str(self.status_code))
+
+
+class FinnhubTests(unittest.TestCase):
+    ITEMS = [{"datetime": 1765200000, "headline": "Made Up Corp and Other Co sign deal", "source": "Made-up Wire",
+              "url": "https://a.example/deal", "related": "MADE,OTHR,NOTWATCHED", "summary": "article text, never saved"},
+             {"headline": "no time", "url": "https://a.example/x"}]
+
+    def test_fields_tickers_and_no_summary(self):
+        from sources import finnhub_news as fh
+        got = fh.to_headlines(self.ITEMS, "MADE", ["MADE", "OTHR"])
+        self.assertEqual(len(got), 1)
+        self.assertEqual(got[0]["tickers"], ["MADE", "OTHR"])
+        self.assertEqual(got[0]["published"], "2025-12-08T13:20:00+00:00")
+        self.assertNotIn("summary", got[0])
+        self.assertNotIn("article text", repr(got))
+
+    def test_no_key_and_429(self):
+        from sources import finnhub_news as fh
+        with self.assertRaises(KeyError):
+            fh.fetch(["MADE"], key="")
+        with self.assertRaises(fh.Refused):
+            fh.fetch(["MADE"], key="x", get=lambda p: Reply(429), sleep=lambda s: None)
+        replies = iter([Reply(200, self.ITEMS), Reply(429)])
+        got = fh.fetch(["MADE", "OTHR", "THIRD"], key="x", get=lambda p: next(replies), sleep=lambda s: None, say=lambda *_: None)
+        self.assertEqual(len(got), 1)   # kept what came before the 429
+
+    def test_public_check_catches_finnhub(self):
+        import check_public
+        self.assertTrue(any("Finnhub" in p for p in check_public.problems('<a data-feed="finnhub">', {})))
+
+
+class GdeltTagTests(unittest.TestCase):
+    def test_commodity_tag_only_when_the_title_names_it(self):
+        from sources import gdelt_topics as gt
+        arts = [{"title": "Made-up refiners buy more crude", "url": "https://a.example/1", "domain": "a.example", "seendate": "20261208T000000Z"},
+                {"title": "Made-up stocks open higher", "url": "https://a.example/2", "domain": "a.example", "seendate": "20261208T000000Z"}]
+        got = gt.to_headlines(arts, {"commodities": ["crude oil"]})
+        self.assertEqual([g["commodities"] for g in got], [["crude oil"], []])

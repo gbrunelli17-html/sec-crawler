@@ -11,6 +11,7 @@ Time: GDELT gives "seendate", when GDELT's crawler found the article, not when t
 as "published" with published_note "GDELT first saw it", so it's never mistaken for the site's own time.
 """
 
+import re
 import time
 from datetime import datetime, timezone
 
@@ -26,6 +27,10 @@ TOPICS = {   # name -> (GDELT search, tags for the headline store)
     "world": ('(sanctions OR tariffs OR "trade war" OR ceasefire OR "military strike" OR "supply chain") sourcelang:english',
               {"topics": ["World"]}),
 }
+# GDELT matches words anywhere in an article, so a search's tag is kept only when the TITLE names the commodity
+# (checked on real results: "Wall Street opens higher" came back from the oil search)
+NAMES = {"crude oil": re.compile(r"\b(oil|crude|opec|brent|wti|petroleum|refiner\w*|barrels?)\b", re.I),
+         "natural gas": re.compile(r"\b(natural gas|lng|henry hub|gas prices?|gas storage)\b", re.I)}
 TIMESPAN, MAX = "2d", 75   # each check looks back two days (checks are daily, so they overlap)
 
 
@@ -39,7 +44,8 @@ def to_headlines(articles, tags):
             continue
         out.append({"title": a.get("title", ""), "source": a.get("domain", ""), "link": a.get("url", ""),
                     "published": seen, "published_note": "GDELT first saw it", "feed": "gdelt",
-                    "tickers": [], "commodities": tags.get("commodities", []), "topics": tags.get("topics", [])})
+                    "tickers": [], "commodities": [c for c in tags.get("commodities", []) if NAMES[c].search(a.get("title", ""))],
+                    "topics": tags.get("topics", [])})
     return out
 
 
