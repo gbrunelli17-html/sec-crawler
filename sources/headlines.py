@@ -19,6 +19,7 @@ from datetime import datetime, timedelta, timezone
 DUP_HOURS = 48         # copies of one story are published within this many hours of each other
 DUP_SIMILAR = 0.8      # share of title words two headlines must have in common to count as the same story
 KEEP_DAYS = 60         # older headlines are dropped, so the file stays small
+KEEP_DAYS_BY_FEED = {"finnhub": 14}   # Finnhub sends ~1,000 a day for 61 companies: two weeks is plenty
 STOP = {"a", "an", "the", "of", "to", "in", "on", "for", "and", "or", "at", "by", "with", "as", "is", "are", "its", "s"}
 
 
@@ -56,13 +57,17 @@ def add(store, new, seen_at=None, today=None):
     known_links = {i["link"] for i in items.values()} | {a["link"] for i in items.values() for a in i.get("also", [])}
     added = merged = 0
     too_old = (today or datetime.now(timezone.utc)) - timedelta(days=KEEP_DAYS)   # prune() would drop it again
+    by_day = {}   # saved stories by publication day, so a new headline is only compared with the few days around it
+    for i in items.values():
+        by_day.setdefault(when(i["published"]).date(), []).append(i)
     for h in new:
         if not h.get("title") or not h.get("link") or not h.get("published") or h["link"] in known_links:
             continue
-        if when(h["published"]) < too_old:
+        if when(h["published"]) < too_old or when(h["published"]) < keep_from(h.get("feed"), today):
             continue
         w, t = words(h["title"]), when(h["published"])
-        twin = next((i for i in items.values()
+        near = [i for k in range(-2, 3) for i in by_day.get((t + timedelta(days=k)).date(), [])]
+        twin = next((i for i in near
                      if abs(when(i["published"]) - t) <= timedelta(hours=DUP_HOURS) and similar(w, words(i["title"])) >= DUP_SIMILAR), None)
         if twin:   # the same story from another site: one more copy, and any new tags, on the saved one
             twin.setdefault("also", []).append({"source": h["source"], "link": h["link"], "published": h["published"]})
@@ -77,16 +82,21 @@ def add(store, new, seen_at=None, today=None):
                                          "tickers": sorted(set(h.get("tickers", []))), "commodities": sorted(set(h.get("commodities", []))),
                                          "topics": sorted(set(h.get("topics", []))), "also": [],
                                          **({"published_note": h["published_note"]} if h.get("published_note") else {})}
+            by_day.setdefault(t.date(), []).append(items[item_id(h["link"])])
             added += 1
         known_links.add(h["link"])
     return added, merged
 
 
+def keep_from(feed, today=None):
+    """The oldest publication time kept for a feed (KEEP_DAYS, or the feed's own shorter limit)."""
+    return (today or datetime.now(timezone.utc)) - timedelta(days=KEEP_DAYS_BY_FEED.get(feed, KEEP_DAYS))
+
+
 def prune(store, today=None):
-    """Drop headlines published more than KEEP_DAYS ago."""
-    cut = (today or datetime.now(timezone.utc)) - timedelta(days=KEEP_DAYS)
+    """Drop headlines published more than KEEP_DAYS ago (14 days for Finnhub's)."""
     items = store.get("items", {})
-    for k in [k for k, i in items.items() if when(i["published"]) < cut]:
+    for k in [k for k, i in items.items() if when(i["published"]) < keep_from(i.get("feed"), today)]:
         del items[k]
 
 

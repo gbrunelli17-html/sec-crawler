@@ -152,3 +152,19 @@ class GdeltTagTests(unittest.TestCase):
                 {"title": "Made-up stocks open higher", "url": "https://a.example/2", "domain": "a.example", "seendate": "20261208T000000Z"}]
         got = gt.to_headlines(arts, {"commodities": ["crude oil"]})
         self.assertEqual([g["commodities"] for g in got], [["crude oil"], []])
+
+
+class FinnhubKeepTest(unittest.TestCase):
+    """Finnhub sends ~1,000 headlines a day, so its are kept 14 days, others 60 (made-up headlines)."""
+    def test_finnhub_dropped_after_14_days_others_kept(self):
+        from datetime import datetime, timezone
+        from sources import headlines as hs
+        today = datetime(2026, 12, 20, tzinfo=timezone.utc)
+        store = {"items": {
+            "f": {"title": "Old company story", "link": "https://a/1", "published": "2026-12-01T00:00:00+00:00", "feed": "finnhub"},
+            "g": {"title": "Old oil story", "link": "https://a/2", "published": "2026-12-01T00:00:00+00:00", "feed": "gdelt"}}}
+        hs.prune(store, today)
+        self.assertEqual(list(store["items"]), ["g"])
+        added, _ = hs.add(store, [{"title": "Another old company story", "source": "x", "link": "https://a/3",
+                                   "published": "2026-12-02T00:00:00+00:00", "feed": "finnhub"}], today=today)
+        self.assertEqual(added, 0)   # prune() would only drop it again
