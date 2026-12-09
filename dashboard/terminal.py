@@ -19,13 +19,120 @@ The JavaScript runs inside the settings script (it uses S, saveSettings and $$ f
 """
 
 
-def render(public=False):
-    """The bottom dock, placed just after the Workspace. The public copy can't run checks, so it has no run log."""
+import json
+from datetime import date, timedelta
+
+MEASURES = ("Revenue", "Net income", "Operating margin", "Free cash flow")
+MARKER_YEARS = 3   # markers kept per company: the chart's longest timeframe with data (fundamentals go back 12 quarters)
+
+
+def _fundamentals(c, sector):
+    """One company's quarterly numbers on one date axis: revenue, net income, operating margin (%), free cash flow
+    (operating cash flow minus capital spending). A quarter missing a number gets None, never a guess. Banks get no
+    free cash flow: their operating cash flow includes lending and trading (findings/accounting.py, NO_CASH_CHECK)."""
+    from findings import accounting as fa
+    ser = (c.get("history") or {}).get("series") or {}
+    if not ser.get("Revenue") and not ser.get("Net income"):
+        return None
+    by = lambda name: {d: v for d, v, *_ in ser.get(name, [])}
+    cols = {"Revenue": by("Revenue"), "Net income": by("Net income"),
+            "Operating margin": {d: v for d, v, *_ in fa.margin_series(ser.get("Revenue", []), ser.get("Operating income", []))}}
+    if sector not in fa.NO_CASH_CHECK:
+        ocf, capex = by("Operating cash flow"), by("Capital spending")
+        cols["Free cash flow"] = {d: ocf[d] - capex[d] for d in ocf if d in capex}
+    days = sorted(set().union(*cols.values()))
+    out = {"d": days}
+    for name, col in cols.items():
+        out[name] = [round(col[d], 4) if d in col and col[d] is not None else None for d in days]
+    return out
+
+
+def _markers(t, filings, since):
+    """What the chart marks on its time axis for one company, from saved filings only: open-market insider buys and
+    sales (Form 4), planned sales (Form 144), and 13G/13D ownership filings with the owner's previous share."""
+    from dashboard import view
+    from findings import rules as fd
+    out = []
+    for r in view.insider_events(filings, t, n=10 ** 6):
+        if r["date"] < since:
+            continue
+        plan = "; the Form 4 marks it as a pre-planned 10b5-1 trade" if r["plan"] else ""
+        who = f"{r['owner']} ({r['role']})" if r["role"] else r["owner"]
+        out.append({"d": r["date"], "k": "buy" if r["kind"] == "Buy" else "sale", "link": r["link"],
+                    "label": f"Insider {r['kind'].lower()}: {who}, {r['shares']:,.0f} shares, {fd.money(r['value'])}{plan}"})
+    for f in filings:
+        if f["ticker"] != t or f["form"] != "144":
+            continue
+        pl = f.get("planned") or {}
+        d = str(pl.get("approx_date") or f["date"])[:10]
+        if d < since:
+            continue
+        if pl.get("shares"):
+            who = f"{pl.get('seller', 'a holder')}" + (f" ({pl['relationship']})" if pl.get("relationship") else "")
+            label = f"Form 144: {who} filed notice of a planned sale of {pl['shares']:,.0f} shares" + (f", about {fd.money(pl['value'])}" if pl.get("value") else "")
+        else:
+            label = "Form 144: notice of a planned sale (details not read)"
+        out.append({"d": d, "k": "144", "link": f["link"], "label": label})
+    last = {}
+    for r in fd.stake_filings([f for f in filings if f["ticker"] == t]):
+        prev = last.get(r["key"])
+        last[r["key"]] = r
+        d = r["day"].isoformat()
+        if d < since:
+            continue
+        was = f", was {prev['owner']['pct']:g}% in its previous filing" if prev else ", its first filing saved"
+        out.append({"d": d, "k": "own", "link": r["f"]["link"],
+                    "label": f"{r['f']['form']}: {fd.plain_name(r['owner']['name'])} reports {r['owner']['pct']:g}%{was}"})
+    return sorted(out, key=lambda m: m["d"])
+
+
+def payload(companies, filings, sector_of, insider_filings=None, today=None):
+    """The chart pane's own data: fundamentals ("fx") and markers ("mk") per company. SEC filings only, so it is the
+    same on the public copy; prices stay in the Workspace's block, private page only. insider_filings: the saved
+    Form 4s plus the SEC insider data sets (sources/insider_history.with_history), for older trades."""
+    since = ((today or date.today()) - timedelta(days=366 * MARKER_YEARS)).isoformat()
+    ins = insider_filings if insider_filings is not None else filings
+    fx, mk = {}, {}
+    for t, c in companies.items():
+        f = _fundamentals(c, sector_of.get(t, "Other"))
+        if f:
+            fx[t] = f
+        m = _markers(t, [x for x in ins if x["ticker"] == t and x["form"] == "4"] + [x for x in filings if x["ticker"] == t and x["form"] != "4"], since)
+        if m:
+            mk[t] = m
+    return {"fx": fx, "mk": mk, "measures": list(MEASURES)}
+
+
+CHART_HTML = """
+  <div class="tm-chart" id="tmChart">
+    <div class="tm-tools">
+      <div class="ws-seg" id="tmView" role="group" aria-label="Chart"></div>
+      <div class="ws-seg" id="tmRange" role="group" aria-label="Timeframe"><button type="button" data-r="1Y">1Y</button><button type="button" data-r="3Y">3Y</button><button type="button" data-r="All">All</button></div>
+      <div class="ws-seg" id="tmMeasure" role="group" aria-label="Measure"></div>
+      <div class="tm-over" id="tmOver" role="group" aria-label="Overlays"></div>
+    </div>
+    <div class="tm-read" id="tmRead" aria-live="off"></div>
+    <div class="tm-plot" id="tmPlot"></div>
+    <div class="tm-lane" id="tmLane"></div>
+    <div class="tm-subs" id="tmSubs"></div>
+    <p class="tm-legend" aria-hidden="true"><span class="tm-mk tm-k-buy">▲</span> insider buy <span class="tm-mk tm-k-sale">▼</span> insider sale
+      <span class="tm-mk tm-k-f144">◆</span> Form 144 <span class="tm-mk tm-k-own">■</span> 13G / 13D <span class="tm-mk tm-k-fd">●</span> finding
+      <span class="tm-mk tm-k-fd hi">●</span> high finding</p>
+    <p class="ws-note" id="tmNote"></p>
+    <p class="ws-sr" id="tmSum" aria-live="polite"></p>
+  </div>"""
+
+
+def render(public=False, data=None):
+    """The chart pane (moved into the Workspace's centre by the script) and the bottom dock, placed just after the
+    Workspace, with the chart's data. The public copy can't run checks, so its dock has no run log."""
+    blob = json.dumps(data or {"fx": {}, "mk": {}, "measures": list(MEASURES)}, separators=(",", ":")).replace("</", "<\\/")
     log_tab = '' if public else '<button type="button" role="tab" data-dock="log" aria-selected="false" tabindex="-1">Run log</button>'
     log_pane = '' if public else (
         '<div class="tm-pane" id="tmLog" data-pane="log" role="tabpanel" hidden>'
         '<p class="tm-empty">The run log shows here while a check runs. Start one from Run (R); it needs the crawler\'s own server.</p></div>')
     return f'''
+  <script type="application/json" id="tmData">{blob}</script>{CHART_HTML}
   <section class="tm-dock" id="tmDock" aria-label="Dock">
     <div class="tm-grip tm-grip-h" data-grip="h" role="separator" aria-orientation="horizontal" aria-label="Dock height: drag, or use the arrow keys" tabindex="0"></div>
     <div class="tm-dock-bar">
@@ -249,3 +356,314 @@ JS = r"""
     dockTab(S.termDockTab); sizes(); sync();
   })();
 """
+
+# the chart pane: price with quant overlays (private page) or quarterly numbers (both pages), one timeframe, and the
+# filings marked in a lane under the chart. Reads #tmData (this file) and the Workspace's #wsData (window.wsD).
+CHART_JS = r"""
+  // ---- Pixel terminal: the chart pane (dashboard/terminal.py) ----
+  (() => {
+    const el = id => document.getElementById(id);
+    const root = document.documentElement, box = el("tmChart"), dataEl = el("tmData");
+    if (!box || !dataEl || !window.wsD) return;
+    const T = JSON.parse(dataEl.textContent), D = window.wsD;
+    document.querySelector(".ws .ws-tools").before(box);   // the centre pane, above the company's tabs
+    if (typeof uPlot === "undefined") { el("tmPlot").innerHTML = '<p class="ws-none">The chart library didn\'t load.</p>'; return; }
+
+    const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    const cssVar = n => getComputedStyle(root).getPropertyValue(n).trim();
+    const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const nice = d => { const [y, m, dd] = d.split("-"); return `${MONTHS[+m - 1]} ${+dd}, ${y}`; };
+    const tsOf = d => Date.parse(d + "T00:00:00Z") / 1000;
+    const dayOf = ts => new Date(ts * 1000).toISOString().slice(0, 10);
+    const DAY = 86400, RANGE_DAYS = { "1Y": 366, "3Y": 1098 };
+    const num = (v, d = 2) => v == null ? "–" : v.toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
+    const big = v => {
+      if (v == null) return "–";
+      const a = Math.abs(v), s = v < 0 ? "−$" : "$";
+      return s + (a >= 1e12 ? (a / 1e12).toFixed(1) + "T" : a >= 1e9 ? (a / 1e9).toFixed(1) + "B" : a >= 1e6 ? (a / 1e6).toFixed(1) + "M" : a >= 1e3 ? (a / 1e3).toFixed(0) + "K" : a.toFixed(0));
+    };
+    const pct = (v, d = 1) => v == null ? "–" : (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(d) + "%";
+    const showing = () => root.dataset.layout === "terminal" && root.dataset.tab === "ws";
+
+    // ---- the quant overlays, worked out here from the saved closes (nothing is saved or fetched) ----
+    const avg = (c, n) => c.map((_, i) => { if (i < n - 1) return null; let s = 0; for (let j = i - n + 1; j <= i; j++) { if (c[j] == null) return null; s += c[j]; } return s / n; });
+    const rets = c => c.map((v, i) => i && v != null && c[i - 1] ? (v / c[i - 1] - 1) * 100 : null);
+    const vol = (r, n = 20) => r.map((_, i) => {
+      if (i < n) return null;
+      const w = r.slice(i - n + 1, i + 1); if (w.some(x => x == null)) return null;
+      const m = w.reduce((a, b) => a + b, 0) / n;
+      return Math.sqrt(w.reduce((a, b) => a + (b - m) ** 2, 0) / (n - 1)) * Math.sqrt(252);
+    });
+    const drawdown = c => { let hi = -Infinity; return c.map(v => { if (v == null) return null; hi = Math.max(hi, v); return (v / hi - 1) * 100; }); };
+    const OVER = [["ma50", "50-day avg"], ["ma200", "200-day avg"], ["ret", "Daily return"], ["vol", "Volatility"], ["dd", "Drawdown"]];
+    const OVER_NOTE = {
+      ma50: "50-day avg: the mean of the last 50 saved closes", ma200: "200-day avg: the mean of the last 200 saved closes",
+      ret: "Daily return: the change from the previous saved close", vol: "Volatility: the standard deviation of the last 20 daily returns, times √252 (yearly terms)",
+      dd: "Drawdown: how far the close is below the highest saved close before it" };
+
+    // a split (marked on its first day) makes earlier prices look N times higher: for the chart, days before it are
+    // divided by its factor, as in the Workspace; the saved prices never change
+    function prices(t) {
+      const p = D.px && D.px[t]; if (!p || p.d.length < 2) return null;
+      const splits = Object.entries(p.split || {}).filter(([, f]) => f && f !== 1);
+      const div = p.d.map(d => splits.reduce((m, [day, f]) => d < day ? m * f : m, 1));
+      const c = p.c.map((v, i) => v == null ? null : v / div[i]), r = rets(c);
+      return { d: p.d, x: p.d.map(tsOf), c, ma50: avg(c, 50), ma200: avg(c, 200), ret: r, vol: vol(r), dd: drawdown(c), splits };
+    }
+
+    let t = (el("wsTk").textContent || "").trim() || null, plots = [], dirty = true, tip = null, cur = null;
+    const OVERS = () => Array.isArray(S.termOver) ? S.termOver : [];
+    function views(t) {
+      const v = [];
+      if (D.px && prices(t)) v.push(["price", "Price"]);
+      if (T.fx[t]) v.push(["fund", "Fundamentals"]);
+      return v;
+    }
+    const measures = t => (T.measures || []).filter(m => T.fx[t] && (T.fx[t][m] || []).some(x => x != null));
+
+    // ---- the buttons above the chart ----
+    function tools() {
+      const vs = views(t);
+      if (!vs.some(([k]) => k === S.termView)) S.termView = vs.length ? vs[0][0] : null;
+      el("tmView").innerHTML = vs.map(([k, n]) => `<button type="button" data-v="${k}" aria-pressed="${k === S.termView}">${n}</button>`).join("");
+      el("tmView").hidden = vs.length < 2;
+      const ms = measures(t);
+      if (!ms.includes(S.termMeasure)) S.termMeasure = ms[0];
+      el("tmMeasure").innerHTML = ms.map(m => `<button type="button" data-m="${esc(m)}" aria-pressed="${m === S.termMeasure}">${esc(m)}</button>`).join("");
+      el("tmMeasure").hidden = S.termView !== "fund";
+      el("tmOver").innerHTML = OVER.map(([k, n]) => `<button type="button" data-o="${k}" aria-pressed="${OVERS().includes(k)}">${n}</button>`).join("");
+      el("tmOver").hidden = S.termView !== "price";
+      el("tmRange").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.r === S.termRange));
+    }
+    el("tmView").addEventListener("click", ev => { const b = ev.target.closest("[data-v]"); if (b) { S.termView = b.dataset.v; saveSettings(); draw(); } });
+    el("tmMeasure").addEventListener("click", ev => { const b = ev.target.closest("[data-m]"); if (b) { S.termMeasure = b.dataset.m; saveSettings(); draw(); } });
+    el("tmOver").addEventListener("click", ev => {
+      const b = ev.target.closest("[data-o]"); if (!b) return;
+      const o = OVERS(); S.termOver = o.includes(b.dataset.o) ? o.filter(k => k !== b.dataset.o) : [...o, b.dataset.o]; saveSettings(); draw();
+    });
+    el("tmRange").addEventListener("click", ev => { const b = ev.target.closest("[data-r]"); if (b) { S.termRange = b.dataset.r; saveSettings(); tools(); setRange(); } });
+
+    // ---- the timeframe: the last 1 or 3 years up to the newest point, or everything (prices and markers) ----
+    let span = null;   // [first, last] of everything this chart can show
+    function setRange() {
+      if (!plots.length || !span) return;
+      const days = RANGE_DAYS[S.termRange], max = span[1] + DAY * 3;
+      const min = days ? max - days * DAY : span[0] - DAY * 3;
+      plots[0].setScale("x", { min, max });
+    }
+    let syncing = false;
+    const syncX = u => {   // the panes under the price share its timeframe and zoom
+      lane(); summary();
+      if (syncing) return; syncing = true;
+      plots.forEach(p => p !== u && p.setScale("x", { min: u.scales.x.min, max: u.scales.x.max }));
+      syncing = false;
+    };
+
+    // ---- the markers lane under the chart: insider trades, planned sales, ownership filings, findings ----
+    const KIND = { buy: ["▲", "buy", 0, "insider buy"], sale: ["▼", "sale", 0, "insider sale"], "144": ["◆", "f144", 1, "Form 144"], own: ["■", "own", 1, "13G / 13D"] };
+    let marks = [];
+    function makeMarks() {
+      const lane = el("tmLane"); if (!lane) return;
+      const groups = {};
+      (T.mk[t] || []).forEach(m => { const k = m.d + "|" + m.k; (groups[k] = groups[k] || { d: m.d, k: m.k, items: [] }).items.push({ text: m.label, link: m.link }); });
+      (D.fd[t] || []).forEach(f => { const k = f.d + "|fd"; (groups[k] = groups[k] || { d: f.d, k: "fd", items: [] }).items.push({ text: `${f.s}: ${f.title}. ${f.text}`, link: f.link, hi: f.s === "high" }); });
+      marks = Object.values(groups).map(g => {
+        const [glyph, cls, row, name] = g.k === "fd" ? ["●", "fd", 2, "finding"] : KIND[g.k];
+        const a = document.createElement("a");
+        a.className = `tm-mk tm-k-${cls}` + (g.items.some(i => i.hi) ? " hi" : ""); a.tabIndex = -1;   // mouse only: the same things are in the findings and the dock
+        a.href = g.items[0].link || "#"; a.target = "_blank"; a.rel = "noopener";
+        a.dataset.ts = tsOf(g.d); a.style.top = (row * 15) + "px";
+        a.textContent = glyph + (g.items.length > 1 ? g.items.length : "");
+        a.setAttribute("aria-label", `${nice(g.d)}, ${name}: ${g.items.map(i => i.text).join("; ")}`);
+        a.addEventListener("mouseenter", () => showTip(a, g, name)); a.addEventListener("mouseleave", hideTip);
+        lane.appendChild(a);
+        return a;
+      });
+    }
+    function lane() {
+      const u = plots[0], ln = el("tmLane"); if (!u || !ln) return;
+      const dpr = devicePixelRatio, left = u.bbox.left / dpr, w = u.bbox.width / dpr, [a, b] = [u.scales.x.min, u.scales.x.max];
+      ln.style.marginLeft = left + "px"; ln.style.width = w + "px";
+      marks.forEach(m => { const ts = +m.dataset.ts, on = ts >= a && ts <= b; m.hidden = !on; if (on) m.style.left = (u.valToPos(ts, "x")) + "px"; });
+    }
+    function showTip(a, g, name) {
+      hideTip();
+      tip = document.createElement("div"); tip.className = "ws-tip tm-tip";
+      tip.innerHTML = `<small>${nice(g.d)} · ${name}${g.items.length > 1 ? ` · ${g.items.length}` : ""}</small>` + g.items.slice(0, 6).map(i => `<div>${esc(i.text)}</div>`).join("")
+        + (g.items.length > 6 ? `<small>and ${g.items.length - 6} more</small>` : "") + `<small>Click opens ${g.items.length > 1 ? "the first one" : "it"} on SEC.gov or its source.</small>`;
+      box.appendChild(tip);
+      const bb = box.getBoundingClientRect(), r = a.getBoundingClientRect();
+      tip.style.left = Math.min(bb.width - 300, Math.max(0, r.left - bb.left - 20)) + "px";
+      tip.style.top = (r.top - bb.top - 8) + "px"; tip.style.transform = "translateY(-100%)";
+    }
+    function hideTip() { if (tip) { tip.remove(); tip = null; } }
+
+    // ---- the readout over the chart: the values under the crosshair (or the newest ones) ----
+    function readout(u) {
+      if (!cur) return;
+      let i = u && u.cursor.idx != null ? u.cursor.idx : null;
+      if (i == null) i = cur.x.length - 1;
+      const d = dayOf(cur.x[i]);
+      if (cur.kind === "price") {
+        const p = cur.p, o = OVERS(), parts = [`<b>${num(p.c[i])}</b> close`];
+        if (o.includes("ma50")) parts.push(`50-day <b>${num(p.ma50[i])}</b>`);
+        if (o.includes("ma200")) parts.push(`200-day <b>${num(p.ma200[i])}</b>`);
+        if (o.includes("ret")) parts.push(`return <b>${pct(p.ret[i], 2)}</b>`);
+        if (o.includes("vol")) parts.push(`volatility <b>${p.vol[i] == null ? "–" : p.vol[i].toFixed(0) + "%"}</b>`);
+        if (o.includes("dd")) parts.push(`drawdown <b>${pct(p.dd[i])}</b>`);
+        el("tmRead").innerHTML = `${nice(d)} · ` + parts.join(" · ");
+      } else {
+        const v = cur.y[i];
+        el("tmRead").innerHTML = `Quarter ended ${nice(d)} · ${esc(S.termMeasure)} <b>${S.termMeasure === "Operating margin" ? (v == null ? "–" : v.toFixed(1) + "%") : big(v)}</b>`;
+      }
+    }
+
+    // ---- the chart in words, for screen readers ----
+    function summary() {
+      const u = plots[0]; if (!u || !cur) { el("tmSum").textContent = ""; return; }
+      const [a, b] = [u.scales.x.min, u.scales.x.max], idx = cur.x.map((x, i) => i).filter(i => cur.x[i] >= a && cur.x[i] <= b && cur.y[i] != null);
+      const shown = marks.filter(m => !m.hidden).length;
+      if (!idx.length) { el("tmSum").textContent = `${t}: nothing to show in this timeframe.`; return; }
+      const f = idx[0], l = idx[idx.length - 1], fmt = cur.kind === "price" ? num : S.termMeasure === "Operating margin" ? (v => v.toFixed(1) + "%") : big;
+      el("tmSum").textContent = `${t}, ${cur.kind === "price" ? "daily close" : S.termMeasure + " by quarter"}: ${fmt(cur.y[f])} on ${nice(dayOf(cur.x[f]))}, ${fmt(cur.y[l])} on ${nice(dayOf(cur.x[l]))}. ${shown} marker${shown === 1 ? "" : "s"} in this timeframe.`;
+    }
+
+    // ---- drawing ----
+    const axisOpts = (side, fmt) => {
+      const grid = cssVar("--line") || "#2a3a4a", axis = cssVar("--dim") || "#93a4b3", font = `11px ${cssVar("--mono") || "ui-monospace, Menlo, monospace"}`;
+      return side == null ? { stroke: axis, grid: { stroke: grid, width: 1 }, ticks: { stroke: grid, width: 1 }, font }
+                          : { stroke: axis, grid: { stroke: grid, width: 1 }, ticks: { stroke: grid, width: 1 }, side: 1, size: 66, font, values: (u, v) => v.map(fmt) };
+    };
+    const squares = (si, size = 6) => u => {   // square points, drawn over the line (uPlot's own points are round)
+      const ctx = u.ctx, dpr = devicePixelRatio, s = size * dpr, ys = u.data[si];
+      ctx.save(); ctx.fillStyle = u.series[si]._stroke || cssVar("--text");
+      for (let i = 0; i < ys.length; i++) { if (ys[i] == null) continue;
+        const x = u.valToPos(u.data[0][i], "x", true), y = u.valToPos(ys[i], "y", true);
+        if (x >= u.bbox.left && x <= u.bbox.left + u.bbox.width) ctx.fillRect(Math.round(x - s / 2), Math.round(y - s / 2), s, s); }
+      ctx.restore();
+    };
+    const zeroLine = u => {   // where 0 is, when a number goes negative
+      const [lo, hi] = [u.scales.y.min, u.scales.y.max]; if (!(lo < 0 && hi > 0)) return;
+      const ctx = u.ctx, y = Math.round(u.valToPos(0, "y", true)) + .5;
+      ctx.save(); ctx.strokeStyle = cssVar("--dim") || "#93a4b3"; ctx.lineWidth = devicePixelRatio; ctx.setLineDash([4 * devicePixelRatio, 3 * devicePixelRatio]);
+      ctx.beginPath(); ctx.moveTo(u.bbox.left, y); ctx.lineTo(u.bbox.left + u.bbox.width, y); ctx.stroke(); ctx.restore();
+    };
+    const returnBars = u => {   // daily returns as thin bars: up in the "up" colour, down in the "down" colour
+      const ctx = u.ctx, dpr = devicePixelRatio, ys = u.data[1], [a, b] = [u.scales.x.min, u.scales.x.max];
+      const vis = u.data[0].filter(x => x >= a && x <= b).length || 1, w = Math.max(dpr, Math.min(6 * dpr, u.bbox.width / vis * 0.7));
+      const y0 = u.valToPos(0, "y", true), UP = cssVar("--up") || "#2bb3a3", DOWN = cssVar("--down") || "#f0703c";
+      ctx.save(); ctx.beginPath(); ctx.rect(u.bbox.left, u.bbox.top, u.bbox.width, u.bbox.height); ctx.clip();
+      for (let i = 0; i < ys.length; i++) { if (ys[i] == null) continue;
+        const x = u.valToPos(u.data[0][i], "x", true), y = u.valToPos(ys[i], "y", true);
+        ctx.fillStyle = ys[i] >= 0 ? UP : DOWN; ctx.fillRect(Math.round(x - w / 2), Math.min(y, y0), w, Math.max(dpr, Math.abs(y - y0))); }
+      ctx.restore();
+    };
+
+    function draw() {
+      if (!showing()) { dirty = true; return; }
+      dirty = false;
+      plots.forEach(p => p.destroy()); plots = []; marks = []; hideTip();
+      el("tmPlot").innerHTML = ""; el("tmSubs").innerHTML = ""; el("tmLane").innerHTML = ""; cur = null;
+      if (!t) return;
+      tools();
+      const vs = views(t), wsMk = (T.mk[t] || []).map(m => tsOf(m.d)).concat((D.fd[t] || []).map(f => tsOf(f.d)));
+      if (!vs.length) {
+        el("tmPlot").innerHTML = `<p class="ws-none">${D.px ? `No prices or quarterly numbers saved for ${esc(t)} yet.` : `No quarterly numbers saved for ${esc(t)}.`}</p>`;
+        el("tmNote").textContent = ""; el("tmRead").innerHTML = ""; el("tmSum").textContent = ""; return;
+      }
+      const W = Math.max(300, el("tmPlot").clientWidth), H = Math.max(200, el("tmPlot").clientHeight || 340);
+      const text = cssVar("--text") || "#e9eef3", dim = cssVar("--dim") || "#93a4b3", faint = cssVar("--faint") || "#6f8291";
+      const sync = { key: "tm" + t, setSeries: false };
+      let notes = [];
+      if (S.termView === "price") {
+        const p = prices(t), o = OVERS();
+        cur = { kind: "price", x: p.x, y: p.c, p };
+        const series = [{}, { label: "Close", stroke: text, width: 2, points: { show: false } }], data = [p.x, p.c];
+        if (o.includes("ma50")) { series.push({ label: "50-day avg", stroke: dim, width: 1.5, dash: [6, 3], points: { show: false } }); data.push(p.ma50); }
+        if (o.includes("ma200")) { series.push({ label: "200-day avg", stroke: faint, width: 1.5, dash: [2, 3], points: { show: false } }); data.push(p.ma200); }
+        plots.push(new uPlot({ width: W, height: H, scales: { x: { time: true } }, series, legend: { show: false },
+          axes: [axisOpts(), axisOpts(1, v => num(v))],
+          cursor: { sync, drag: { x: true, y: false, setScale: true }, points: { show: false }, y: false },
+          hooks: { setCursor: [readout], setScale: [syncX], draw: [lane] } }, data, el("tmPlot")));
+        const SUB = { ret: ["Daily return", u => returnBars(u), v => v.toFixed(1) + "%"], vol: ["Volatility (yearly terms)", null, v => v.toFixed(0) + "%"],
+                      dd: ["Drawdown from the high", null, v => v.toFixed(0) + "%"] };
+        ["ret", "vol", "dd"].filter(k => o.includes(k)).forEach(k => {
+          const [label, hook, fmt] = SUB[k], wrap = document.createElement("div");
+          wrap.className = "tm-sub"; wrap.innerHTML = `<span class="tm-sub-h">${label}</span>`; el("tmSubs").appendChild(wrap);
+          plots.push(new uPlot({ width: W, height: 86, scales: { x: { time: true } }, legend: { show: false },
+            series: [{}, { label, stroke: k === "ret" ? "transparent" : k === "dd" ? cssVar("--down") || "#f0703c" : dim, width: 1.5, points: { show: false },
+                           fill: k === "dd" ? "color-mix(in srgb, " + (cssVar("--down") || "#f0703c") + " 18%, transparent)" : undefined }],
+            axes: [{ ...axisOpts(), show: false }, axisOpts(1, fmt)],
+            cursor: { sync, drag: { x: true, y: false, setScale: true }, points: { show: false }, y: false },
+            hooks: { draw: hook ? [hook, zeroLine] : [zeroLine], setScale: [syncX], setCursor: [() => {}] } }, [p.x, p[k]], wrap));
+        });
+        notes.push(`Daily closes as saved, from ${nice(p.d[0])}` + (p.splits.length ? `; days before a split are divided by its factor (${p.splits.map(([d, f]) => `${nice(d)}, ${+f}`).join("; ")}), so the line compares like with like` : ""));
+        o.forEach(k => OVER_NOTE[k] && notes.push(OVER_NOTE[k]));
+        span = [Math.min(p.x[0], ...wsMk), p.x[p.x.length - 1]];
+      } else {
+        const fx = T.fx[t], x = fx.d.map(tsOf), y = fx[S.termMeasure], isPct = S.termMeasure === "Operating margin";
+        cur = { kind: "fund", x, y };
+        plots.push(new uPlot({ width: W, height: H, legend: { show: false },
+          scales: { x: { time: true }, y: { range: (u, lo, hi) => { lo = Math.min(lo, 0); hi = Math.max(hi, 0); const pad = (hi - lo) * 0.1 || 1; return [lo < 0 ? lo - pad : 0, hi + pad]; } } },
+          series: [{}, { label: S.termMeasure, stroke: text, width: 2, paths: uPlot.paths.stepped({ align: 1 }), points: { show: false }, spanGaps: false }],
+          axes: [axisOpts(), axisOpts(1, isPct ? v => v.toFixed(0) + "%" : big)],
+          cursor: { drag: { x: true, y: false, setScale: true }, points: { show: false }, y: false },
+          hooks: { setCursor: [readout], setScale: [syncX], draw: [zeroLine, squares(1), lane] } }, [x, y], el("tmPlot")));
+        notes.push("Quarterly numbers from the company's XBRL filings, each held until the next quarter; a gap is a quarter it didn't report"
+          + (S.termMeasure === "Free cash flow" ? ". Free cash flow = operating cash flow minus capital spending" : "")
+          + (S.termMeasure === "Operating margin" ? ". Operating margin = operating income ÷ revenue" : ""));
+        const have = x.filter((_, i) => y[i] != null);   // this measure's own quarters: "All" doesn't stretch over years it has none
+        span = [Math.min(have[0], ...wsMk), Math.max(have[have.length - 1], ...wsMk)];
+      }
+      makeMarks(); setRange(); lane(); readout(null); summary();
+      plots[0].over.addEventListener("dblclick", () => setTimeout(setRange, 0));   // double-click: back to the timeframe
+      plots.forEach(p => p.root.setAttribute("aria-hidden", "true"));   // #tmSum says it in words
+      el("tmNote").textContent = notes.join(". ") + ". Markers come from saved filings; drag across the chart to zoom, double-click to go back.";
+    }
+
+    // ---- follow the company, the layout, the box's size and the theme ----
+    addEventListener("ws:select", ev => { t = ev.detail; dirty = true; draw(); });
+    new MutationObserver(() => { if (showing() && dirty) requestAnimationFrame(draw); }).observe(root, { attributes: true, attributeFilter: ["data-layout", "data-tab"] });
+    let themeTimer = null;
+    new MutationObserver(() => { clearTimeout(themeTimer); themeTimer = setTimeout(() => { dirty = true; draw(); }, 140); })
+      .observe(root, { attributes: true, attributeFilter: ["style", "data-theme", "class"] });
+    new ResizeObserver(() => {
+      if (!plots.length) return;
+      const W = Math.max(300, el("tmPlot").clientWidth);
+      plots.forEach((p, i) => p.setSize({ width: W, height: i ? 86 : Math.max(200, el("tmPlot").clientHeight || 340) }));
+      lane();
+    }).observe(el("tmPlot"));
+    draw();
+  })();
+"""
+
+JS = JS + CHART_JS
+
+CSS = CSS + (r"""
+  /* the chart pane */
+  NOT_T .tm-chart { display:none; }
+  T_WS .ws .ws-tools, T_WS .ws #wsChart, T_WS .ws #wsNote { display:none; }
+  T .tm-tools { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:4px; }
+  T .tm-tools [hidden] { display:none; }
+  T .tm-over { display:inline-flex; gap:3px; flex-wrap:wrap; }
+  T .tm-over button { background:none; border:1px solid var(--line); color:var(--dim); padding:2px 8px; font:600 11.5px var(--sans); cursor:pointer; }
+  T .tm-over button[aria-pressed=true] { color:var(--text); border-color:var(--text); background:var(--card2); }
+  T .tm-read { min-height:18px; color:var(--dim); font:12px var(--mono, ui-monospace, Menlo, monospace); font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  T .tm-read b { color:var(--text); font-weight:600; }
+  T .tm-chart { position:relative; }
+  T .tm-plot { position:relative; height:clamp(220px, 38vh, 460px); }
+  T .tm-plot .u-over { cursor:crosshair; }
+  T .tm-lane { position:relative; height:46px; border-top:1px dashed var(--line); border-bottom:1px dashed var(--line); }
+  T .tm-mk { position:absolute; transform:translateX(-50%); font:700 11px/14px var(--mono, ui-monospace, Menlo, monospace); text-decoration:none; color:var(--dim); white-space:nowrap; }
+  T .tm-mk[hidden] { display:none; }
+  T .tm-mk:hover { color:var(--text); z-index:3; }
+  T .tm-k-buy { color:var(--up); } T .tm-k-sale { color:var(--down); }
+  T .tm-k-f144, T .tm-k-own { color:var(--dim); }
+  T .tm-k-fd { color:var(--faint); } T .tm-k-fd.hi { color:var(--amber, #f0b45a); }
+  T .tm-legend { margin:6px 0 0; color:var(--faint); font-size:11.5px; }
+  T .tm-legend .tm-mk { position:static; transform:none; margin-left:8px; }
+  T .tm-legend .tm-mk:first-child { margin-left:0; }
+  T .tm-sub { position:relative; border-top:1px solid var(--line); }
+  T .tm-sub-h { position:absolute; left:8px; top:3px; z-index:2; color:var(--faint); font-size:11px; pointer-events:none; }
+  T .tm-tip { max-width:320px; }
+""".replace("NOT_T", NOT_T).replace("T_WS", T_WS).replace("T ", T + " "))

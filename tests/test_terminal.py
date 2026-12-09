@@ -81,12 +81,83 @@ class MarkupTest(unittest.TestCase):
 
     def test_every_looked_up_id_exists(self):
         html = tm.render(public=False) + workspace.render({"cos": [], "fd": {}, "kinds": {}}) + controls.PANEL_HTML + ds.PANEL_HTML
-        ids = set(re.findall(r'\bid="([\w-]+)"', html))
+        ids = set(re.findall(r'\bid="([\w-]+)"', html)) | set(re.findall(r'\.id = "([\w-]+)"', tm.JS))   # some the script makes
         wanted_ids = set(re.findall(r'\bel\("([\w-]+)"\)', tm.JS))
         self.assertIn("tmDock", wanted_ids)
         for wanted in wanted_ids:
             with self.subTest(id=wanted):
                 self.assertIn(wanted, ids)
+
+
+# ---- phase 2: the chart pane's data (fundamentals and markers), made-up filings ----
+def q(*pairs):
+    return [[d, v, False] for d, v in pairs]
+
+
+HISTORY = {"series": {"Revenue": q(("2026-03-31", 10e9), ("2026-06-30", 12e9)),
+                      "Operating income": q(("2026-03-31", 2e9), ("2026-06-30", 3e9)),
+                      "Net income": q(("2026-03-31", 1.5e9), ("2026-06-30", 2.5e9)),
+                      "Operating cash flow": q(("2026-03-31", 4e9), ("2026-06-30", 5e9)),
+                      "Capital spending": q(("2026-06-30", 1e9))}}
+COS = {"AAA": {"name": "Aaa", "history": HISTORY}, "BNK": {"name": "Bank", "history": HISTORY}, "NEW": {"name": "New"}}
+SECTORS = {"AAA": "Big tech", "BNK": "Banks", "NEW": "Big tech"}
+FILINGS = [
+    {"ticker": "AAA", "form": "4", "date": "2026-07-02", "link": "https://www.sec.gov/f4a",
+     "insider": {"owner": "Doe Jane", "role": "CEO", "plan_10b5_1": True, "txs": [
+         {"code": "S", "date": "2026-07-01", "shares": 1000, "value": 50000, "direct": "D", "owned_after": 9000}]}},
+    {"ticker": "AAA", "form": "4", "date": "2026-08-02", "link": "https://www.sec.gov/f4b",
+     "insider": {"owner": "Roe Rich", "role": "Director", "txs": [
+         {"code": "P", "date": "2026-08-01", "shares": 200, "value": 9000, "direct": "D", "owned_after": 1200}]}},
+    {"ticker": "AAA", "form": "144", "date": "2026-09-03", "link": "https://www.sec.gov/144",
+     "planned": {"seller": "Doe Jane", "relationship": "Officer", "shares": 5000.0, "value": 250000.0, "approx_date": "2026-09-04"}},
+    {"ticker": "AAA", "form": "144", "date": "2026-09-10", "link": "https://www.sec.gov/144b"},
+    {"ticker": "AAA", "form": "13G", "date": "2026-02-10", "link": "https://www.sec.gov/g1",
+     "stake": {"event_date": "2025-12-31", "owners": [{"name": "BIG FUND LP", "pct": 6.1}]}},
+    {"ticker": "AAA", "form": "13G", "date": "2026-08-10", "link": "https://www.sec.gov/g2",
+     "stake": {"event_date": "2026-06-30", "owners": [{"name": "BIG FUND LP", "pct": 4.2}]}},
+    {"ticker": "AAA", "form": "8-K", "date": "2026-08-15", "link": "https://www.sec.gov/8k"},
+]
+
+
+class ChartDataTest(unittest.TestCase):
+    def setUp(self):
+        self.p = tm.payload(COS, FILINGS, SECTORS)
+
+    def test_fundamentals_share_one_date_axis(self):
+        fx = self.p["fx"]["AAA"]
+        self.assertEqual(fx["d"], ["2026-03-31", "2026-06-30"])
+        self.assertEqual(fx["Revenue"], [10e9, 12e9])
+        self.assertEqual(fx["Net income"], [1.5e9, 2.5e9])
+        self.assertEqual(fx["Operating margin"], [20.0, 25.0])
+        self.assertEqual(fx["Free cash flow"], [None, 4e9])   # no capital spending saved for March: left out, not guessed
+
+    def test_banks_get_no_free_cash_flow(self):
+        self.assertNotIn("Free cash flow", self.p["fx"]["BNK"])
+
+    def test_company_without_history_has_none(self):
+        self.assertNotIn("NEW", self.p["fx"])
+
+    def test_markers_from_saved_filings(self):
+        mk = {(m["d"], m["k"]): m for m in self.p["mk"]["AAA"]}
+        self.assertEqual(set(mk), {("2026-07-01", "sale"), ("2026-08-01", "buy"), ("2026-09-04", "144"), ("2026-09-10", "144"),
+                                   ("2025-12-31", "own"), ("2026-06-30", "own")})
+        self.assertIn("Doe Jane", mk[("2026-07-01", "sale")]["label"])
+        self.assertIn("10b5-1", mk[("2026-07-01", "sale")]["label"])
+        self.assertEqual(mk[("2026-07-01", "sale")]["link"], "https://www.sec.gov/f4a")
+        self.assertIn("5,000 shares", mk[("2026-09-04", "144")]["label"])
+        self.assertIn("4.2%", mk[("2026-06-30", "own")]["label"])
+        self.assertIn("6.1%", mk[("2026-06-30", "own")]["label"])   # the owner's previous filing, for the change
+        for m in self.p["mk"]["AAA"]:   # what a filing says, never what to do
+            self.assertNotRegex(m["label"].lower(), r"\b(should|signal|bullish|bearish)\b")
+
+    def test_no_prices_in_this_data(self):
+        # prices stay in the Workspace's private-only block; this data is SEC filings only, safe for the public copy
+        blob = tm.render(public=True, data=self.p)
+        self.assertNotIn('"px"', blob)
+        self.assertNotIn('"pp"', blob)
+        self.assertIn('id="tmData"', blob)
+        self.assertIn('id="tmChart"', blob)
+        self.assertIn('id="tmLane"', blob)
 
 
 @unittest.skipUnless(shutil.which("node"), "needs Node.js to check the script")

@@ -486,7 +486,12 @@ def write_dashboard(filings, companies, updating=False, public=False):
             found, fstats, companies, sector_of, {} if public else sc.load_cache(sc.PRICES_FILE), public,
             headlines=sc.load_cache(sc.HEADLINES_FILE),
             paper=None if public else sc.predictions.read_log(sc.PREDICTIONS_LOG_FILE)))
-        ws_html += terminal_view.render(public)   # the Pixel terminal's dock (dashboard/terminal.py), hidden in the other layouts
+        try:   # the chart pane's data: SEC filings only, plus the SEC insider data sets for older trades
+            ins_all = sc.insider_history.with_history(filings, sc.load_cache(sc.INSIDER_HISTORY_FILE))
+        except Exception as ex:
+            print(f"Couldn't add the SEC insider data sets to the terminal's markers: {ex}")
+            ins_all = filings
+        ws_html += terminal_view.render(public, terminal_view.payload(companies, filings, sector_of, ins_all))   # the Pixel terminal's dock (dashboard/terminal.py), hidden in the other layouts
     except Exception as ex:
         print(f"Couldn't draw the Workspace: {ex}")
         ws_html = f'<div class="sec-h" id="workspace"><h2>Workspace</h2><p class="muted">Couldn\'t draw it: {e(str(ex))}</p></div>'

@@ -265,6 +265,7 @@ JS = r"""
     const dataEl = document.getElementById("wsData");
     if (!dataEl) return;
     const D = JSON.parse(dataEl.textContent);
+    window.wsD = D;   // the Pixel terminal's chart (dashboard/terminal.py) reads the same data instead of parsing it again
     const upCol = () => cssVar("--up") || "#2bb3a3", downCol = () => cssVar("--down") || "#f0703c";   // from the theme
     const $ = id => document.getElementById(id);
     const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -337,6 +338,7 @@ JS = r"""
       $("wsPx").innerHTML = ch ? `<b>${money(ch.last)}</b>${ch.diff != null ? `<span class="${ch.diff >= 0 ? "ws-up" : "ws-down"}">${ch.diff >= 0 ? "▲ +" : "▼ −"}${money(Math.abs(ch.diff))} (${Math.abs(ch.pct).toFixed(1)}%)</span>` : ""}<small>close ${nice(ch.day)}</small>`
                                : `<small>${D.px ? "No prices saved yet" : ""}</small>`;
       rail(t); panels(t); chart(t);
+      dispatchEvent(new CustomEvent("ws:select", { detail: t }));   // the Pixel terminal's chart follows
       // keep the chosen row in view inside the watchlist (without scrolling the page itself)
       const r = list.querySelector(`.ws-row[data-t="${CSS.escape(t)}"]`);
       if (r && (r.offsetTop < list.scrollTop || r.offsetTop + r.offsetHeight > list.scrollTop + list.clientHeight)) list.scrollTop = r.offsetTop - list.clientHeight / 3;

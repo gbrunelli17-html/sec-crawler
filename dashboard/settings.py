@@ -36,6 +36,10 @@ HEAD_JS = r"""<script>
     termDock: true,            // Pixel terminal: the bottom dock open
     termDockTab: "tape",       // Pixel terminal: the dock's tab (tape / log)
     termSort: "rank",          // Pixel terminal: watchlist order (rank / t / n)
+    termView: "price",         // Pixel terminal chart: price (private page) / fund (quarterly numbers)
+    termRange: "1Y",           // Pixel terminal chart: 1Y / 3Y / All
+    termMeasure: "Revenue",    // Pixel terminal chart: which quarterly number
+    termOver: [],              // Pixel terminal chart: overlays switched on (ma50 ma200 ret vol dd); none at first
     tab: "ws",                 // the tab that was open last
     startTab: "last",          // the tab the page opens on: last / ws / big / findings / filings
     tabCounts: true,           // the numbers on the tabs
