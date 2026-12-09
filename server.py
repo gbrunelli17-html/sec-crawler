@@ -242,8 +242,11 @@ def make_handler(dashboard, port, runner=None):
                 self.send_header("Vary", "Accept-Encoding")
             self.send_header("Cache-Control", "no-store")   # the browser shouldn't keep a copy either
             self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
+            try:
+                self.end_headers()
+                self.wfile.write(body)
+            except (BrokenPipeError, ConnectionResetError):
+                pass   # the browser left (a reload, a closed tab) before the answer arrived: nothing to do
 
         def do_GET(self):
             # a web page from another site can't pretend to be this one (a trick called DNS rebinding)

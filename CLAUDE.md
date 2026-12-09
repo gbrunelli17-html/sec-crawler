@@ -55,6 +55,8 @@ The plan and what was checked about each API are in `docs/plan-next-stages.md`.
 - One broken source must never crash the crawler: catch, print one line, carry on.
 - Don't break the spider animation, document upload, pop-out window, filings list or sector filter.
 - Notes: only write between `<!-- crawler:start -->` and `<!-- crawler:end -->` in company notes. Never touch anything outside them.
+  Notes are marked `sensitivity: public`: public sources only (`notes.is_private` keeps FINRA-based findings out; no
+  Tiingo/Finnhub prices or headlines, no FRED, no predictions). `notes.company_detail` writes the "In depth" part.
 - The notes folder is the owner's own: its path lives in `.env` (`NOTES_FOLDER`), never in code, docs or commits.
 - Every finding: ticker, date, one plain-English sentence, the actual numbers, a source link, strength low/medium/high with the rule that set it.
 - FRED numbers are never saved: no cache file, nothing in findings.json, dashboard.html or notes. Fetched fresh

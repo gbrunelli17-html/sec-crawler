@@ -12,7 +12,7 @@ from pathlib import Path
 
 from dashboard import view as findings_view
 from findings import log as findings_log
-from sec_crawler import (FINDINGS_FILE, FINDINGS_LOG_FILE, HERE, ITEMS_8K, SECTOR_OF, insider_totals, money, nice_date, period_text,
+from sec_crawler import (FINDINGS_FILE, FINDINGS_LOG_FILE, FORM_NAMES, HEADLINES_FILE, HERE, HOLDINGS_13F_FILE, INSIDER_HISTORY_FILE, ITEMS_8K, SECTOR_OF, insider_totals, money, nice_date, period_text,
                          timeline_svg)
 
 NOTES_FOLDER = os.environ.get("NOTES_FOLDER", "").strip() or "notes"
@@ -130,7 +130,7 @@ def finding_line(x, with_ticker=False):
             f"{f' ({nums})' if nums else ''} [source]({x['link']})")
 
 
-def company_section(ticker, c, mine, filing_names, today, top=(), acct=None):
+def company_section(ticker, c, mine, filing_names, today, top=(), acct=None, detail=""):
     out = [START, f"*Updated {today} by the SEC crawler. It rewrites only this section; write your own notes below.*", ""]
     conv = next((x for x in top if x["rule"] == "convergence"), None)
     if conv:   # the "several sources lined up" sentence goes first: it's the summary of the rest
@@ -158,8 +158,180 @@ def company_section(ticker, c, mine, filing_names, today, top=(), acct=None):
     if acct:   # the five accounting checks: flagged / checked / couldn't run, so a gap is never silent
         out += ["", "| Accounting check | Result |", "| --- | --- |"]
         out += [f"| {name} | {st.replace('flag:', 'flagged, ')} |" for name, st in acct.items()]
+    if detail:   # the detailed sections (company_detail): every finding, quarters, insiders, owners, funds, filings
+        out += ["", "## In depth", detail]
     out.append(END)
     return "\n".join(out)
+
+
+# ---------------- the detailed part of a company note ----------------
+# Everything here comes from public sources (SEC filings and data sets, GDELT, the Fed), because the notes are
+# marked sensitivity: public. Left out on purpose: FINRA short data (personal use only), Tiingo/Finnhub prices and
+# headlines (personal/internal use only), FRED numbers (never saved) and the paper predictions (never in notes).
+PRIVATE_RULES = {"short_volume", "short_interest"}   # findings built on FINRA data
+def is_private(x):
+    """A finding built on FINRA data: the short-data rules, and a "lined up" finding that counts short selling as one
+    of its sources (the public copy works convergence out without FINRA, so it never has these)."""
+    return x["rule"] in PRIVATE_RULES or (x["rule"] == "convergence" and any(str(a).lower().startswith("short") for a, _ in x.get("numbers", [])))
+
+
+KIND_ORDER = ["Insider trades", "Ownership", "Financials", "Filing text", "News", "Several sources lined up"]
+
+
+def _kind(rule):
+    from dashboard.workspace import KIND, KIND_NAMES   # one list of which rule reads which kind of source
+    return KIND_NAMES.get(KIND.get(rule, "F"), "Financials")
+
+
+def _table(head, rows):
+    return ["| " + " | ".join(head) + " |", "| " + " | ".join("---" for _ in head) + " |"] + ["| " + " | ".join(r) + " |" for r in rows]
+
+
+def company_detail(ticker, c, mine, found, sector, funds=None, market=None, medians=None, headlines=(), insider_filings=None):
+    """The detailed sections of a company note, as Markdown. mine: this company's saved filings; found: findings
+    (any company's; only this one's are used); insider_filings: the saved Form 4s plus the SEC insider data sets'
+    (sources/insider_history.with_history), defaulting to mine. Every section says so when its data is missing."""
+    from dashboard import view
+    from findings import accounting as fa, rules as fd
+    out = []
+
+    # 1. every finding, grouped by the kind of source it reads, strongest then newest inside each group
+    theirs = [x for x in found if x["ticker"] == ticker]
+    private = [x for x in theirs if is_private(x)]
+    theirs = [x for x in theirs if not is_private(x)]
+    rank = {"high": 0, "medium": 1, "low": 2}
+    out += ["", f"### All findings ({len(theirs)})", ""]
+    if not theirs:
+        out.append("No findings for this company right now.")
+    for kind in KIND_ORDER:
+        group = [x for x in theirs if _kind(x["rule"]) == kind]
+        group.sort(key=lambda x: x["date"], reverse=True)          # newest first...
+        group.sort(key=lambda x: rank[x["strength"]])              # ...then strongest first (the sort keeps that order)
+        if not group:
+            continue
+        out += [f"**{kind}**", ""]
+        for x in group:
+            nums = "; ".join(f"{a}: {b}" for a, b in x["numbers"][:6])
+            why = x.get("strength_why", "").split(": ", 1)[-1]
+            out.append(f"- **{x['strength'].capitalize()}** · {x['date']} · {view.RULE_TITLES.get(x['rule'], x['rule'])}: {x['text']}"
+                       + (f" ({nums})" if nums else "") + f" [source]({x['link']})")
+            if why:
+                out.append(f"  - Why {x['strength']}: {why}")
+        out.append("")
+    if private:
+        out.append(f"*{len(private)} finding{'s' if len(private) != 1 else ''} from FINRA short data "
+                   f"{'are' if len(private) != 1 else 'is'} on the dashboard only (FINRA's data is for personal use).*")
+
+    # 2. quarterly history: the same numbers and math as the dashboard's Numbers tab
+    ser = (c.get("history") or {}).get("series") or {}
+    out += ["", "### Quarterly history", ""]
+    rev = ser.get("Revenue", [])[-8:]
+    if not rev:
+        out.append("No quarterly history saved yet." if not c.get("history") else
+                   "Not reported: this company doesn't tag revenue in a usable way.")
+    else:
+        margin = {e_: v for e_, v, _ in fa.margin_series(ser.get("Revenue", []), ser.get("Operating income", []))}
+        capex = {e_: v for e_, v, _ in ser.get("Capital spending", [])}
+        fcf = {} if sector in fa.NO_CASH_CHECK else {e_: v - capex[e_] for e_, v, _ in ser.get("Operating cash flow", []) if e_ in capex}
+        shares_by = {e_: v for e_, v, _ in ser.get("Diluted shares", [])}
+        rows = [[nice_date(e_), money(v), f"{margin[e_]:.1f}%" if e_ in margin else "–", money(fcf[e_]) if e_ in fcf else "–",
+                 f"{shares_by[e_] / 1e6:,.1f}M" if e_ in shares_by else "–"] for e_, v, _ in reversed(rev)]
+        out += _table(["Quarter ended", "Revenue", "Operating margin", "Free cash flow", "Diluted shares"], rows)
+        out.append("")
+        out.append("*From the company's XBRL filings. Free cash flow = operating cash flow minus capital spending"
+                   + ("; not shown for banks, whose operating cash flow includes trading and lending" if sector in fa.NO_CASH_CHECK else "")
+                   + ". A dash: not reported for that quarter.*")
+
+    # 3. insider trades, last 12 months, one row per Form 4 and kind
+    since = (date.today() - timedelta(days=365)).isoformat()
+    ev = [r for r in view.insider_events(insider_filings if insider_filings is not None else mine, ticker, n=60) if r["date"] >= since]
+    out += ["", "### Insider trades (last 12 months)", ""]
+    if not ev:
+        out.append("No open-market buys or sales in the saved Form 4s for the last 12 months.")
+    else:
+        plan = {True: "yes", False: "no", None: "–"}
+        out += _table(["Date", "Insider", "Type", "Shares", "Value", "Share of holding", "10b5-1 plan", "Filing"],
+                      [[r["date"], f"{r['owner']} ({r['role']})" if r["role"] else r["owner"], r["kind"], f"{r['shares']:,.0f}",
+                        fd.money(r["value"]), f"{r['stake']:.0f}%" if r["stake"] is not None else "–", plan[r["plan"]],
+                        f"[Form 4]({r['link']})"] for r in ev])
+        out += ["", "*The SEC insider data sets' last 12 quarters plus every saved Form 4 since; not a complete history. "
+                "Share of holding: for a sale, the part of the direct holding sold.*"]
+
+    # 4. 5%+ owners: each owner's latest 13G / 13D and the one before
+    stakes = [r for r in fd.stake_filings(mine) if r["f"]["ticker"] == ticker]
+    out += ["", "### 5%+ owners", ""]
+    if not stakes:
+        out.append("No 13G or 13D filings in the SEC's newer format saved for this company.")
+    else:
+        latest = {}
+        for r in stakes:
+            prev = latest.get(r["key"])
+            latest[r["key"]] = {**r, "before": prev["owner"]["pct"] if prev else None}
+        items = sorted(latest.values(), key=lambda r: -r["owner"]["pct"])[:8]
+        out += _table(["Owner", "Share", "Before", "As of", "Filing"],
+                      [[fd.plain_name(r["owner"]["name"]), f"{r['owner']['pct']:g}%", f"{r['before']:g}%" if r["before"] is not None else "–",
+                        nice_date(r["day"].isoformat()), f"[{r['f']['form']}]({r['f']['link']})"] for r in items])
+
+    # 5. big funds (13F)
+    out += ["", "### Big funds (13F)", ""]
+    if not funds:
+        out.append("No 13F holdings for this company: no Schedule 13G/13D about it gave its CUSIP (the code funds list it under).")
+    else:
+        then = (f", against {funds['filers_before']:,} funds and {view.shares(funds['shares_before'])} shares on {nice_date(funds['before'])}"
+                if funds["filers_before"] else "")
+        out += [f"{funds['filers']:,} funds reported {view.shares(funds['shares'])} shares on {nice_date(funds['period'])}{then}.", ""]
+        out += _table(["Fund", "Shares", "Quarter before"],
+                      [[fd.plain_name(x["name"]), view.shares(x["shares"]),
+                        view.shares(x["shares_before"]) if x.get("shares_before") is not None else "not listed"] for x in funds["top"][:10]])
+        out += ["", "*SEC Form 13F data sets, as filed: shares only, original quarterly reports; one fund can file under several names.*"]
+
+    # 6. where it sits among all large companies (SEC frames)
+    out += ["", "### Among all large companies", ""]
+    m = (market or {}).get(ticker)
+    if not m or not m.get("measures"):
+        out.append("Not placed: the SEC's frames data has no comparable quarterly revenue for it.")
+    else:
+        rows = []
+        for key, meas in m["measures"].items():
+            med = (medians or {}).get(f"{m['period']}|{key}")
+            rows.append([view.SHORT_MEASURES.get(key, key), f"{meas['value']:.1f}%", f"{med:.1f}%" if med is not None else "–",
+                         f"higher than {view.share_words(meas['pct'])} of {meas['of']:,}"])
+        out += [f"{m['period']}, from the SEC's frames (every company that reported that quarter):", ""]
+        out += _table(["Measure", ticker, "Median of all", "Place"], rows)
+
+    # 7. recent filings
+    recent = sorted((f for f in mine if f["ticker"] == ticker), key=lambda f: f["date"], reverse=True)[:12]
+    out += ["", "### Recent filings", ""]
+    out += [f"- {nice_date(f['date'][:10])} · {f['form']} ({FORM_NAMES.get(f['form'], 'filing').lower()}) · [on SEC.gov]({f['link']})"
+            for f in recent] or ["No filings saved yet."]
+
+    # 8. headlines from public sources (titles and links only)
+    if headlines:
+        out += ["", "### Headlines (public sources)", ""]
+        out += [f"- {nice_date(h['d']) if h.get('d') else ''} · [{h['title']}]({h['link']}) · {h.get('source', '')}" for h in headlines[:10]]
+    return "\n".join(out)
+
+
+def _load(path):
+    try:
+        return json.loads(path.read_text()) if path.exists() else {}
+    except Exception as e:
+        print(f"  couldn't read {path.name} for the notes: {e}")
+        return {}
+
+
+def _public_headlines(store, companies):
+    """Headlines naming each company, from public sources only (no Finnhub), newest first: titles and links."""
+    from dashboard.headlines_view import tidy
+    out = {}
+    for h in (store.get("items") or {}).values():
+        if h.get("feed") == "finnhub" or "finnhub" in h.get("link", "").lower():
+            continue
+        for t in h.get("tickers") or []:
+            if t in companies:
+                out.setdefault(t, []).append({"d": str(h.get("published", ""))[:10], "title": tidy(h.get("title", "")),
+                                              "source": h.get("source", ""), "link": h.get("link", "")})
+    return {t: sorted(v, key=lambda x: x["d"], reverse=True) for t, v in out.items()}
 
 
 def company_props(ticker, c, mine, today):
@@ -277,9 +449,15 @@ def write_notes(filings, companies):
     try:
         saved = json.loads(FINDINGS_FILE.read_text()) if FINDINGS_FILE.exists() else {}
         found, acct = saved.get("findings", []), saved.get("sector_stats", {}).get("accounting", {})
+        stats = saved.get("sector_stats", {})
     except Exception as e:
         print(f"  couldn't read findings for the notes: {e}")
-        found, acct = [], {}
+        found, acct, stats = [], {}, {}
+    found_all, found = found, [x for x in found if not is_private(x)]   # FINRA-based findings stay on the dashboard
+    funds13f = _load(HOLDINGS_13F_FILE).get("companies", {})
+    heads = _public_headlines(_load(HEADLINES_FILE), companies)
+    from sources import insider_history
+    ins_all = insider_history.with_history(filings, _load(INSIDER_HISTORY_FILE))   # SEC data, public
     found = [x for x in found if x["ticker"] in companies]
     if write_digest(folder, found, today, findings_log.read_log(FINDINGS_LOG_FILE)):
         written += 1
@@ -290,7 +468,14 @@ def write_notes(filings, companies):
         path = folder / "Companies" / f"{t}.md"
         theirs = [x for x in found if x["ticker"] == t]
         theirs = [x for x in theirs if x["rule"] == "convergence"] + [x for x in theirs if x["rule"] != "convergence"][:5]
-        section = company_section(t, c, mine, filing_names, today, theirs, acct.get(t))
+        try:   # one company's detail failing mustn't stop the other notes
+            detail = company_detail(t, c, mine, found_all, SECTOR_OF.get(t, "Other"), funds=funds13f.get(t),
+                                    market=stats.get("market"), medians=stats.get("market_medians"), headlines=heads.get(t, []),
+                                    insider_filings=[f for f in ins_all if f["ticker"] == t])
+        except Exception as e:
+            print(f"  couldn't write the detailed part of {t}'s note: {e}")
+            detail = ""
+        section = company_section(t, c, mine, filing_names, today, theirs, acct.get(t), detail)
         props = company_props(t, c, mine, today)
         if path.exists():
             blocks, body = split_frontmatter(path.read_text(encoding="utf-8"))
