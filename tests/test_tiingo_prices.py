@@ -54,7 +54,7 @@ class WantedTest(unittest.TestCase):
         return s
 
     def test_wanted_new_company_asks_400_days(self):
-        self.assertEqual(tp.wanted({}, ["AAPL"], date(2026, 12, 9)), [("AAPL", "2025-11-04", "2026-12-09")])
+        self.assertEqual(tp.wanted({}, ["AAPL"], date(2026, 12, 9))[0][:2], ("AAPL", "2025-11-04"))
 
     def test_wanted_ignores_weekends(self):
         self.assertEqual(tp.wanted(self.store("2026-12-04", "2026-12-07"), ["AAPL"], date(2026, 12, 8)), [])
@@ -136,6 +136,28 @@ class RefreshTest(unittest.TestCase):
         tp.refresh(store, ["AAPL"], key="k", get=get, sleep=lambda s: None, today=self.TODAY, say=lambda s: None)
         self.assertEqual(store["tiingo_from"]["AAPL"], "2025-11-04")
         self.assertEqual(tp.wanted(store, ["AAPL"], self.TODAY), [])
+
+    def test_unfillable_gap_not_asked_again(self):
+        store = {"closes": {"AAPL": {"2026-11-02": {"c": 50.0, "pc": 49.0, "src": "finnhub"},
+                                     "2026-11-20": {"c": 60.0, "pc": 59.0, "src": "finnhub"}}},
+                 "tiingo_from": {"AAPL": "2025-10-19"}}
+        get = FakeGet([FakeResponse(200, [])])   # Tiingo has nothing for that stretch
+        tp.refresh(store, ["AAPL"], key="k", get=get, sleep=lambda s: None, today=date(2026, 11, 23), say=lambda s: None)
+        get2 = FakeGet([])
+        tp.refresh(store, ["AAPL"], key="k", get=get2, sleep=lambda s: None, today=date(2026, 11, 23), say=lambda s: None)
+        self.assertEqual(get2.calls, [])
+
+    def test_new_company_stops_before_today(self):
+        """Today's row may still be corrected (until 8 PM New York): never asked for, since a saved day never changes."""
+        self.assertEqual(tp.wanted({}, ["AAPL"], date(2026, 12, 9)), [("AAPL", "2025-11-04", "2026-12-08")])
+
+    def test_double_row_for_a_new_company_does_not_crash(self):
+        said = []
+        store = {}
+        get = FakeGet([FakeResponse(200, [row("2026-12-08", 11.0), row("2026-12-08", 12.0)])])
+        tp.refresh(store, ["AAPL"], key="k", get=get, sleep=lambda s: None, today=self.TODAY, say=said.append)
+        self.assertEqual(store["closes"]["AAPL"]["2026-12-08"]["c"], 11.0)
+        self.assertTrue(any("differs" in s for s in said))
 
     def test_scrub(self):
         self.assertEqual(tp.scrub("Token abc123 failed", "abc123"), "Token *** failed")

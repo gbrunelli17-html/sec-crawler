@@ -23,6 +23,8 @@ Rule for what's asked:
   - each company's past (PAST_DAYS before today, up to the day before its oldest saved day) is asked for once;
     store["tiingo_from"][ticker] remembers that it was (a young company may simply have no older prices).
   - after that, only gaps: more than GAP_WEEKDAYS weekdays with no saved day (the Mac asleep, a missed check).
+  - a stretch Tiingo has answered (even with nothing) is remembered in store["tiingo_asked"] and not asked again,
+    so a gap it can't fill (a delisted company) doesn't use up the hourly limit check after check.
   - a day already saved is never overwritten (prices.merge_day): Tiingo only adds missing days.
 """
 
@@ -97,15 +99,16 @@ def wanted(store, tickers, today):
     done = store.get("tiingo_from") or {}
     for t in tickers:
         days = sorted(date.fromisoformat(d) for d in ((store.get("closes") or {}).get(t) or {}))
-        if t not in done:   # the past, once
-            end = days[0] - timedelta(days=1) if days else today
+        if t not in done:   # the past, once (never today: its row may still be corrected until 8 PM New York)
+            end = days[0] - timedelta(days=1) if days else prev_weekday(today)
             out.append((t, (today - timedelta(days=PAST_DAYS)).isoformat(), end.isoformat()))
         # gaps between saved days, and from the newest saved day to the last weekday before today
         edges = days + ([prev_weekday(today) + timedelta(days=1)] if days else [])
         for a, b in zip(edges, edges[1:]):
             if weekdays_between(a, b) > GAP_WEEKDAYS:
                 out.append((t, (a + timedelta(days=1)).isoformat(), (b - timedelta(days=1)).isoformat()))
-    return out
+    asked = (store.get("tiingo_asked") or {})
+    return [w for w in out if f"{w[1]}..{w[2]}" not in asked.get(w[0], [])]   # a stretch already asked isn't asked again
 
 
 def refresh(store, tickers, key=None, get=None, sleep=time.sleep, today=None, say=print, budget=BUDGET):
@@ -127,6 +130,7 @@ def refresh(store, tickers, key=None, get=None, sleep=time.sleep, today=None, sa
         if asked:
             sleep(WAIT)
         asked += 1
+        remember = store.setdefault("tiingo_asked", {}).setdefault(t, [])
         try:
             r = get(URL.format(t), {"startDate": start, "endDate": end}, headers)
             if r.status_code == 429:
@@ -135,7 +139,8 @@ def refresh(store, tickers, key=None, get=None, sleep=time.sleep, today=None, sa
             if r.status_code == 404:
                 say(f"  Tiingo has no prices for {t}")
                 problems.append(f"{t}: not found")
-                store.setdefault("tiingo_from", {})[t] = start   # asked; don't ask for the past again
+                store.setdefault("tiingo_from", {}).setdefault(t, start)   # asked; don't ask for the past again
+                remember.append(f"{start}..{end}")
                 continue
             if r.status_code != 200:
                 problems.append(f"{t}: HTTP {r.status_code}")
@@ -144,6 +149,8 @@ def refresh(store, tickers, key=None, get=None, sleep=time.sleep, today=None, sa
         except Exception as e:   # a broken answer: say so, stop Tiingo for this check
             problems.append(f"{t}: {scrub(e, key)[:120]}")
             break
+        remember.append(f"{start}..{end}")   # answered: a gap Tiingo can't fill isn't asked for again
+        del remember[:-50]
         saved = (store.get("closes") or {}).get(t) or {}
         before = [d for d in saved if d < start]
         if days and days[0][1]["pc"] is None and before:   # the day before this stretch is already saved
@@ -154,8 +161,9 @@ def refresh(store, tickers, key=None, get=None, sleep=time.sleep, today=None, sa
                 added += 1
                 companies.add(t)
             elif result == "differs":
-                say(f"  {t} {day}: Tiingo's close {values['c']} differs from the saved {saved[day]['c']} "
-                    f"({saved[day].get('src', '?')}); the saved one stays")
+                kept = store["closes"][t][day]   # looked up in the store: a new company's dict is made by merge_day
+                say(f"  {t} {day}: Tiingo's close {values['c']} differs from the saved {kept['c']} "
+                    f"({kept.get('src', '?')}); the saved one stays")
         store.setdefault("tiingo_from", {}).setdefault(t, start)
     status = "failed" if problems and not added else "partly" if problems else "ok"
     store["tiingo_status"] = {"status": status, "detail": (f"{added} days added for {len(companies)} companies"

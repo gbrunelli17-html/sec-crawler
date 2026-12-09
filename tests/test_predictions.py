@@ -35,7 +35,7 @@ class PricesTest(unittest.TestCase):
         store = {}
         day = prices.record(store, "AAPL", {"c": 101.0, "pc": 100.0, "o": 99.5, "h": 102.0, "l": 99.0, "t": self.T_DEC4_CLOSE},
                             ny(2026, 12, 7, 6, 30))
-        self.assertEqual(day, "2026-12-04")
+        self.assertEqual(day, ("2026-12-04", "added"))
         self.assertEqual(store["closes"]["AAPL"]["2026-12-04"],
                          {"c": 101.0, "pc": 100.0, "o": 99.5, "h": 102.0, "l": 99.0, "src": "finnhub"})
 
@@ -58,6 +58,17 @@ class PricesTest(unittest.TestCase):
         store = {}
         prices.merge_day(store, "AAPL", "2026-12-04", {"c": 100.0, "pc": None, "src": "tiingo"})
         self.assertEqual(prices.merge_day(store, "AAPL", "2026-12-04", {"c": 100.004, "pc": None, "src": "finnhub"}), "same")
+
+    def test_refresh_counts_only_new_days_and_says_differs(self):
+        said = []
+        store = {"closes": {"AAPL": {"2026-12-04": {"c": 100.0, "pc": 99.0, "src": "tiingo"}},
+                            "MSFT": {"2026-12-04": {"c": 10.0, "pc": 9.0, "src": "tiingo"}}}}
+        answers = [FakeResponse(200, {"c": 100.5, "pc": 99.0, "t": self.T_DEC4_CLOSE}),    # differs from Tiingo's
+                   FakeResponse(200, {"c": 10.0, "pc": 9.0, "t": self.T_DEC4_CLOSE})]       # the same again
+        got = prices.refresh(store, ["AAPL", "MSFT"], key="k", get=lambda p: answers.pop(0), sleep=lambda s: None,
+                             now=ny(2026, 12, 7, 6, 30), say=said.append)
+        self.assertEqual(got, 0)
+        self.assertTrue(any("AAPL" in s and "differs" in s for s in said))
 
     def test_quote_during_trading_is_not_a_close(self):
         t = int(ny(2026, 12, 4, 11, 0).timestamp())

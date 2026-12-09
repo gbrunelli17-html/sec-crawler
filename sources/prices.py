@@ -71,7 +71,8 @@ def is_close(t, now):
 
 
 def record(store, ticker, quote, now):
-    """Save one quote if it's a finished day's close. Returns the day saved, or None."""
+    """Save one quote if it's a finished day's close. Returns (day, "added" / "same" / "differs"), or None
+    when the quote isn't a finished day's close."""
     try:
         c, pc, t = float(quote["c"]), float(quote["pc"]), int(quote["t"])
     except (KeyError, TypeError, ValueError):
@@ -84,8 +85,8 @@ def record(store, ticker, quote, now):
             return float(quote[k]) if quote.get(k) is not None else None
         except (TypeError, ValueError):
             return None
-    merge_day(store, ticker, day, {"c": c, "pc": pc if pc > 0 else None, "o": num("o"), "h": num("h"), "l": num("l"), "src": "finnhub"})
-    return day
+    result = merge_day(store, ticker, day, {"c": c, "pc": pc if pc > 0 else None, "o": num("o"), "h": num("h"), "l": num("l"), "src": "finnhub"})
+    return day, result
 
 
 def refresh(store, tickers, key=None, get=None, sleep=time.sleep, now=None, say=print):
@@ -112,9 +113,13 @@ def refresh(store, tickers, key=None, get=None, sleep=time.sleep, now=None, say=
             problems.append(f"{t}: HTTP {r.status_code}")
             continue
         q = r.json() or {}
-        if record(store, t, q, now):
+        got = record(store, t, q, now)
+        if got and got[1] == "added":   # only a day that wasn't saved before counts
             saved += 1
-        elif q.get("t"):
+        elif got and got[1] == "differs":   # a saved day is never overwritten, but the difference is said
+            old = store["closes"][t][got[0]]
+            say(f"  {t} {got[0]}: Finnhub's close {float(q['c'])} differs from the saved {old['c']} ({old.get('src', '?')}); the saved one stays")
+        elif not got and q.get("t"):
             not_closed += 1
     store["status"] = {"status": "ok" if not problems else "partly",
                        "detail": f"{saved} closes saved" + (f", {not_closed} quotes taken during trading (not saved)" if not_closed else "")
