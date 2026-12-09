@@ -64,6 +64,7 @@ from sources import shorts as short_source   # off-exchange short volume from FI
 from sources import short_interest as short_interest_source   # FINRA short interest, twice a month
 from sources import headlines as headline_store   # one store for every headline, duplicates merged
 from sources import gdelt_topics   # world, economy, oil and gas headlines (GDELT)
+from sources import eia   # oil and natural gas prices and stocks (EIA, needs EIA_API_KEY)
 from sources import fed_rss   # Federal Reserve press releases and speeches (RSS)
 from sources import holdings_13f as holdings_source   # big funds' holdings (Form 13F data sets)
 from sources import frames as frames_source   # one number for every company, to place the watched ones among all
@@ -107,6 +108,7 @@ FINDINGS_FILE = DATA / "findings.json"
 FINDINGS_LOG_FILE = DATA / "findings_log.jsonl"   # append-only: when each finding was first seen (findings/log.py)
 SHORTS_FILE = DATA / "shorts.json"      # FINRA off-exchange short volume, watched tickers only
 SHORT_INTEREST_FILE = DATA / "short_interest.json"   # FINRA short interest, watched tickers only (personal use)
+ENERGY_FILE = DATA / "energy.json"   # EIA oil and gas prices and inventories (public domain)
 HEADLINES_FILE = DATA / "headlines.json"   # headlines from news sources (titles and links only)
 HOLDINGS_13F_FILE = DATA / "holdings_13f.json"   # big funds holding each company (SEC 13F data sets), a small summary
 FRAMES_FILE = DATA / "frames.json"      # SEC frames: every large company's revenue and profit, last two quarters
@@ -923,6 +925,13 @@ def run_check(ciks):
     DOC_CACHE.clear()   # free the last company's documents
     filings = sorted(known.values(), key=lambda f: f["date"], reverse=True)
     DATA_FILE.write_text(json.dumps({"filings": filings, "companies": companies}, indent=1))
+    energy = load_cache(ENERGY_FILE)
+    try:   # EIA: skipped (and shown as "key missing") without EIA_API_KEY in .env
+        got = eia.refresh(energy)
+        ENERGY_FILE.write_text(json.dumps(energy))
+        print(f"Oil and gas (EIA): {energy['status']['status']}" + (f", {got} series" if got else f" ({energy['status']['detail']})") + ".")
+    except Exception as e:
+        print(f"Couldn't get EIA oil and gas data: {eia.scrub(e, os.environ.get('EIA_API_KEY', ''))[:150]}")
     refresh_headlines()   # first, so GDELT's four topic searches come before the company searches
     news = load_news()
     try:   # news is an outside source: if GDELT is down, the SEC part still finishes
