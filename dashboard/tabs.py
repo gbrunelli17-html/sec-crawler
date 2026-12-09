@@ -85,6 +85,26 @@ CSS = r"""
     html[data-layout=tabs] .panel-h { margin-top:16px; }
     html[data-layout=tabs] .panel-h h2 { font-size:22px; }
   }
+
+  /* ---- the compact shell (stage 5): with tabs, the big headline becomes one status line and the four numbers a
+     slim strip beside it, the same on every tab, so each tab's content starts near the top. "One long page" keeps
+     the big header. ---- */
+  html:not([data-layout=page]) .top { padding:12px 0 6px; }
+  html:not([data-layout=page]) .hero { display:flex; align-items:center; gap:10px 22px; flex-wrap:wrap; margin-top:10px; }
+  html:not([data-layout=page]) .hero > div:first-child { flex:1 1 360px; min-width:0; }
+  html:not([data-layout=page]) .hero h1 { font-size:15px; line-height:1.35; font-weight:600; letter-spacing:0; margin:0; max-width:none; color:var(--dim); }
+  html:not([data-layout=page]) .hero .lede { display:none; }
+  html:not([data-layout=page]) .stats { display:flex; border:0; background:none; gap:4px; }
+  html:not([data-layout=page]) button.stat, html:not([data-layout=page]) .stat { display:flex; align-items:baseline; gap:6px; padding:4px 10px;
+       border:1px solid var(--line); border-radius:999px; background:var(--card); }
+  html:not([data-layout=page]) button.stat:hover { border-color:var(--line2); }
+  html:not([data-layout=page]) .stat b { display:inline; font:700 14px/1.2 var(--sans); letter-spacing:0; }
+  html:not([data-layout=page]) .stat span { font-size:12px; white-space:nowrap; }
+  html:not([data-layout=page]) .stat.hl b { color:var(--lit); }
+  html:not([data-layout=page]) .filterbar { position:sticky; top:0; z-index:20; background:var(--bg); }
+  html[data-layout=tabs] .panel-h h2 { font-size:19px !important; letter-spacing:-.01em; }
+  html[data-layout=tabs] .panel-h { margin-top:10px !important; }
+  @media (max-width:700px) { html:not([data-layout=page]) .stat span { display:none; } }
 """
 
 JS = r"""
@@ -222,6 +242,17 @@ JS = r"""
   });
   // the back and forward buttons, and a link like dashboard.html#filings
   addEventListener("hashchange", () => { const k = location.hash.slice(1); if (BLOCKS[k]) showTab(k); });
+  // Esc on any other tab goes back to the Workspace, unless Esc was closing something (a drawer, a pop-up, the
+  // command bar) or you're typing. Checked before those close themselves, in the capture phase.
+  let escFree = false;
+  addEventListener("keydown", ev => {
+    if (ev.key !== "Escape") return;
+    const typing = ev.target.closest && ev.target.closest("input, textarea, select, [contenteditable]");
+    escFree = !typing && ![...document.querySelectorAll('[role="dialog"]')].some(d => !d.hidden);
+  }, true);
+  addEventListener("keydown", ev => {
+    if (ev.key === "Escape" && escFree && tabsOn() && curTab !== "ws" && BLOCKS.ws && !S.hidden.includes("ws")) showTab("ws");
+  });
 
   // the bar's shadow once it holds at the top
   const mark = document.createElement("div"); mark.className = "bar-mark"; mark.setAttribute("aria-hidden", "true");

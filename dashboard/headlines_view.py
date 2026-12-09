@@ -247,7 +247,7 @@ CSS = r"""
   .hl-when { margin:0; color:var(--faint); font-size:12px; }
   .hl-ch { margin:2px 0 4px; font-size:12.5px; color:var(--dim); line-height:1.6; font-variant-numeric:tabular-nums; }
   .hl-ar { font-style:normal; font-size:10px; color:var(--faint); }
-  .hl-ar.up { color:#2bb3a3; } .hl-ar.down { color:#f0703c; }
+  .hl-ar.up { color:var(--up); } .hl-ar.down { color:var(--down); }
   .hl-na { color:var(--faint); }
   .hl-dot { fill:transparent; }
   .hl-tile .mk:hover .hl-dot, .hl-tile .mk:focus .hl-dot { fill:#6e7681; stroke:var(--card); stroke-width:2; }

@@ -1368,7 +1368,7 @@ CSS = r"""
   .rf-list { list-style:none; margin:8px 0 4px; padding:0; display:grid; gap:6px; font-size:12.5px; line-height:1.45; }
   .rf-list li { padding:7px 10px; border-radius:6px; background:var(--card2); border-left:3px solid; }
   .rf-list li span { display:block; font-size:11px; color:var(--dim); margin-bottom:2px; }
-  .rf-add { border-color:#2bb3a3 !important; } .rf-rem { border-color:#f0703c !important; } .rf-rem s { color:var(--dim); }
+  .rf-add { border-color:var(--up) !important; } .rf-rem { border-color:var(--down) !important; } .rf-rem s { color:var(--dim); }
   .fd-quote { margin:4px 0 8px; padding:7px 12px; border-left:3px solid #f0b45a; background:var(--card2); border-radius:0 6px 6px 0; font-size:13px; line-height:1.5; }
   .fd-quote cite { display:block; font-style:normal; font-size:11px; color:var(--dim); margin-top:3px; }
   i.sw { display:inline-block; width:10px; height:10px; border-radius:2px; vertical-align:-1px; margin:0 3px 0 6px; } .sw-o { border:1px solid var(--line2); }
@@ -1405,7 +1405,7 @@ CSS = r"""
     .vcard.vwide > figcaption { grid-column:1; grid-row:1 / span 6; }
     .vcard.vwide > :not(figcaption) { grid-column:2; }
   } .dd-list { margin:0; padding-left:16px; display:grid; gap:6px; font-size:13px; line-height:1.45; }
-  .dd-t td small { display:block; color:var(--dim); font-size:11px; } .dd-t .up { color:#2bb3a3; } .dd-t .down { color:#f0703c; }
+  .dd-t td small { display:block; color:var(--dim); font-size:11px; } .dd-t .up { color:var(--up); } .dd-t .down { color:var(--down); }
   .lbl-in { font-size:10.5px; fill:#0f1923; font-weight:600; }
   .fd-chart { background:var(--bg); border:1px solid var(--line); border-radius:var(--r-sm); padding:12px 14px 8px; }
   /* the numbers as a ledger: label above, figure below, fine rule between rows */

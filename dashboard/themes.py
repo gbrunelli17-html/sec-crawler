@@ -54,8 +54,8 @@ VARS = ("--bg", "--card", "--card2", "--line", "--line2", "--text", "--dim", "--
 
 # the highlight colour; on a light theme a few are darkened so they still show up
 LITS = {
-    "amber":  ("Amber",  "#f0b45a", "#c47f12"),
-    "gold":   ("Gold",   "#e8cc4a", "#a88a00"),
+    "amber":  ("Amber",  "#f0b45a", "#ba7911"),   # light shades: at least 3:1 on every light theme's cards
+    "gold":   ("Gold",   "#e8cc4a", "#a08400"),
     "rose":   ("Rose",   "#ff6fa8", "#d1336f"),
     "violet": ("Violet", "#a78bfa", "#6d48e0"),
     "sky":    ("Sky",    "#5cc8ff", "#0a7bc2"),
@@ -95,6 +95,36 @@ def _mix(a, b, t):
     return "#" + "".join(f"{round(x + (y - x) * t):02x}" for x, y in zip(_rgb(a), _rgb(b)))
 
 
+# the data colours. Same hues in every theme; on light themes, darker shades so they pass contrast there
+# (teal and orange measured 2.1-3.0:1 on light backgrounds before). The light pair passes the colourblind check
+# (deutan/protan separation ΔE 11+); its teal is a little low in colour strength, which is fine because every up/down
+# number also has ▲/▼ and a sign. Measured with the contrast check in tests/test_themes.py.
+DATA = {"dark": {"--up": "#2bb3a3", "--down": "#f0703c", "--amber": "#f0b45a"},
+        "light": {"--up": "#007366", "--down": "#ba400e", "--amber": "#ba7911"}}
+SMALL_TEXT = 4.5   # WCAG AA for small text: --faint is nudged toward --text until it reaches this on --card2
+
+
+def _lum(h):
+    f = lambda c: c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+    r, g, b = (x / 255 for x in _rgb(h))
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
+
+
+def contrast(a, b):
+    """WCAG contrast ratio of two colours (1 to 21)."""
+    hi, lo = sorted((_lum(a), _lum(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def _readable(c, surface, toward, target=SMALL_TEXT):
+    """c moved toward `toward` in small steps until it reaches `target` contrast on `surface` (c itself if it does)."""
+    out, t = c, 0.0
+    while contrast(out, surface) < target and t < 1:
+        t = round(t + 0.02, 2)
+        out = _mix(c, toward, t)
+    return out
+
+
 def _theme_vars(t):
     label, scheme, bg, card, card2, line, line2, text, dim, faint = t
     v = dict(zip(VARS, (bg, card, card2, line, line2, text, dim, faint)))
@@ -104,6 +134,11 @@ def _theme_vars(t):
     v["--ink"] = text
     v["--link"] = "#0a5fc2" if light else "#8fcbff"
     v["--shadow"] = "rgba(30,35,45,.16)" if light else "rgba(0,0,0,.7)"
+    v["--faint"] = _readable(faint, card2, text)   # small labels stay readable (most dark themes were 3.3-4.0:1)
+    v.update(DATA[scheme])
+    for k in ("--up", "--down"):   # lifted (dark) or deepened (light) just enough for 4.5:1 text on this theme's cards
+        v[k] = _readable(v[k], card, "#000000" if light else "#ffffff")
+    v["--accent"], v["--red"] = v["--up"], v["--down"]   # the older names the page's CSS uses for the same colours
     return v
 
 

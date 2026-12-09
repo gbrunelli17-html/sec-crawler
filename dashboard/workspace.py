@@ -146,6 +146,7 @@ def render(data):
           <div class="ws-read" id="wsRead" aria-live="off"></div>
         </div>
         <div class="ws-chart" id="wsChart"></div>
+        <p class="ws-sr" id="wsSum" aria-live="polite"></p>
         <p class="ws-note" id="wsNote"></p>
         <div class="ws-tabs" id="wsTabs" role="tablist" aria-label="About this company"></div>
         <div class="ws-panels" id="wsPanels" role="tabpanel"></div>
@@ -157,12 +158,12 @@ def render(data):
 
 CSS = r"""
   /* ---- Workspace (dashboard/workspace.py) ---- */
-  .ws { --up:#2bb3a3; --down:#f0703c; border:1px solid var(--line); border-radius:var(--r); background:var(--bg); overflow:hidden; }
+  .ws { border:1px solid var(--line); border-radius:var(--r); background:var(--bg); overflow:hidden; }
   .ws-h p { max-width:70ch; }
   /* on the Workspace tab the page is the workspace: no big headline, no section title, the grid fills the screen */
-  html[data-tab="ws"]:not([data-layout="page"]) .hero, html[data-tab="ws"]:not([data-layout="page"]) .ws-h { display:none; }
+  html[data-tab="ws"]:not([data-layout="page"]) .ws-h { display:none; }
   html[data-tab="ws"]:not([data-layout="page"]) .ws { margin-top:14px; }
-  html[data-tab="ws"]:not([data-layout="page"]) .ws-grid { height:calc(100vh - 210px); min-height:560px; }
+  html[data-tab="ws"]:not([data-layout="page"]) .ws-grid { height:calc(100vh - 250px); min-height:560px; }
   html[data-tab="ws"]:not([data-layout="page"]) .ws-list, html[data-tab="ws"]:not([data-layout="page"]) .ws-rail { max-height:none; }
   html[data-tab="ws"]:not([data-layout="page"]) .ws-main { overflow:auto; }
   .ws-bar { display:flex; align-items:center; gap:18px; flex-wrap:wrap; padding:10px 14px; background:var(--card); border-bottom:1px solid var(--line); }
@@ -206,6 +207,8 @@ CSS = r"""
   .ws-chart { position:relative; height:420px; }
   .ws-chart .u-over { cursor:crosshair; }
   .ws-none { color:var(--dim); padding:30px 6px; margin:0; }
+  /* read by screen readers, not shown: the chart in words */
+  .ws-sr { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0; }
   .ws-note { color:var(--faint); font-size:12px; margin:6px 0 0; }
   .ws-flag { position:absolute; bottom:4px; transform:translateX(-50%); min-width:17px; height:17px; padding:0 4px; border-radius:4px;
              background:var(--card2); border:1px solid var(--line2); color:var(--dim); font:700 10px/15px var(--sans); text-align:center; cursor:pointer; z-index:5; }
@@ -259,7 +262,7 @@ JS = r"""
     const dataEl = document.getElementById("wsData");
     if (!dataEl) return;
     const D = JSON.parse(dataEl.textContent);
-    const UP = "#2bb3a3", DOWN = "#f0703c", AMBER_FALLBACK = "#f0b45a";
+    const upCol = () => cssVar("--up") || "#2bb3a3", downCol = () => cssVar("--down") || "#f0703c";   // from the theme
     const $ = id => document.getElementById(id);
     const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
     const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -401,13 +404,29 @@ JS = r"""
     });
 
     // ---- the price chart (uPlot) ----
-    let plot = null, px = null, xs = [], flagEls = [], tip = null;
+    let plot = null, px = null, xs = [], flagEls = [], tip = null, sumTimer = null;
     const RANGE_DAYS = { "1M": 31, "3M": 92, "6M": 183, "1Y": 366 };
+    // the chart in words, for screen readers: the visible days' first and last close, change, low, high, flags
+    function summarize() {
+      const el = $("wsSum"); if (!el) return;
+      if (!plot || !px) { el.textContent = ""; return; }
+      const [a, b] = [plot.scales.x.min, plot.scales.x.max];
+      const idx = xs.map((x, i) => i).filter(i => xs[i] >= a && xs[i] <= b);
+      if (!idx.length) { el.textContent = ""; return; }
+      const i0 = idx[0], i1 = idx[idx.length - 1], first = px.c[i0], last = px.c[i1];
+      const lows = idx.map(i => px.l[i] != null ? px.l[i] : px.c[i]), highs = idx.map(i => px.h[i] != null ? px.h[i] : px.c[i]);
+      const flagged = new Set((D.fd[st.t] || []).map(f => f.d).filter(d => d >= px.d[i0] && d <= px.d[i1])).size;
+      const pct = first ? (last - first) / first * 100 : 0;
+      el.textContent = `${st.t} daily prices, ${nice(px.d[i0])} to ${nice(px.d[i1])}: from ${money(first)} to ${money(last)} `
+        + `(${pct >= 0 ? "+" : "−"}${Math.abs(pct).toFixed(1)}%); low ${money(Math.min(...lows))}, high ${money(Math.max(...highs))}; `
+        + `${flagged} date${flagged === 1 ? "" : "s"} with findings (listed under Findings).`;
+    }
+
     function setRange() {
       document.querySelectorAll("#wsRange button").forEach(b => b.setAttribute("aria-pressed", b.dataset.r === st.range));
       if (!plot || !xs.length) return;
       const max = xs[xs.length - 1], days = RANGE_DAYS[st.range];
-      plot.setScale("x", { min: days ? Math.max(xs[0], max - days * 86400) : xs[0], max: max + 86400 / 2 });
+      plot.setScale("x", { min: days ? Math.max(xs[0], max - days * 86400) : xs[0], max: max + 86400 / 2 });   // the setScale hook updates the summary once the chart has settled
     }
     document.querySelectorAll("#wsRange button").forEach(b => b.addEventListener("click", () => { st.range = b.dataset.r; save(); setRange(); }));
     document.querySelectorAll("#wsMode button").forEach(b => b.addEventListener("click", () => { st.mode = b.dataset.m; save(); chart(st.t); }));
@@ -426,6 +445,7 @@ JS = r"""
       const [a, b] = [u.scales.x.min, u.scales.x.max];
       const vis = xs.filter(x => x >= a && x <= b).length || 1;
       const w = Math.max(1 * dpr, Math.min(11 * dpr, u.bbox.width / vis * 0.62));
+      const UP = upCol(), DOWN = downCol();
       ctx.save();
       ctx.beginPath(); ctx.rect(u.bbox.left, u.bbox.top, u.bbox.width, u.bbox.height); ctx.clip();
       for (let i = 0; i < xs.length; i++) {
@@ -462,7 +482,7 @@ JS = r"""
       fs.forEach(f => (days[f.d] = days[f.d] || []).push(f));
       flagEls = Object.entries(days).map(([d, items]) => {
         const el = document.createElement("button");
-        el.type = "button";
+        el.type = "button"; el.tabIndex = -1;   // mouse only: the same findings are in the rail, which the keyboard reaches
         el.className = "ws-flag" + (items.some(f => f.s === "high") ? " hi" : "");
         el.dataset.ts = tsOf(d); el.dataset.d = d;
         el.textContent = items.length > 1 ? items.length : items[0].k;
@@ -516,13 +536,14 @@ JS = r"""
       const box = $("wsChart"), note = $("wsNote");
       if (plot) { plot.destroy(); plot = null; }
       box.innerHTML = ""; hideTip(); flagEls = [];
+      box.removeAttribute("aria-hidden");
       document.querySelectorAll("#wsMode button").forEach(b => b.setAttribute("aria-pressed", b.dataset.m === st.mode));
       px = D.px && D.px[t] ? splitAdjusted(D.px[t]) : null;
       if (!px || px.d.length < 2 || typeof uPlot === "undefined") {
         const fs = D.fd[t] || [];
         box.innerHTML = `<p class="ws-none">${!D.px ? "No prices on this copy of the page." : `No prices saved for ${esc(t)} yet: they fill in from the next check.`}</p>`;
         note.textContent = fs.length ? `Findings, newest first: ${[...fs].sort((a, b) => b.d.localeCompare(a.d)).map(f => nice(f.d)).join(" · ")}` : "";
-        $("wsRead").innerHTML = "";
+        $("wsRead").innerHTML = ""; summarize();
         return;
       }
       xs = px.d.map(tsOf);
@@ -539,12 +560,13 @@ JS = r"""
         ],
         cursor: { drag: { x: true, y: false, setScale: true }, points: { show: false }, y: false },
         legend: { show: false },
-        hooks: { draw: [drawCandles, placeFlags], setCursor: [readout], setScale: [placeFlags] },
+        hooks: { draw: [drawCandles, placeFlags], setCursor: [readout], setScale: [placeFlags, () => { clearTimeout(sumTimer); sumTimer = setTimeout(summarize, 300); }] },
       };
       // for the scale only: a day with no saved low/high uses its close (nothing is drawn from these two)
       const lows = st.mode === "candles" ? px.l.map((v, i) => v != null ? v : px.c[i]) : px.c;
       const highs = st.mode === "candles" ? px.h.map((v, i) => v != null ? v : px.c[i]) : px.c;
       plot = new uPlot(opts, [xs, px.c, lows, highs], box);
+      box.setAttribute("aria-hidden", "true");   // a picture to a screen reader; #wsSum says it in words
       makeFlags(plot, t);   // right away, so the first draw already places them
       setRange(); placeFlags(plot);
       requestAnimationFrame(() => plot && placeFlags(plot));

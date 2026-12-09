@@ -39,6 +39,7 @@ The plan and what was checked about each API are in `docs/plan-next-stages.md`.
 - Learning Python: simple code, comment the *why*, and explain what you built in plain words after each stage.
 - One stage at a time: run it for real, show the actual output, commit, then stop until told to continue.
 - Data-heavy UI: real charts, colorblind-checked colors (buys/up `#2bb3a3`, sales/down `#f0703c`, highlight amber, the rest gray).
+  Light themes use darker shades of the same hues (`themes.DATA`); `tests/test_themes_contrast.py` checks every theme.
 
 ## Hard rules
 - Never make up data. If something is missing, leave it out or say it's missing.

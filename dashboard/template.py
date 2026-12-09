@@ -23,7 +23,7 @@ __SETTINGS_HEAD__
   :root {
     --bg:#0f1923; --card:#152331; --card2:#1b2b3b; --line:#233444; --line2:#30455a;
     --text:#e9eef3; --dim:#93a4b3; --faint:#62778a;
-    --accent:#2bb3a3; --red:#f0703c; --amber:#f0b45a;          /* data colours (colourblind-checked) */
+    --accent:#2bb3a3; --red:#f0703c; --amber:#f0b45a; --up:#2bb3a3; --down:#f0703c;   /* data colours (colourblind-checked); the theme sets light-safe shades */
     --act:#e9eef3; --link:#8fcbff;                              /* actions are ink; links a light blue */
     --r:14px; --r-sm:8px;
     --sans:"Public Sans", -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -149,6 +149,11 @@ __SETTINGS_HEAD__
 
   /* the crawl stage */
   :root { --spider:#d7f542; --spider-tip:#ff5fa2; }
+  /* charts drawn in Python write the data colours into each shape; on a light theme these rules swap in the theme's
+     darker shades (CSS wins over an SVG's own fill/stroke attributes), so no chart code has to know the theme */
+  html[data-scheme="light"] [fill="#2bb3a3"] { fill:var(--up); } html[data-scheme="light"] [stroke="#2bb3a3"] { stroke:var(--up); }
+  html[data-scheme="light"] [fill="#f0703c"] { fill:var(--down); } html[data-scheme="light"] [stroke="#f0703c"] { stroke:var(--down); }
+  html[data-scheme="light"] [fill="#f0b45a"] { fill:var(--amber); } html[data-scheme="light"] [stroke="#f0b45a"] { stroke:var(--amber); }
   .stage { display:grid; grid-template-columns:1.2fr 1fr; gap:12px; align-items:start; }
   .doc-wrap { border:1px solid var(--line); border-radius:var(--r); overflow:hidden; background:#050607; }
   .doc { position:relative; height:max(560px, calc(100vh - 190px)); overflow:hidden; background:#060708; transition:opacity .35s; }
