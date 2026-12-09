@@ -46,6 +46,14 @@ class PricesTest(unittest.TestCase):
         self.assertEqual(store["closes"]["AAPL"]["2026-12-04"]["c"], 100.0)
         self.assertEqual(store["closes"]["AAPL"]["2026-12-04"]["src"], "tiingo")
 
+    def test_same_close_fills_missing_fields_only(self):
+        """Days saved before open/high/low/src were kept get them from a matching report; the close never changes."""
+        store = {"closes": {"AAPL": {"2026-12-08": {"c": 354.05, "pc": 349.46}}}}
+        r = prices.merge_day(store, "AAPL", "2026-12-08", {"c": 354.05, "pc": 349.0, "o": 350.0, "h": 355.0, "l": 349.0, "src": "tiingo"})
+        self.assertEqual(r, "same")
+        self.assertEqual(store["closes"]["AAPL"]["2026-12-08"],
+                         {"c": 354.05, "pc": 349.46, "o": 350.0, "h": 355.0, "l": 349.0, "src": "tiingo"})
+
     def test_within_a_cent_is_same(self):
         store = {}
         prices.merge_day(store, "AAPL", "2026-12-04", {"c": 100.0, "pc": None, "src": "tiingo"})

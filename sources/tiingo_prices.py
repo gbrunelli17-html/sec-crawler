@@ -12,8 +12,9 @@ Checked in Tiingo's docs (Dec 2026):
     quote, and mark a split day so its jump isn't mistaken for a move.
   - "Most US Equity prices are available at 5:30 PM EST, however exchanges may send corrections until 8 PM EST".
   - free "Starter" plan: 50 requests an hour, 1,000 a day, 500 symbols a month. So at most BUDGET requests a check.
-  - the docs don't say how "date" is written or what an unknown ticker returns: the first real answer showed it
-    (see the note at the end of to_days()).
+  - the docs don't say how "date" is written; the first real answer (Dec 8 2026) had dates starting YYYY-MM-DD,
+    found BRK-B under that name, and marked NFLX's 10-for-1 split on 2025-11-17 (splitFactor 10). Its Dec 5
+    closes matched Finnhub's previous close for Dec 8 for all 40 companies filled.
 Terms (https://www.tiingo.com/about/pricing): "Internal Use Only": "you may only use the data for your own
 personal use and you may not display or share the data with another person or organization." So prices stay
 on this Mac: never in the public copy, the README or screenshots (check_public.py looks for "tiingo").

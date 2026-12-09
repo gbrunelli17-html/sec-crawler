@@ -46,7 +46,12 @@ def merge_day(store, ticker, day, values):
         for gone in sorted(days)[:-KEEP_DAYS]:   # keep the newest KEEP_DAYS only
             del days[gone]
         return "added"
-    return "same" if abs(old["c"] - values["c"]) <= SAME else "differs"
+    if abs(old["c"] - values["c"]) > SAME:
+        return "differs"
+    for k, v in values.items():   # the same close again: fill in what the saved day lacks (older saves had no o/h/l/src)
+        if old.get(k) is None and v is not None:
+            old[k] = v
+    return "same"
 
 
 class Refused(RuntimeError):
