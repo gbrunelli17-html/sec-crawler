@@ -196,6 +196,7 @@ CSS = r"""
   .ws-row .ws-n { font-size:11px; padding:0 6px; border-radius:9px; background:var(--line); color:var(--dim); }
   .ws-row .ws-n.hi { background:color-mix(in srgb, var(--lit) 22%, transparent); color:var(--lit); }
   .ws-row[hidden] { display:none; }
+  .ws-row .ws-tm { display:none; }   /* sector, dot and count: shown only in the Pixel terminal (dashboard/terminal.py) */
   .ws-main { min-width:0; padding:10px 14px 14px; }
   .ws-tools { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:6px; }
   .ws-seg { display:inline-flex; border:1px solid var(--line); border-radius:6px; overflow:hidden; }
@@ -295,10 +296,11 @@ JS = r"""
 
     // ---- watchlist ----
     const list = $("wsList");
-    list.innerHTML = D.cos.map(c => {
-      const ch = change(c.t);
-      return `<button type="button" class="ws-row" tabindex="-1" data-t="${esc(c.t)}" data-s="${esc(c.sector)}" title="${esc(c.name)}">
-        <b>${esc(c.t)}</b><span class="ws-last">${ch ? money(ch.last) : ""}</span><span class="ws-ch">${chText(ch)}</span>${c.high ? `<span class="ws-n hi" title="${c.high} high-strength findings">${c.high}</span>` : c.medium ? `<span class="ws-n" title="${c.medium} medium findings">${c.medium}</span>` : "<span></span>"}</button>`;
+    list.innerHTML = D.cos.map((c, i) => {
+      const ch = change(c.t), n = c.high + c.medium + c.low, top = c.high ? "high" : c.medium ? "medium" : c.low ? "low" : "";
+      // data-i (this order) and data-n (all findings) let the Pixel terminal sort the rows; the .ws-tm parts show only there
+      return `<button type="button" class="ws-row" tabindex="-1" data-t="${esc(c.t)}" data-s="${esc(c.sector)}" data-i="${i}" data-n="${n}" title="${esc(c.name)}${top ? ` · strongest finding: ${top}` : ""}">
+        <i class="ws-tm ws-dot ${top}" aria-hidden="true"></i><b>${esc(c.t)}</b><span class="ws-tm ws-sec2">${esc(c.sector)}</span><span class="ws-last">${ch ? money(ch.last) : ""}</span><span class="ws-ch">${chText(ch)}</span>${c.high ? `<span class="ws-n hi" title="${c.high} high-strength findings">${c.high}</span>` : c.medium ? `<span class="ws-n" title="${c.medium} medium findings">${c.medium}</span>` : "<span></span>"}<span class="ws-tm ws-tot">${n || ""}</span></button>`;
     }).join("");
     const rows = () => [...list.querySelectorAll(".ws-row")];
     const shownRows = () => rows().filter(r => !r.hidden);

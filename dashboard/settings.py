@@ -31,7 +31,11 @@ HEAD_JS = r"""<script>
     popOnTop: false,           // new pop-outs float above other apps (Chrome/Edge, one at a time)
     notify: false,             // a system notification when new filings arrive
     notifyPinned: false,       // ...only for pinned companies
-    layout: "tabs",            // tabs (one section at a time) / page (one long scroll)
+    layout: "tabs",            // tabs (one section at a time) / page (one long scroll) / terminal (Pixel terminal)
+    termPanes: { l: 260, r: 340, h: 220, lOff: false, rOff: false },   // Pixel terminal: pane widths, dock height, folded sides
+    termDock: true,            // Pixel terminal: the bottom dock open
+    termDockTab: "tape",       // Pixel terminal: the dock's tab (tape / log)
+    termSort: "rank",          // Pixel terminal: watchlist order (rank / t / n)
     tab: "ws",                 // the tab that was open last
     startTab: "last",          // the tab the page opens on: last / ws / big / findings / filings
     tabCounts: true,           // the numbers on the tabs
@@ -103,7 +107,7 @@ PANEL_HTML = f"""
 
 __THEMES_SETTINGS__
   <section class="set-grp"><h3>Tabs and layout</h3>
-    {seg("layout", "Layout", [("tabs", "Tabs"), ("page", "One long page")])}
+    {seg("layout", "Layout", [("tabs", "Tabs"), ("page", "One long page"), ("terminal", "Pixel terminal")])}
     {seg("startTab", "Open on", [("last", "Last tab"), ("ws", "Workspace"), ("big", "Big picture"), ("findings", "Findings"), ("filings", "Filings")])}
     {toggle("tabCounts", "Show counts on the tabs", "They follow the sector filter.")}
     {seg("width", "Page width", [("normal", "Normal"), ("wide", "Wide"), ("full", "Full")])}
@@ -916,9 +920,10 @@ __TABS_START__
 from dashboard import tabs as _tabs   # noqa: E402
 from dashboard import big_picture as _big   # noqa: E402
 from dashboard import themes as _themes   # noqa: E402
+from dashboard import terminal as _terminal   # noqa: E402
 HEAD_JS = HEAD_JS.replace("__THEMES_HEAD__", _themes.HEAD_JS)
 PANEL_HTML = PANEL_HTML.replace("__THEMES_SETTINGS__", _themes.SETTINGS_HTML) + _themes.POP_HTML
 BUTTON_HTML = _themes.BUTTON_HTML + " " + BUTTON_HTML   # the Colors button sits just before Settings
 CSS = CSS + _themes.CSS
-CSS = CSS + _tabs.CSS
-JS = JS.replace("__TABS_JS__", _tabs.JS + _big.JS + _themes.JS).replace("__TABS_START__", _tabs.START_JS)
+CSS = CSS + _tabs.CSS + _terminal.CSS
+JS = JS.replace("__TABS_JS__", _tabs.JS + _big.JS + _themes.JS + _terminal.JS).replace("__TABS_START__", _tabs.START_JS)

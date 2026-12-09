@@ -20,6 +20,7 @@ from sec_crawler import (CHECK_EVERY_MINUTES, FAVICON, FLAGGED_8K, FORMS, FORM_N
                          KEEP_PER_COMPANY, PUBLIC_NEVER, REPORT_AMENDMENTS, SECTORS, SECTOR_OF, days_between,
                          main_owner, shares_text)
 from dashboard import workspace as workspace_view
+from dashboard import terminal as terminal_view   # the Pixel terminal layout
 from dashboard import (big_picture, command_bar, compare as compare_view, controls, coverage as coverage_view,
                        headlines_view, heatmap as heatmap_view, predictions_view, settings as dashboard_settings, tape as tape_view, themes,
                        view as findings_view)
@@ -485,6 +486,7 @@ def write_dashboard(filings, companies, updating=False, public=False):
             found, fstats, companies, sector_of, {} if public else sc.load_cache(sc.PRICES_FILE), public,
             headlines=sc.load_cache(sc.HEADLINES_FILE),
             paper=None if public else sc.predictions.read_log(sc.PREDICTIONS_LOG_FILE)))
+        ws_html += terminal_view.render(public)   # the Pixel terminal's dock (dashboard/terminal.py), hidden in the other layouts
     except Exception as ex:
         print(f"Couldn't draw the Workspace: {ex}")
         ws_html = f'<div class="sec-h" id="workspace"><h2>Workspace</h2><p class="muted">Couldn\'t draw it: {e(str(ex))}</p></div>'
