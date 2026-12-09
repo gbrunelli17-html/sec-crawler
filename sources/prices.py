@@ -14,7 +14,8 @@ Terms: personal use only (see sources/finnhub_news.py), so prices stay on this M
 When is a price a close? The quote's c is a close only once that day's trading is over. So a quote is saved
 under its trading day (t, in New York time) only if the check runs after CLOSED_AFTER that day, or on a later
 day. A quote taken while the market is open is not saved: it isn't a close.
-Each saved day keeps c (that day's close) and pc (the trading day before's close). predictions.py uses pc to
+Each saved day keeps c (that day's close), pc (the trading day before's close), o/h/l (open, high, low) and src
+(which source saved it). predictions.py uses pc to
 check that two saved days are back to back, so holidays need no calendar.
 """
 
@@ -30,6 +31,22 @@ WAIT = 1.2                 # seconds between calls, the same as the headline cal
 NY = ZoneInfo("America/New_York")
 CLOSED_AFTER = clock(16, 15)   # regular trading ends at 4 pm New York time; 15 minutes' margin
 KEEP_DAYS = 400            # saved trading days per company
+SAME = 0.011               # two closes within a cent (plus rounding) are the same number
+
+
+def merge_day(store, ticker, day, values):
+    """Save one company's day, the same way for every source (Finnhub, Tiingo):
+    a day already saved is never overwritten, so a number shown once (or a prediction scored on it) never changes.
+    Returns "added", "same" (already saved, same close) or "differs" (already saved, a close more than a cent
+    away: the caller says so, nothing is written)."""
+    days = store.setdefault("closes", {}).setdefault(ticker, {})
+    old = days.get(day)
+    if old is None:
+        days[day] = values
+        for gone in sorted(days)[:-KEEP_DAYS]:   # keep the newest KEEP_DAYS only
+            del days[gone]
+        return "added"
+    return "same" if abs(old["c"] - values["c"]) <= SAME else "differs"
 
 
 class Refused(RuntimeError):
@@ -57,10 +74,12 @@ def record(store, ticker, quote, now):
     if c <= 0 or t <= 0 or not is_close(t, now):   # 0s: Finnhub doesn't know the symbol
         return None
     day = trading_day(t)
-    days = store.setdefault("closes", {}).setdefault(ticker, {})
-    days[day] = {"c": c, "pc": pc if pc > 0 else None}
-    for old in sorted(days)[:-KEEP_DAYS]:
-        del days[old]
+    def num(k):   # open, high and low: a number, or None if the quote left it out
+        try:
+            return float(quote[k]) if quote.get(k) is not None else None
+        except (TypeError, ValueError):
+            return None
+    merge_day(store, ticker, day, {"c": c, "pc": pc if pc > 0 else None, "o": num("o"), "h": num("h"), "l": num("l"), "src": "finnhub"})
     return day
 
 

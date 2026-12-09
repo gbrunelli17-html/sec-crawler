@@ -33,9 +33,23 @@ class PricesTest(unittest.TestCase):
 
     def test_close_saved_after_the_session(self):
         store = {}
-        day = prices.record(store, "AAPL", {"c": 101.0, "pc": 100.0, "t": self.T_DEC4_CLOSE}, ny(2026, 12, 7, 6, 30))
+        day = prices.record(store, "AAPL", {"c": 101.0, "pc": 100.0, "o": 99.5, "h": 102.0, "l": 99.0, "t": self.T_DEC4_CLOSE},
+                            ny(2026, 12, 7, 6, 30))
         self.assertEqual(day, "2026-12-04")
-        self.assertEqual(store["closes"]["AAPL"]["2026-12-04"], {"c": 101.0, "pc": 100.0})
+        self.assertEqual(store["closes"]["AAPL"]["2026-12-04"],
+                         {"c": 101.0, "pc": 100.0, "o": 99.5, "h": 102.0, "l": 99.0, "src": "finnhub"})
+
+    def test_first_saved_value_stays(self):
+        store = {}
+        self.assertEqual(prices.merge_day(store, "AAPL", "2026-12-04", {"c": 100.0, "pc": None, "src": "tiingo"}), "added")
+        self.assertEqual(prices.merge_day(store, "AAPL", "2026-12-04", {"c": 100.5, "pc": None, "src": "finnhub"}), "differs")
+        self.assertEqual(store["closes"]["AAPL"]["2026-12-04"]["c"], 100.0)
+        self.assertEqual(store["closes"]["AAPL"]["2026-12-04"]["src"], "tiingo")
+
+    def test_within_a_cent_is_same(self):
+        store = {}
+        prices.merge_day(store, "AAPL", "2026-12-04", {"c": 100.0, "pc": None, "src": "tiingo"})
+        self.assertEqual(prices.merge_day(store, "AAPL", "2026-12-04", {"c": 100.004, "pc": None, "src": "finnhub"}), "same")
 
     def test_quote_during_trading_is_not_a_close(self):
         t = int(ny(2026, 12, 4, 11, 0).timestamp())
