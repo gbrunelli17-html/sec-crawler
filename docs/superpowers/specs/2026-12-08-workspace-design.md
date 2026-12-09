@@ -142,8 +142,8 @@ upload, pop-out windows and the filings list keep working exactly as now.
   (`/tiingo/daily/<ticker>/prices?startDate=...`), into `data/prices.json` alongside Finnhub's days; runs only for
   companies without enough history, so it's a one-time fill (61 requests, inside the 50-an-hour limit over two checks).
   Before coding: read Tiingo's "connecting" docs for how the key is sent (header or URL) and check a real answer.
-- `sources/prices.py`: also save `o`, `h`, `l` from the quote. Where Tiingo and Finnhub both have a day, Finnhub's
-  newer value wins only if they differ by more than a cent, and the difference is printed (never silently merged).
+- `sources/prices.py`: also save `o`, `h`, `l` from the quote. Where Tiingo and Finnhub both report a day, the
+  value saved first stays; if the other differs by more than a cent, the difference is printed (never silently merged).
 - `predictions.py` keeps reading only `c` and `pc`.
 
 ### Public copy
