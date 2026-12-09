@@ -118,7 +118,7 @@ out the few that look unusual, with the numbers to back it up.
 The page has a header with the main counts and the **Run**, **Jump to…** and **Settings** buttons. Under it is a
 row of tabs, one per section, and a sector filter that applies to every tab. Each tab shows a count that
 follows the filter. Only one tab is on screen at a time; Settings → Layout → **One long page** puts every section
-on one scrolling page instead. The tabs, in order:
+on one scrolling page instead, and **Pixel terminal** turns the Workspace into a game-style screen (below). The tabs, in order:
 
 1. **Workspace**. The tab the page opens on: one company at a glance. A watchlist on the left (↑/↓ move through
    it, ordered by how much there is to look at), the company's daily price chart in the middle with its findings
@@ -172,9 +172,35 @@ on one scrolling page instead. The tabs, in order:
 10. **Data coverage**. What each source has saved, as bars on one time axis, with counts and limits (like the cap
    on saved Form 4s).
 
+**Pixel terminal** (Settings → Layout). The Workspace as a dense, multi-pane screen styled like an old game menu.
+All other tabs work as usual.
+- **Panes**: the watchlist on the left (sort by strongest finding, A–Z or count), a chart in the middle, the
+  company's findings on the right, and a dock at the bottom with the insider tape and the run log. Drag the edges to
+  resize, fold any of them away; sizes are saved in your browser.
+- **The chart**: on your own copy, daily closes with overlays you switch on: 50- and 200-day averages, daily return,
+  20-day volatility and drawdown from the high, all worked out in the browser from saved closes. On both copies,
+  quarterly revenue, net income, operating margin and free cash flow from the SEC's XBRL data. Timeframes 1Y, 3Y and
+  All. A lane under it marks insider buys (▲ teal) and sales (▼ orange), Form 144s, 13G/13D filings and findings,
+  each linking to its filing.
+- **Rarity**: each finding gets a badge from its strength: Common (low), Rare (medium) or Legendary (high), with
+  the rule's own reason for that strength. On your own copy, the rarest new high finding of the latest check is
+  the **Legendary drop**. Block meters in the header count the company's findings, how many independent kinds of
+  source line up, and which public sources have data for it.
+- **Game feel** (your own copy): **▶ Start** on the dock runs a check (the same as the Run panel's Check now), a
+  block loading bar shows how far it has got (an estimate from its log), and a **Check complete** screen afterwards
+  lists what the findings log gained. **Last check** brings it back. In Live crawl the spider becomes a pixel sprite.
+  CRT scanlines and 8-bit sounds (made in the browser) are in Settings, both off until you switch them on.
+- **Keys**: `[` and `]` go to the watchlist and the findings, `j`/`k` move through the watchlist, `⇧1`, `⇧3` and
+  `A` set the timeframe, `D` shows or hides the dock.
+- The pixel font is **Silkscreen** (The Silkscreen Project Authors, SIL Open Font License 1.1), saved in
+  `dashboard/vendor/` with its licence and built into the page, so nothing is downloaded when you view it. The
+  charts use uPlot (MIT), saved the same way. Two themes suit it: Cartridge (dark) and Handheld (light).
+
+<p align="center"><img src="docs/images/pixel-terminal.jpg" alt="The Pixel terminal layout in the Cartridge theme: the watchlist on the left, Micron's quarterly revenue as a stepped line with insider trades and filings marked under it, and its findings with rarity badges on the right" width="900"></p>
+
 <p align="center"><img src="docs/images/big-picture.jpg" alt="Big picture, across the market: revenue growth by sector, how the watched companies place among all large companies, insider buying and selling, and kinds of finding lately" width="900"></p>
 
-<p align="center"><img src="docs/images/colors.jpg" alt="The Colors picker: 30 dark and light themes, 8 highlight colours and the spider colours, here Night City with a violet highlight" width="900"></p>
+<p align="center"><img src="docs/images/colors.jpg" alt="The Colors picker: 32 dark and light themes, 8 highlight colours and the spider colours, here Night City with a violet highlight" width="900"></p>
 
 <p align="center"><img src="docs/images/charts.jpg" alt="Insider trades by week for each sector, and each sector's operating margins against the middle of all large companies" width="900"></p>
 
@@ -189,14 +215,15 @@ on one scrolling page instead. The tabs, in order:
   panel, `/` jumps to the filings search box, `,` opens Settings, and `?` shows all the keys.
 - The open tab is in the address (`#filings`, `#big`), so the back button and bookmarks work, and the page
   reopens on the tab you had last.
-- **Colors** (top bar, or `T`): 30 themes in the spirit of code-editor themes, 22 dark (Microfiche, Night City,
-  Mocha, Vampire, Monolith, Campfire, Solar Dusk, Terminal, Contrast and more) and 8 light (Paper, Daylight, Latte,
-  Solar Day and more); 8 highlight colours for the lit tab, focus rings and "new" badges; and 16 spider colours for
+- **Colors** (top bar, or `T`): 32 themes in the spirit of code-editor themes, 23 dark (Microfiche, Night City,
+  Mocha, Vampire, Monolith, Campfire, Solar Dusk, Terminal, Contrast, Cartridge and more) and 9 light (Paper,
+  Daylight, Latte, Solar Day, Handheld and more); 8 highlight colours for the lit tab, focus rings and "new" badges; and 16 spider colours for
   the live crawl. Hover to preview, or press **Surprise me**. Buys stay teal, sales orange and high findings amber
   in every theme, and every theme's text passes a contrast test. Pop-out windows follow it.
 - **Settings** has these groups:
-  - **Tabs and layout**: tabs or one long page, which tab the page opens on, counts on the tabs, page width
-    (normal, wide or full), and animations on or off.
+  - **Tabs and layout**: tabs, one long page or the Pixel terminal, which tab the page opens on, counts on the
+    tabs, page width (normal, wide or full), animations on or off, and the Pixel terminal's CRT scanlines and 8-bit
+    sounds (both off at first).
   - **Big picture**: how many companies "Where to look first" shows (3 to 12), and which of its panels show.
   - **Run panel**: how often "Keep checking" checks (5, 15, 30 or 60 minutes), and a notification when a run finishes.
 - **Settings** also lets you choose which sections show and in what order, pop the findings, companies, filings, live crawl or any chart out into its own window, pin
@@ -425,6 +452,9 @@ sec-crawler/
 │   └── __main__.py            # python3 -m findings: print the findings
 ├── dashboard/                 # the page you look at
 │   ├── template.py            # the page itself: layout, styles, the spider and the live crawl
+│   ├── workspace.py           # the Workspace tab: watchlist, one company's chart, its findings and panels
+│   ├── terminal.py            # the Pixel terminal layout: panes, chart, rarity, meters, Start, keys
+│   ├── vendor/                # uPlot (MIT) and the Silkscreen font (SIL OFL 1.1), with their licences
 │   ├── view.py                # charts, overview cards, company deep-dive panels
 │   ├── settings.py            # settings drawer, pop-out windows, pins, filings search
 │   ├── tabs.py                # one section on screen at a time, the tab strip and its counts

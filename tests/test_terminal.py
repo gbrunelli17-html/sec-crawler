@@ -337,3 +337,39 @@ class ScriptParsesTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ---- phase 5: the terminal's keys ----
+from dashboard import command_bar, tabs, themes   # noqa: E402
+
+
+def keys_bound_elsewhere():
+    """Every single key the rest of the page listens for (ev.key === "x", or key === "x"), plus 1-9 for the tabs."""
+    src = "".join(m.JS for m in (ds, controls, workspace, command_bar, tabs, themes)) + ds.HEAD_JS
+    found = set(re.findall(r'\bkey(?:\.toLowerCase\(\))? === "(.)"', src))
+    return found | set("123456789") | {"?", ",", "/", " "}
+
+
+class KeysTest(unittest.TestCase):
+    def test_no_clash_with_the_page_keys(self):
+        taken = {k.lower() for k in keys_bound_elsewhere()}
+        for key, _, _, reused in tm.KEYS:
+            with self.subTest(key=key):
+                if reused:   # j / k: the Workspace's own keys, listed again, never bound twice
+                    self.assertIn(key, taken)
+                elif key.startswith("⇧"):   # Shift+digit: the plain digit opens a tab, Shift+digit is "!" or "#"
+                    self.assertNotIn({"⇧1": "!", "⇧3": "#"}[key], taken)
+                else:
+                    self.assertNotIn(key.lower(), taken)
+
+    def test_every_key_is_in_the_key_help(self):
+        for key, what, _, _ in tm.KEYS:
+            with self.subTest(key=key):
+                self.assertIn(f"<kbd>{key}</kbd>", ds.PANEL_HTML)
+                self.assertIn(what, ds.PANEL_HTML)
+
+    def test_the_keys_are_handled(self):
+        for key, _, code, reused in tm.KEYS:
+            if not reused:
+                with self.subTest(key=key):
+                    self.assertIn(f'"{code}"', tm.JS)

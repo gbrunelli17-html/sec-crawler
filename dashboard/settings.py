@@ -197,7 +197,7 @@ __THEMES_SETTINGS__
       <dt><kbd>,</kbd></dt><dd>Open settings</dd>
       <dt><kbd>?</kbd></dt><dd>Show these shortcuts</dd>
       <dt><kbd>Esc</kbd></dt><dd>Close a panel</dd>
-      <dt><kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd></dt><dd>In a pop-out window: bigger, smaller, normal text</dd>
+      <dt><kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd></dt><dd>In a pop-out window: bigger, smaller, normal text</dd>__TERM_KEYS__
     </dl>
   </section>
 
@@ -932,7 +932,7 @@ from dashboard import big_picture as _big   # noqa: E402
 from dashboard import themes as _themes   # noqa: E402
 from dashboard import terminal as _terminal   # noqa: E402
 HEAD_JS = HEAD_JS.replace("__THEMES_HEAD__", _themes.HEAD_JS)
-PANEL_HTML = PANEL_HTML.replace("__THEMES_SETTINGS__", _themes.SETTINGS_HTML) + _themes.POP_HTML
+PANEL_HTML = PANEL_HTML.replace("__THEMES_SETTINGS__", _themes.SETTINGS_HTML).replace("__TERM_KEYS__", _terminal.key_help()) + _themes.POP_HTML
 BUTTON_HTML = _themes.BUTTON_HTML + " " + BUTTON_HTML   # the Colors button sits just before Settings
 CSS = CSS + _themes.CSS
 CSS = CSS + _tabs.CSS + _terminal.CSS

@@ -1094,3 +1094,51 @@ GAME_JS = (PROGRESS_JS + r"""
 
 CSS = CSS + GAME_CSS
 JS = JS + GAME_JS
+
+
+# ---- phase 5: the terminal's keys. (key as shown, what it does, the ev.code or ev.key handled, reused from the Workspace)
+# 1-9 already open tabs, so the timeframes are Shift+1 / Shift+3 (matched by the key's position, any keyboard layout).
+KEYS = (
+    ("[", "Pixel terminal: go to the watchlist", "BracketLeft", False),
+    ("]", "Pixel terminal: go to the findings", "BracketRight", False),
+    ("j", "Next company in the watchlist (k: the one before)", "j", True),
+    ("⇧1", "Pixel terminal: chart timeframe 1 year", "Digit1", False),
+    ("⇧3", "Pixel terminal: chart timeframe 3 years", "Digit3", False),
+    ("A", "Pixel terminal: chart timeframe All", "KeyA", False),
+    ("D", "Pixel terminal: show or hide the dock", "KeyD", False),
+)
+
+
+def key_help():
+    """The terminal's rows for Settings > Keyboard shortcuts."""
+    return "".join(f"\n      <dt><kbd>{k}</kbd>{' <kbd>k</kbd>' if k == 'j' else ''}</dt><dd>{what}</dd>" for k, what, _, _ in KEYS)
+
+
+KEYS_JS = r"""
+  // ---- Pixel terminal keys (dashboard/terminal.py KEYS; j / k are the Workspace's own) ----
+  (() => {
+    const el = id => document.getElementById(id), html = document.documentElement;
+    document.addEventListener("keydown", ev => {
+      if (html.dataset.layout !== "terminal" || !document.querySelector('.blk[data-blk="ws"].cur')) return;
+      if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+      if (ev.target.closest && ev.target.closest("input, textarea, select, [contenteditable]")) return;
+      if ([...document.querySelectorAll('[role="dialog"]')].some(d => !d.hidden)) return;   // a drawer or the results screen has its own keys
+      const code = ev.code, plain = !ev.shiftKey;
+      const range = r => { const b = el("tmRange") && el("tmRange").querySelector(`[data-r="${r}"]`); if (b) { ev.preventDefault(); b.click(); } };
+      const pane = (side, target) => {   // open a folded pane first, then put the focus in it
+        ev.preventDefault();
+        const ws = document.querySelector(".blk[data-blk=ws] .ws");
+        if (ws && ws.classList.contains(`tm-${side}-off`)) { const f = document.querySelector(`.tm-grip[data-grip="${side}"] .tm-fold`); f && f.click(); }
+        requestAnimationFrame(() => { const t = target(); if (t) { t.focus({ preventScroll: true }); t.scrollIntoView({ block: "nearest" }); } });
+      };
+      if (code === "BracketLeft" && plain) pane("l", () => document.querySelector('#wsList .ws-row[aria-current="true"]') || document.querySelector("#wsList .ws-row"));
+      else if (code === "BracketRight" && plain) pane("r", () => { const r = el("wsRail"); if (r) r.tabIndex = -1; return r; });
+      else if (code === "Digit1" && ev.shiftKey) range("1Y");
+      else if (code === "Digit3" && ev.shiftKey) range("3Y");
+      else if (code === "KeyA" && plain) range("All");
+      else if (code === "KeyD" && plain) { ev.preventDefault(); el("tmDockX") && el("tmDockX").click(); }
+    });
+  })();
+"""
+
+JS = JS + KEYS_JS

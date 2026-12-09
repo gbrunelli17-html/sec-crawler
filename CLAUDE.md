@@ -16,6 +16,10 @@ finds what stands out, shows it on `dashboard.html`, and exports Markdown notes.
   `convergence.py` (independent kinds of source lining up; runs last), `alerts.py` (Mac notification for new high findings), `log.py` (append-only findings log; raise `RULE_VERSIONS` when a rule changes), `__main__.py` (`python3 -m findings`)
 - `dashboard/workspace.py`: the Workspace tab, the page's home: watchlist, one company's price chart (uPlot, vendored in
   `dashboard/vendor/`, MIT) with findings flagged on their dates, the findings rail and the company's panels; prices private only
+- `dashboard/terminal.py`: the Pixel terminal layout (Settings > Layout), built on the Workspace's DOM; every rule scoped
+  `html[data-layout=terminal]`. Fundamentals chart on both copies, prices and overlays private only; rarity names come
+  from the finding's strength (no new scoring); the drop, results screen and Start are private only. Font: Silkscreen
+  (SIL OFL, `dashboard/vendor/`). Its keys (`KEYS`) are tested against the page's other shortcuts
 - `dashboard/`: `template.py` (the page: HTML/CSS/JS, spider, live crawl), `view.py` (every chart, overview cards,
   company deep-dives), `settings.py` (Settings drawer, pop-outs, pins, folding, filings search; browser-only,
   choices live in localStorage), `tape.py` (insider tape), `heatmap.py` (findings by week), `coverage.py` (what each source saved),
