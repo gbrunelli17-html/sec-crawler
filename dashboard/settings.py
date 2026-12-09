@@ -39,7 +39,7 @@ HEAD_JS = r"""<script>
     motion: true,              // small animations (tab change, hovers); off = none at all
     bpTop: 6,                  // Big picture: companies in "Where to look first"
     bpSince: true,             // Big picture: "new since you last looked"
-    bpPinned: true, bpNewest: true, bpGrowth: true, bpPlace: true, bpInsiders: true, bpKinds: true, bpRecent: true, bpEnergy: true, bpHeadlines: true,   // its panels
+    bpPinned: true, bpNewest: true, bpGrowth: true, bpPlace: true, bpInsiders: true, bpKinds: true, bpRecent: true, bpEnergy: true, bpHeadlines: true, bpPaper: true,   // its panels
     runEvery: 5,               // Run panel: minutes between checks when "Keep checking" is on
     runNotify: false,          // Run panel: a notification when a run finishes
     theme: "microfiche",       // colour theme (dashboard/themes.py)
@@ -61,7 +61,7 @@ HEAD_JS = r"""<script>
   document.documentElement.dataset.motion = SETTINGS.motion ? "on" : "off";
   document.documentElement.dataset.tabcounts = SETTINGS.tabCounts ? "on" : "off";
   // Big picture panels you switched off, as one list the CSS can match ("growth insiders")
-  document.documentElement.dataset.bphide = ["Since", "Pinned", "Newest", "Growth", "Place", "Insiders", "Kinds", "Recent", "Energy", "Headlines"]
+  document.documentElement.dataset.bphide = ["Since", "Pinned", "Newest", "Growth", "Place", "Insiders", "Kinds", "Recent", "Energy", "Headlines", "Paper"]
     .filter(k => !SETTINGS["bp" + k]).map(k => k.toLowerCase()).join(" ");
 __THEMES_HEAD__
 </script>"""
@@ -76,6 +76,10 @@ def seg(key, label, choices):
 def toggle(key, label, hint=""):
     h = f'<small>{hint}</small>' if hint else ""
     return f'<label class="set-row set-tg"><span>{label}{h}</span><input type="checkbox" data-key="{key}"><i aria-hidden="true"></i></label>'
+
+
+# the paper predictions are private: page.py puts this toggle in the private page only
+PAPER_TOGGLE = toggle("bpPaper", "Paper predictions", "Private page only.")
 
 PANEL_HTML = f"""
 <div class="set-scrim" id="setScrim" hidden></div>
@@ -118,6 +122,7 @@ __THEMES_SETTINGS__
     {toggle("bpRecent", "Recent checks")}
     {toggle("bpEnergy", "Oil and gas")}
     {toggle("bpHeadlines", "Headlines")}
+    __PAPER_TOGGLE__
   </section>
 
   <section class="set-grp"><h3>Run panel</h3>

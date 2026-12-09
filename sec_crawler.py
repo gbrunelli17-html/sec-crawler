@@ -67,6 +67,8 @@ from sources import gdelt_topics   # world, economy, oil and gas headlines (GDEL
 from sources import eia   # oil and natural gas prices and stocks (EIA, needs EIA_API_KEY)
 from sources import finnhub_news   # company headlines (Finnhub, needs FINNHUB_API_KEY; personal use only)
 from sources import fed_rss   # Federal Reserve press releases and speeches (RSS)
+from sources import prices as price_source   # daily closes (Finnhub quote, needs FINNHUB_API_KEY), for the paper predictions
+import predictions   # paper predictions: logged before the result is known, scored later (private only)
 from sources import holdings_13f as holdings_source   # big funds' holdings (Form 13F data sets)
 from sources import frames as frames_source   # one number for every company, to place the watched ones among all
 from sources import insider_history   # the SEC's quarterly insider data sets: older trades to compare with
@@ -101,7 +103,7 @@ HERE = Path(__file__).parent
 DASHBOARD = HERE / "dashboard.html"     # the page you open
 PUBLIC_PAGE = HERE / "public" / "index.html"   # --public: a copy safe to put online (no FINRA, no FRED)
 PUBLIC_NEVER = ("finra.org", "FINRA-reported", "reported to FINRA", "Off-exchange short volume", "Short interest",
-                "short_volume", "short_interest", "id=\"econ\"", "finnhub", "Finnhub")   # must not appear in the public page
+                "short_volume", "short_interest", "id=\"econ\"", "finnhub", "Finnhub", "paper-predictions", "Paper predictions")   # must not appear in the public page
 DATA = HERE / "data"                    # everything the crawler saves and rebuilds itself (git-ignored)
 DATA.mkdir(exist_ok=True)
 DATA_FILE = DATA / "filings.json"       # every saved filing and company record
@@ -111,6 +113,8 @@ SHORTS_FILE = DATA / "shorts.json"      # FINRA off-exchange short volume, watch
 SHORT_INTEREST_FILE = DATA / "short_interest.json"   # FINRA short interest, watched tickers only (personal use)
 ENERGY_FILE = DATA / "energy.json"   # EIA oil and gas prices and inventories (public domain)
 HEADLINES_FILE = DATA / "headlines.json"   # headlines from news sources (titles and links only)
+PRICES_FILE = DATA / "prices.json"   # daily closes from Finnhub, watched companies only (personal use; predictions only)
+PREDICTIONS_LOG_FILE = DATA / "predictions_log.jsonl"   # append-only paper predictions (predictions.py), private
 HOLDINGS_13F_FILE = DATA / "holdings_13f.json"   # big funds holding each company (SEC 13F data sets), a small summary
 FRAMES_FILE = DATA / "frames.json"      # SEC frames: every large company's revenue and profit, last two quarters
 INSIDER_HISTORY_FILE = DATA / "insider_history.json"   # Form 4s from the SEC's quarterly data sets, watched companies only
@@ -794,6 +798,28 @@ def outside_data(public=False):
         {"news": load_news(), "frames": load_cache(FRAMES_FILE), "insider_history": history, "holdings_13f": funds}
 
 
+def refresh_predictions(found, tickers):
+    """Closing prices (Finnhub), then today's paper predictions, logged before the result is known.
+    Private and paper only: never in the notes or the public copy. No key or no findings: nothing is called."""
+    prices = load_cache(PRICES_FILE)
+    try:
+        got = price_source.refresh(prices, tickers)
+        print(f"Closing prices (Finnhub): {got} saved ({prices['status']['detail']}).")
+    except KeyError:
+        print("Closing prices: skipped, FINNHUB_API_KEY isn't in .env (paper predictions need them).")
+    except Exception as e:   # one broken source never stops the check
+        print(f"Couldn't get closing prices: {str(e)[:150]}")
+        prices.setdefault("status", {})["status"] = "failed"
+    PRICES_FILE.write_text(json.dumps(prices))
+    if found is None:
+        return
+    try:
+        made = predictions.make(prices, found, tickers, PREDICTIONS_LOG_FILE)
+        print(f"Paper predictions: {made} logged" + ("" if made else " (none due: no new close, or the market has opened)") + ".")
+    except Exception as e:
+        print(f"Couldn't make paper predictions: {str(e)[:150]}")
+
+
 LOCK_FILE = DATA / "crawler.lock"
 
 
@@ -994,6 +1020,8 @@ def run_check(ciks):
               f"Run python3 -m findings to see them.")
     except Exception as e:
         print(f"Couldn't build findings: {e}")
+        found = None
+    refresh_predictions(found, list(ciks))
     write_dashboard(filings, {t: companies[t] for t in ciks if t in companies})
     try:
         import notes   # imported here, once this file is fully loaded, because notes.py borrows helpers from it

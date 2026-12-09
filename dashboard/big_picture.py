@@ -253,7 +253,7 @@ def recent_checks(log_rows, sector_of, days=DAYS):
       <tbody>{rows}</tbody></table>'''
 
 
-def render(found, stats, filings, sector_of, sector_order, log_rows=None, energy_html="", headlines_html=""):
+def render(found, stats, filings, sector_of, sector_order, log_rows=None, energy_html="", headlines_html="", paper_html=""):
     """The whole Big picture section (a .blk is put around it by the page template).
     energy_html, headlines_html: the oil-and-gas and headline panels (dashboard/headlines_view.py), made by page.py."""
     n = {s: sum(1 for f in found if f["strength"] == s) for s in STRENGTHS}
@@ -299,6 +299,12 @@ def render(found, stats, filings, sector_of, sector_order, log_rows=None, energy
         A headline next to a finding doesn't mean one caused the other.</p></div>
       {headlines_html}
     </section>
+    {paper_html and f'''<section class="bp-part bp-p-paper" aria-labelledby="bpPaper">
+      <div class="bp-h"><h3 id="bpPaper">Paper predictions</h3><p>Up, down or no clear signal for each company over the next
+        1 and 5 trading days, from written rules, logged before the result is known and scored against two plain
+        baselines. A research record on this page only.</p></div>
+      {paper_html}
+    </section>'''}
     <section class="bp-part bp-market" aria-labelledby="bpMarket">
       <div class="bp-h"><h3 id="bpMarket">Across the market</h3>
         <p>What the saved filings add up to across all {len(sector_of)} watched companies. Numbers as reported to the SEC;

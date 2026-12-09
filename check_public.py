@@ -27,6 +27,7 @@ NEVER = [
     (r"/Users/[A-Za-z0-9._-]+", "a personal folder path (/Users/...)"),
     (r"short volume|short interest|finra\.org|cdn\.finra", "FINRA data (personal use only)"),
     (r"finnhub", "Finnhub headlines (personal use only, no redistribution)"),
+    (r"paper-predictions|paper predictions|predictions_log", "the paper predictions (private page only)"),
     (r'id="econ"', "the FRED economy box (FRED numbers are never saved)"),
     (r'id="ctlBtn"|id="runPanel"|/api/run', "the Run panel (it only works on your own computer)"),
     (r"\bsk-[A-Za-z0-9_-]{20,}|\bgh[pousr]_[A-Za-z0-9]{30,}|\bAKIA[0-9A-Z]{16}\b", "something shaped like an API key"),

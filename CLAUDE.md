@@ -9,13 +9,15 @@ finds what stands out, shows it on `dashboard.html`, and exports Markdown notes.
 - `page.py`: formatting and `write_dashboard()` (handed back out as `sec_crawler.write_dashboard`; load it through `sec_crawler`)
 - `schedule.py`: `install`/`status`/`remove` a daily launchd job (Mac) that runs `sec_crawler.py --daily`; logs in `logs/`
 - `server.py`: `--serve`, the local server (127.0.0.1 only) that serves the dashboard and fresh FRED numbers
+- `predictions.py`: paper predictions (written RULES table, append-only log, scoring vs "always up" / "repeat the last move");
+  shown only by `dashboard/predictions_view.py` on the private page
 - `notes.py`: the Markdown notes export (folder from `NOTES_FOLDER` in `.env`); borrows helpers from `sec_crawler.py`
 - `findings/`: `rules.py` (filing/insider rules, rarity, `build_findings`), `accounting.py` (quarterly checks),
   `convergence.py` (independent kinds of source lining up; runs last), `alerts.py` (Mac notification for new high findings), `log.py` (append-only findings log; raise `RULE_VERSIONS` when a rule changes), `__main__.py` (`python3 -m findings`)
 - `dashboard/`: `template.py` (the page: HTML/CSS/JS, spider, live crawl), `view.py` (every chart, overview cards,
   company deep-dives), `settings.py` (Settings drawer, pop-outs, pins, folding, filings search; browser-only,
   choices live in localStorage), `tape.py` (insider tape), `heatmap.py` (findings by week), `coverage.py` (what each source saved),
-  `compare.py` (the Compare tab), `headlines_view.py` (Big picture's oil and gas tiles and headline list; no Finnhub in public), `command_bar.py` (Jump to…, ⌘K; `/` stays "search the filings"). A new section needs BLOCKS/ANCHOR in settings.py and
+  `compare.py` (the Compare tab), `headlines_view.py` (Big picture's oil and gas tiles and headline list; no Finnhub in public), `predictions_view.py` (private only), `command_bar.py` (Jump to…, ⌘K; `/` stays "search the filings"). A new section needs BLOCKS/ANCHOR in settings.py and
   a place in SETTING_DEFAULTS.order
 - `sources/`: `sec_documents.py` (reads the actual filing documents; fetches via `sec_crawler.get`), `sec_text.py` (press releases, risk factors, red flags), `xbrl_series.py` (quarterly history),
   `news.py` (GDELT), `shorts.py` (FINRA off-exchange short volume), `short_interest.py` (FINRA short interest, twice a month), `macro.py` (FRED, needs `FRED_API_KEY`; in memory only),
@@ -24,9 +26,10 @@ finds what stands out, shows it on `dashboard.html`, and exports Markdown notes.
   `holdings_13f.py` (SEC Form 13F data sets: big funds' holdings, newest two quarters; CUSIPs from each company's own 13G/13Ds)
   `headlines.py` (one store for all headlines: titles and links only, copies merged), `fed_rss.py` (Fed RSS),
   `gdelt_topics.py` (GDELT oil/gas/economy/world searches), `finnhub_news.py` (needs `FINNHUB_API_KEY`; personal use only,
-  never public), `eia.py` (oil and gas prices and stocks; needs `EIA_API_KEY`; the key is in EIA's URL, so errors are scrubbed)
+  never public), `prices.py` (daily closes from Finnhub's quote, same key; a close is saved only after the session ends),
+  `eia.py` (oil and gas prices and stocks; needs `EIA_API_KEY`; the key is in EIA's URL, so errors are scrubbed)
 - Caches (git-ignored) in `data/`: `filings.json`, `findings.json`, `news.json`, `shorts.json`, `short_interest.json`, `frames.json`,
-  `tickers_cache.json`, `insider_history.json`, `holdings_13f.json`, `headlines.json`, `energy.json`, `crawler.lock`, `findings_log.jsonl` (append-only, never rewritten). Paths are set once near the top of `sec_crawler.py`.
+  `tickers_cache.json`, `insider_history.json`, `holdings_13f.json`, `headlines.json`, `energy.json`, `prices.json`, `predictions_log.jsonl` (append-only), `crawler.lock`, `findings_log.jsonl` (append-only, never rewritten). Paths are set once near the top of `sec_crawler.py`.
 The plan and what was checked about each API are in `docs/plan-next-stages.md`.
 
 ## How the owner works
