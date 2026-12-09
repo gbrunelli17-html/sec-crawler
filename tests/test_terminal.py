@@ -37,10 +37,10 @@ class SettingsTest(unittest.TestCase):
     def test_layout_offers_the_terminal(self):
         self.assertIn('data-v="terminal"', ds.PANEL_HTML)
         self.assertIn("Pixel terminal", ds.PANEL_HTML)
-        # the two layouts that were there keep their names and the default stays Tabs
+        # the two layouts that were there keep their names; the default is the Pixel terminal (owner's choice, 2026-12-09)
         self.assertIn('data-v="tabs"', ds.PANEL_HTML)
         self.assertIn('data-v="page"', ds.PANEL_HTML)
-        self.assertEqual(setting_defaults()["layout"].strip(), '"tabs"')
+        self.assertEqual(setting_defaults()["layout"].strip(), '"terminal"')
 
     def test_new_settings_have_defaults(self):
         d = setting_defaults()
@@ -383,3 +383,27 @@ class KeysTest(unittest.TestCase):
             if not reused:
                 with self.subTest(key=key):
                     self.assertIn(f'"{code}"', tm.JS)
+
+
+@unittest.skipUnless(shutil.which("node"), "needs Node.js to run the script")
+class DefaultLayoutTest(unittest.TestCase):
+    """Saved settings win over defaults, so browsers that saved Tabs before are moved to the terminal once."""
+    def layout_after(self, saved):
+        head = ds.HEAD_JS.split("<script>")[-1] if "<script>" in ds.HEAD_JS else ds.HEAD_JS
+        start = head.index("window.SETTING_DEFAULTS"); end = head.index("})();", head.index("window.SETTINGS")) + 5
+        code = ("const store = {}; globalThis.localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => store[k] = v };"
+                f"globalThis.window = globalThis; localStorage.setItem('crawler.settings', {_json.dumps(_json.dumps(saved)) if saved is not None else 'null'});"
+                + head[start:end] + "\nconsole.log(window.SETTINGS.layout);")
+        out = subprocess.run(["node", "-e", code], capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return out.stdout.strip()
+
+    def test_new_browser_opens_the_terminal(self):
+        self.assertEqual(self.layout_after(None), "terminal")
+
+    def test_tabs_saved_before_the_switch_moves_once(self):
+        self.assertEqual(self.layout_after({"layout": "tabs", "theme": "mocha"}), "terminal")
+
+    def test_tabs_picked_after_the_switch_stays(self):
+        self.assertEqual(self.layout_after({"layout": "tabs", "termDefault": True}), "tabs")
+        self.assertEqual(self.layout_after({"layout": "page", "termDefault": True}), "page")

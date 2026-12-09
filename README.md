@@ -117,8 +117,9 @@ out the few that look unusual, with the numbers to back it up.
 
 The page has a header with the main counts and the **Run**, **Jump to…** and **Settings** buttons. Under it is a
 row of tabs, one per section, and a sector filter that applies to every tab. Each tab shows a count that
-follows the filter. Only one tab is on screen at a time; Settings → Layout → **One long page** puts every section
-on one scrolling page instead, and **Pixel terminal** turns the Workspace into a game-style screen (below). The tabs, in order:
+follows the filter. Only one tab is on screen at a time. The page opens in the **Pixel terminal** layout, which turns
+the Workspace into a game-style screen (below); Settings → Layout → **Tabs** gives the plain look, and **One long page**
+puts every section on one scrolling page. The tabs, in order:
 
 1. **Workspace**. The tab the page opens on: one company at a glance. A watchlist on the left (↑/↓ move through
    it, ordered by how much there is to look at), the company's daily price chart in the middle with its findings
@@ -172,7 +173,7 @@ on one scrolling page instead, and **Pixel terminal** turns the Workspace into a
 10. **Data coverage**. What each source has saved, as bars on one time axis, with counts and limits (like the cap
    on saved Form 4s).
 
-**Pixel terminal** (Settings → Layout). The Workspace as a dense, multi-pane screen styled like an old game menu.
+**Pixel terminal** (the default layout; change it in Settings → Layout). The Workspace as a dense, multi-pane screen styled like an old game menu.
 All other tabs work as usual.
 - **Panes**: the watchlist on the left (sort by strongest finding, A–Z or count), a chart in the middle, the
   company's findings on the right, and a dock at the bottom with the insider tape and the run log. Drag the edges to

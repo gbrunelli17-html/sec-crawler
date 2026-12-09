@@ -31,7 +31,8 @@ HEAD_JS = r"""<script>
     popOnTop: false,           // new pop-outs float above other apps (Chrome/Edge, one at a time)
     notify: false,             // a system notification when new filings arrive
     notifyPinned: false,       // ...only for pinned companies
-    layout: "tabs",            // tabs (one section at a time) / page (one long scroll) / terminal (Pixel terminal)
+    layout: "terminal",        // terminal (Pixel terminal, the default since 2026-12-09) / tabs (one section at a time) / page (one long scroll)
+    termDefault: true,         // marks settings saved after the Pixel terminal became the default (see below)
     termPanes: { l: 260, r: 340, h: 220, lOff: false, rOff: false },   // Pixel terminal: pane widths, dock height, folded sides
     termDock: true,            // Pixel terminal: the bottom dock open
     termDockTab: "tape",       // Pixel terminal: the dock's tab (tape / log)
@@ -57,7 +58,13 @@ HEAD_JS = r"""<script>
   };
   window.SETTINGS = (() => {
     const d = JSON.parse(JSON.stringify(SETTING_DEFAULTS));
-    try { return Object.assign(d, JSON.parse(localStorage.getItem("crawler.settings") || "{}")); } catch (e) { return d; }
+    try {
+      const saved = JSON.parse(localStorage.getItem("crawler.settings") || "{}");
+      // settings saved before the Pixel terminal became the default still say "tabs": move them over once; a layout
+      // picked after that (saved with termDefault) is kept
+      if (!saved.termDefault) delete saved.layout;
+      return Object.assign(d, saved);
+    } catch (e) { return d; }
   })();
   // classes on <html> drive the CSS for size, density and the sticky bar
   document.documentElement.dataset.text = SETTINGS.textSize;
