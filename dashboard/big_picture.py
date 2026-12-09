@@ -253,8 +253,9 @@ def recent_checks(log_rows, sector_of, days=DAYS):
       <tbody>{rows}</tbody></table>'''
 
 
-def render(found, stats, filings, sector_of, sector_order, log_rows=None):
-    """The whole Big picture section (a .blk is put around it by the page template)."""
+def render(found, stats, filings, sector_of, sector_order, log_rows=None, energy_html="", headlines_html=""):
+    """The whole Big picture section (a .blk is put around it by the page template).
+    energy_html, headlines_html: the oil-and-gas and headline panels (dashboard/headlines_view.py), made by page.py."""
     n = {s: sum(1 for f in found if f["strength"] == s) for s in STRENGTHS}
     cos = len({f["ticker"] for f in found})
     lined = sum(1 for c in (stats.get("convergence") or {}).values() if c.get("independent", 0) >= 2)
@@ -286,6 +287,17 @@ def render(found, stats, filings, sector_of, sector_order, log_rows=None):
     <section class="bp-part bp-p-newest" aria-labelledby="bpNew">
       <div class="bp-h"><h3 id="bpNew">Newest high findings</h3></div>
       {newest_high(found)}
+    </section>
+    <section class="bp-part bp-p-energy" aria-labelledby="bpEnergy">
+      <div class="bp-h"><h3 id="bpEnergy">Oil and gas</h3><p>Prices and U.S. stocks from the EIA, as reported. Shown for
+        context next to the Energy companies; nothing here says why a number moved.</p></div>
+      {energy_html}
+    </section>
+    <section class="bp-part bp-p-headlines" aria-labelledby="bpHeads">
+      <div class="bp-h"><h3 id="bpHeads">Headlines</h3><p>The newest stories the crawler saw: the Fed, oil and gas, the
+        economy and the world.
+        A headline next to a finding doesn't mean one caused the other.</p></div>
+      {headlines_html}
     </section>
     <section class="bp-part bp-market" aria-labelledby="bpMarket">
       <div class="bp-h"><h3 id="bpMarket">Across the market</h3>

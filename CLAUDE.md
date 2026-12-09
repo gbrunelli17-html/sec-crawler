@@ -15,7 +15,7 @@ finds what stands out, shows it on `dashboard.html`, and exports Markdown notes.
 - `dashboard/`: `template.py` (the page: HTML/CSS/JS, spider, live crawl), `view.py` (every chart, overview cards,
   company deep-dives), `settings.py` (Settings drawer, pop-outs, pins, folding, filings search; browser-only,
   choices live in localStorage), `tape.py` (insider tape), `heatmap.py` (findings by week), `coverage.py` (what each source saved),
-  `compare.py` (the Compare tab), `command_bar.py` (Jump to…, ⌘K; `/` stays "search the filings"). A new section needs BLOCKS/ANCHOR in settings.py and
+  `compare.py` (the Compare tab), `headlines_view.py` (Big picture's oil and gas tiles and headline list; no Finnhub in public), `command_bar.py` (Jump to…, ⌘K; `/` stays "search the filings"). A new section needs BLOCKS/ANCHOR in settings.py and
   a place in SETTING_DEFAULTS.order
 - `sources/`: `sec_documents.py` (reads the actual filing documents; fetches via `sec_crawler.get`), `sec_text.py` (press releases, risk factors, red flags), `xbrl_series.py` (quarterly history),
   `news.py` (GDELT), `shorts.py` (FINRA off-exchange short volume), `short_interest.py` (FINRA short interest, twice a month), `macro.py` (FRED, needs `FRED_API_KEY`; in memory only),

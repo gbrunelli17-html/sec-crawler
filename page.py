@@ -20,7 +20,7 @@ from sec_crawler import (CHECK_EVERY_MINUTES, FAVICON, FLAGGED_8K, FORMS, FORM_N
                          KEEP_PER_COMPANY, PUBLIC_NEVER, REPORT_AMENDMENTS, SECTORS, SECTOR_OF, days_between,
                          main_owner, shares_text)
 from dashboard import (big_picture, command_bar, compare as compare_view, controls, coverage as coverage_view,
-                       heatmap as heatmap_view, settings as dashboard_settings, tape as tape_view, themes,
+                       headlines_view, heatmap as heatmap_view, settings as dashboard_settings, tape as tape_view, themes,
                        view as findings_view)
 from dashboard.template import TEMPLATE
 from findings import log as findings_log, rules as findings
@@ -459,10 +459,17 @@ def write_dashboard(filings, companies, updating=False, public=False):
     except Exception as ex:
         print(f"Couldn't draw the Compare tab: {ex}")
         compare_html = f'<div class="sec-h" id="compareSec"><h2>Compare</h2><p class="muted">Couldn\'t draw it: {e(str(ex))}</p></div>'
+    try:   # oil and gas (EIA, public domain) and the headline store; each panel says what's missing (dashboard/headlines_view.py)
+        energy_html = headlines_view.energy_panel(sc.load_cache(sc.ENERGY_FILE))
+        headlines_html = headlines_view.headlines_panel(sc.load_cache(sc.HEADLINES_FILE), public)   # public: no Finnhub
+    except Exception as ex:
+        print(f"Couldn't draw the oil, gas and headline panels: {ex}")
+        energy_html = headlines_html = f'<p class="muted">Couldn\'t draw it: {e(str(ex))}</p>'
     try:   # the Big picture tab: a summary of everything above (dashboard/big_picture.py)
         # the findings log stays off the public copy (it holds FINRA-based findings too)
         big_html = big_picture.render(found, fstats, filings, sector_of, list(SECTORS),
-                                      None if public else findings_log.read_log(sc.FINDINGS_LOG_FILE))
+                                      None if public else findings_log.read_log(sc.FINDINGS_LOG_FILE),
+                                      energy_html, headlines_html)
     except Exception as ex:
         print(f"Couldn't draw the Big picture: {ex}")
         big_html = f'<div class="sec-h" id="bigPicture"><h2>Big picture</h2><p class="muted">Couldn\'t draw it: {e(str(ex))}</p></div>'
@@ -551,7 +558,7 @@ def write_dashboard(filings, companies, updating=False, public=False):
             .replace("__FORMCHIPS__", form_chips)
             .replace("__STAGE__", json.dumps(stage).replace("</", "<\\/"))
             .replace("__FINDINGS_CSS__", findings_view.CSS)
-            .replace("__PANELS_CSS__", tape_view.CSS + big_picture.CSS + compare_view.CSS + ("" if public else controls.CSS) + heatmap_view.CSS + coverage_view.CSS + command_bar.CSS)
+            .replace("__PANELS_CSS__", tape_view.CSS + big_picture.CSS + headlines_view.CSS + compare_view.CSS + ("" if public else controls.CSS) + heatmap_view.CSS + coverage_view.CSS + command_bar.CSS)
             .replace("__RUN_BTN__", "" if public else controls.BUTTON_HTML)    # the public page can't run anything
             .replace("__RUN_PANEL__", "" if public else controls.PANEL_HTML)
             .replace("__CMD_BTN__", command_bar.CMD_BTN)
@@ -568,7 +575,7 @@ def write_dashboard(filings, companies, updating=False, public=False):
             .replace("__SETTINGS_JS__", dashboard_settings.JS)
             .replace("__SETTINGS_PANEL__", dashboard_settings.PANEL_HTML)
             .replace("__FINDINGS__", findings_html)
-            .replace("__FINDINGS_JS__", findings_view.JS.replace("__FDOCS__", json.dumps(fdocs).replace("</", "<\\/")) + tape_view.JS + compare_view.JS + command_bar.JS + ("" if public else controls.JS))
+            .replace("__FINDINGS_JS__", findings_view.JS.replace("__FDOCS__", json.dumps(fdocs).replace("</", "<\\/")) + tape_view.JS + headlines_view.JS + compare_view.JS + command_bar.JS + ("" if public else controls.JS))
             .replace("__ROWS__", "".join(rows) or '<div class="empty">No filings yet.</div>'))
     if public:
         page = page.replace("Data from SEC EDGAR, FINRA and GDELT.", 'Data from <a href="https://www.sec.gov/search-filings/edgar-application-programming-interfaces">SEC EDGAR</a> and '

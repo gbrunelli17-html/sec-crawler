@@ -60,7 +60,8 @@ CSS = r"""
   /* Big picture panels switched off in Settings */
   html[data-bphide~=since] .bp-p-since, html[data-bphide~=pinned] .bp-p-pinned, html[data-bphide~=newest] .bp-p-newest,
   html[data-bphide~=growth] .bp-p-growth, html[data-bphide~=place] .bp-p-place,
-  html[data-bphide~=insiders] .bp-p-insiders, html[data-bphide~=kinds] .bp-p-kinds, html[data-bphide~=recent] .bp-p-recent { display:none !important; }
+  html[data-bphide~=insiders] .bp-p-insiders, html[data-bphide~=kinds] .bp-p-kinds, html[data-bphide~=recent] .bp-p-recent,
+  html[data-bphide~=energy] .bp-p-energy, html[data-bphide~=headlines] .bp-p-headlines { display:none !important; }
 
   /* ---- smaller touches across the page ---- */
   html { scrollbar-color:var(--line2) var(--bg); }
@@ -235,9 +236,9 @@ JS = r"""
   APPLY.runNotify = on => {   // asking the browser's permission once, when you switch it on
     if (on && "Notification" in window && Notification.permission === "default") Notification.requestPermission();
   };
-  const bpHide = () => html.dataset.bphide = ["Since", "Pinned", "Newest", "Growth", "Place", "Insiders", "Kinds", "Recent"]
+  const bpHide = () => html.dataset.bphide = ["Since", "Pinned", "Newest", "Growth", "Place", "Insiders", "Kinds", "Recent", "Energy", "Headlines"]
     .filter(k => !S["bp" + k]).map(k => k.toLowerCase()).join(" ");
-  ["Since", "Pinned", "Newest", "Growth", "Place", "Insiders", "Kinds", "Recent"].forEach(k => APPLY["bp" + k] = bpHide);
+  ["Since", "Pinned", "Newest", "Growth", "Place", "Insiders", "Kinds", "Recent", "Energy", "Headlines"].forEach(k => APPLY["bp" + k] = bpHide);
   APPLY.layout = v => {
     document.documentElement.dataset.layout = v;
     layoutBlocks(); drawFolds();
