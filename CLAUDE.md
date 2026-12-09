@@ -14,6 +14,8 @@ finds what stands out, shows it on `dashboard.html`, and exports Markdown notes.
 - `notes.py`: the Markdown notes export (folder from `NOTES_FOLDER` in `.env`); borrows helpers from `sec_crawler.py`
 - `findings/`: `rules.py` (filing/insider rules, rarity, `build_findings`), `accounting.py` (quarterly checks),
   `convergence.py` (independent kinds of source lining up; runs last), `alerts.py` (Mac notification for new high findings), `log.py` (append-only findings log; raise `RULE_VERSIONS` when a rule changes), `__main__.py` (`python3 -m findings`)
+- `dashboard/workspace.py`: the Workspace tab, the page's home: watchlist, one company's price chart (uPlot, vendored in
+  `dashboard/vendor/`, MIT) with findings flagged on their dates, the findings rail and the company's panels; prices private only
 - `dashboard/`: `template.py` (the page: HTML/CSS/JS, spider, live crawl), `view.py` (every chart, overview cards,
   company deep-dives), `settings.py` (Settings drawer, pop-outs, pins, folding, filings search; browser-only,
   choices live in localStorage), `tape.py` (insider tape), `heatmap.py` (findings by week), `coverage.py` (what each source saved),

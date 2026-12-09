@@ -276,7 +276,8 @@ __SETTINGS_HEAD__
 __FINDINGS_CSS__
 __PANELS_CSS__
 __SETTINGS_CSS__
-</style></head>
+</style>
+__VENDOR__</head>
 <body><div class="wrap">
   <header class="top">
     <div class="brand-row"><div class="logo"><span class="logo-mark" aria-hidden="true"></span>Crawler</div><div class="top-right"><div class="meta">__UPDATED__</div>__RUN_BTN__ __CMD_BTN__ __SETTINGS_BTN__</div></div>
@@ -297,6 +298,10 @@ __SETTINGS_CSS__
   </div>
 
   <div id="blocks">   <!-- each .blk is one section; Settings can hide them or change their order -->
+  <div class="blk" data-blk="ws">
+  __WORKSPACE__
+  </div>
+
   <div class="blk" data-blk="big">
   __BIG_PICTURE__
   </div>
@@ -420,6 +425,7 @@ __CMD_HTML__
     more.hidden = shown >= match;
     more.textContent = `Show ${Math.min(pageSize(), match - shown).toLocaleString()} more`;
     $$(".co").forEach(c => { c.classList.toggle("on", c.dataset.t === t); c.style.display = sectorOk(c.dataset.s, c.dataset.t) ? "" : "none"; });
+    if (typeof wsFilter === "function") wsFilter();   // the Workspace's watchlist follows the sector filter too
     if (typeof filterFindings === "function") filterFindings();   // the sector and company filters scope the findings too
   }
   // a heading above each month of filings, with how many filings in that month match the filters

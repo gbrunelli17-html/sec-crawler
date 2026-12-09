@@ -69,5 +69,13 @@ class RenderTest(unittest.TestCase):
         self.assertIn("a <\\/script>", data)
 
 
+class VendorTest(unittest.TestCase):
+    def test_vendor_inlines_uplot_with_its_licence_line(self):
+        out = ws.vendor()
+        self.assertIn("MIT licence", out)
+        self.assertIn("uPlot", out)
+        self.assertNotIn("</script>", out[:-len("</script>\n")])   # only the closing tag of its own script
+
+
 if __name__ == "__main__":
     unittest.main()

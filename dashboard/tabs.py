@@ -141,6 +141,7 @@ JS = r"""
     const keys = tabKeys(); if (!keys.length) return;
     if (!keys.includes(k)) k = keys.includes(curTab) ? curTab : keys[0];
     const was = curTab; curTab = k;
+    document.documentElement.dataset.tab = k;   // lets a tab change the page around it (the Workspace hides the big headline)
     $$("#blocks > .blk").forEach(b => {
       const on = b.dataset.blk === k;
       b.classList.toggle("cur", on);
@@ -152,7 +153,7 @@ JS = r"""
       if (on) a.scrollIntoView({ block: "nearest", inline: "nearest" });   // on a phone the strip scrolls to it
     });
     if (S.tab !== k) { S.tab = k; saveSettings(); }
-    history.replaceState(null, "", "#" + k);
+    if (!(k === "ws" && location.hash.startsWith("#ws/"))) history.replaceState(null, "", "#" + k);   // keep the Workspace's company
     // the live crawl only animates while you can see it, and picks up again when you come back
     if (was === "crawl" && k !== "crawl" && !paused) { crawlWasPlaying = true; document.getElementById("sbPause").click(); }
     if (k === "crawl" && was !== "crawl") {
@@ -251,7 +252,7 @@ JS = r"""
 # runs at the very end, after the settings start-up: open the tab from the address, or the last one you had
 START_JS = r"""
   {
-    const fromHash = HASH_AT_START;
+    const fromHash = HASH_AT_START.split("/")[0];   // "#ws/NVDA" opens the Workspace (on NVDA)
     decorateTabs();
     if (tabsOn()) {
       const first = S.startTab && S.startTab !== "last" ? S.startTab : S.tab;   // Settings → Open on

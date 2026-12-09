@@ -17,6 +17,7 @@ up/down (teal/orange) and high findings (amber), which are the same in every the
 import html
 import json
 from datetime import date
+from pathlib import Path
 
 from dashboard.big_picture import ranked_companies
 from dashboard.view import RULE_TITLES
@@ -32,6 +33,21 @@ KIND = {"large_sale": "I", "planned_sale": "I", "insider_cluster": "I", "first_b
 KIND_NAMES = {"I": "Insider trades", "F": "Financials", "O": "Ownership", "T": "Filing text", "N": "News",
               "S": "Short data", "L": "Several sources lined up"}
 TITLES = {**RULE_TITLES, "profit_vs_cash": "Profit outgrowing cash from operations"}
+
+
+VENDOR = Path(__file__).parent / "vendor"
+
+
+def vendor():
+    """uPlot (MIT licence, dashboard/vendor/uPlot-LICENSE), inlined so the page works offline and from a file."""
+    try:
+        js = (VENDOR / "uPlot.iife.min.js").read_text(encoding="utf-8")
+        css = (VENDOR / "uPlot.min.css").read_text(encoding="utf-8")
+    except OSError as ex:   # the Workspace then says it has no chart; the rest of the page is unaffected
+        print(f"Couldn't read the chart library: {ex}")
+        return ""
+    return (f"<style>{css}</style>\n<script>/* uPlot 1.6.32, (c) 2022 Leon Sorokin, MIT licence: dashboard/vendor/uPlot-LICENSE */\n"
+            f"{js}</script>\n")
 
 
 def r4(x):
@@ -112,6 +128,12 @@ CSS = r"""
   /* ---- Workspace (dashboard/workspace.py) ---- */
   .ws { --up:#2bb3a3; --down:#f0703c; border:1px solid var(--line); border-radius:var(--r); background:var(--bg); overflow:hidden; }
   .ws-h p { max-width:70ch; }
+  /* on the Workspace tab the page is the workspace: no big headline, no section title, the grid fills the screen */
+  html[data-tab="ws"]:not([data-layout="page"]) .hero, html[data-tab="ws"]:not([data-layout="page"]) .ws-h { display:none; }
+  html[data-tab="ws"]:not([data-layout="page"]) .ws { margin-top:14px; }
+  html[data-tab="ws"]:not([data-layout="page"]) .ws-grid { height:calc(100vh - 210px); min-height:560px; }
+  html[data-tab="ws"]:not([data-layout="page"]) .ws-list, html[data-tab="ws"]:not([data-layout="page"]) .ws-rail { max-height:none; }
+  html[data-tab="ws"]:not([data-layout="page"]) .ws-main { overflow:auto; }
   .ws-bar { display:flex; align-items:center; gap:18px; flex-wrap:wrap; padding:10px 14px; background:var(--card); border-bottom:1px solid var(--line); }
   .ws-id { display:flex; align-items:baseline; gap:10px; min-width:0; }
   .ws-tk { font:800 22px/1 var(--sans); letter-spacing:-.02em; }
@@ -130,16 +152,17 @@ CSS = r"""
   @media (prefers-reduced-motion:reduce) { .ws-spider-dot { animation:none; } }
   .ws-own { margin-left:auto; background:none; border:1px solid var(--line2); color:var(--dim); border-radius:6px; padding:4px 11px; font:600 12.5px var(--sans); cursor:pointer; }
   .ws-own:hover, .ws-spider-btn:hover { color:var(--text); border-color:var(--text); }
-  .ws-grid { display:grid; grid-template-columns:200px minmax(0, 1fr) 320px; min-height:560px; }
+  .ws-grid { display:grid; grid-template-columns:236px minmax(0, 1fr) 320px; min-height:560px; }
   .ws-list { border-right:1px solid var(--line); background:var(--card); overflow:auto; max-height:calc(100vh - 140px); position:sticky; top:0; }
-  .ws-row { display:grid; grid-template-columns:52px 1fr auto; gap:6px; align-items:baseline; width:100%; padding:7px 12px; border:0;
+  .ws-row { display:grid; grid-template-columns:50px 1fr auto auto; gap:8px; align-items:baseline; width:100%; padding:7px 12px; border:0;
             border-bottom:1px solid var(--line); background:none; color:var(--text); font:13px var(--sans); text-align:left; cursor:pointer; font-variant-numeric:tabular-nums; }
   .ws-row b { font-weight:700; }
   .ws-row:hover { background:var(--card2); }
   .ws-row[aria-current="true"] { background:var(--card2); box-shadow:inset 3px 0 0 var(--lit); }
-  .ws-row .ws-ch { font-size:12px; }
+  .ws-row .ws-ch { font-size:12px; text-align:right; }
+  .ws-row .ws-last { color:var(--dim); font-size:12px; text-align:right; }
   .ws-row .ws-n { font-size:11px; padding:0 6px; border-radius:9px; background:var(--line); color:var(--dim); }
-  .ws-row .ws-n.hi { background:color-mix(in srgb, var(--amber) 22%, transparent); color:var(--amber); }
+  .ws-row .ws-n.hi { background:color-mix(in srgb, var(--lit) 22%, transparent); color:var(--lit); }
   .ws-row[hidden] { display:none; }
   .ws-main { min-width:0; padding:10px 14px 14px; }
   .ws-tools { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:6px; }
@@ -149,13 +172,13 @@ CSS = r"""
   .ws-seg button[aria-pressed="true"] { background:var(--card2); color:var(--text); }
   .ws-read { margin-left:auto; color:var(--dim); font-size:12.5px; font-variant-numeric:tabular-nums; white-space:nowrap; }
   .ws-read b { color:var(--text); font-weight:600; }
-  .ws-chart { position:relative; height:360px; }
+  .ws-chart { position:relative; height:420px; }
   .ws-chart .u-over { cursor:crosshair; }
   .ws-none { color:var(--dim); padding:30px 6px; margin:0; }
   .ws-note { color:var(--faint); font-size:12px; margin:6px 0 0; }
   .ws-flag { position:absolute; bottom:4px; transform:translateX(-50%); min-width:17px; height:17px; padding:0 4px; border-radius:4px;
              background:var(--card2); border:1px solid var(--line2); color:var(--dim); font:700 10px/15px var(--sans); text-align:center; cursor:pointer; z-index:5; }
-  .ws-flag.hi { border-color:var(--amber); color:var(--amber); }
+  .ws-flag.hi { border-color:var(--lit); color:var(--lit); }
   .ws-flag:hover, .ws-flag:focus-visible { background:var(--text); color:var(--bg); border-color:var(--text); }
   .ws-split { position:absolute; top:2px; transform:translateX(-50%); font:600 10.5px var(--sans); color:var(--faint); pointer-events:none; white-space:nowrap; }
   .ws-tip { position:absolute; z-index:6; max-width:280px; background:var(--card); border:1px solid var(--line2); border-radius:6px; padding:7px 9px;
@@ -167,10 +190,10 @@ CSS = r"""
   .ws-rail-h { margin:0; padding:10px 14px; font-size:14px; border-bottom:1px solid var(--line); }
   .ws-fd { padding:10px 14px; border-bottom:1px solid var(--line); cursor:pointer; }
   .ws-fd:hover { background:var(--card2); }
-  .ws-fd.lit { background:color-mix(in srgb, var(--amber) 10%, var(--card)); box-shadow:inset 3px 0 0 var(--amber); }
+  .ws-fd.lit { background:color-mix(in srgb, var(--lit) 10%, var(--card)); box-shadow:inset 3px 0 0 var(--lit); }
   .ws-fd header { display:flex; gap:8px; align-items:baseline; flex-wrap:wrap; font-size:12px; color:var(--faint); }
   .ws-s { font-size:11px; font-weight:600; padding:0 6px; border-radius:9px; background:var(--line); color:var(--dim); }
-  .ws-s.high { background:color-mix(in srgb, var(--amber) 22%, transparent); color:var(--amber); }
+  .ws-s.high { background:color-mix(in srgb, var(--lit) 22%, transparent); color:var(--lit); }
   .ws-fd p { margin:5px 0; font-size:13.5px; line-height:1.4; }
   .ws-fd dl { display:grid; grid-template-columns:auto 1fr; gap:1px 10px; margin:4px 0; font-size:12px; }
   .ws-fd dt { color:var(--faint); } .ws-fd dd { margin:0; color:var(--dim); font-variant-numeric:tabular-nums; }
@@ -203,7 +226,10 @@ JS = r"""
     const st = Object.assign({ t: null, range: "6M", mode: "candles" }, (() => { try { return JSON.parse(localStorage.getItem(SAVE) || "{}"); } catch (e) { return {}; } })());
     const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(st)); } catch (e) {} };
     const byT = Object.fromEntries(D.cos.map(c => [c.t, c]));
+    const fromHash = () => { const m = location.hash.match(/^#ws\/(.+)$/); return m && byT[decodeURIComponent(m[1])] ? decodeURIComponent(m[1]) : null; };
+    st.t = fromHash() || st.t;   // a link like #ws/NVDA opens that company
     if (!byT[st.t]) st.t = D.cos.length ? D.cos[0].t : null;
+    addEventListener("hashchange", () => { const t = fromHash(); if (t && t !== st.t) select(t, true); });
 
     // ---- the daily change: the last saved close against the close the day before it ----
     function change(t) {
@@ -218,8 +244,8 @@ JS = r"""
     const list = $("wsList");
     list.innerHTML = D.cos.map(c => {
       const ch = change(c.t);
-      return `<button type="button" class="ws-row" data-t="${esc(c.t)}" data-s="${esc(c.sector)}" title="${esc(c.name)}">
-        <b>${esc(c.t)}</b><span class="ws-ch">${chText(ch)}</span>${c.high ? `<span class="ws-n hi">${c.high} high</span>` : c.medium ? `<span class="ws-n">${c.medium} med</span>` : "<span></span>"}</button>`;
+      return `<button type="button" class="ws-row" tabindex="-1" data-t="${esc(c.t)}" data-s="${esc(c.sector)}" title="${esc(c.name)}">
+        <b>${esc(c.t)}</b><span class="ws-last">${ch ? money(ch.last) : ""}</span><span class="ws-ch">${chText(ch)}</span>${c.high ? `<span class="ws-n hi" title="${c.high} high-strength findings">${c.high}</span>` : c.medium ? `<span class="ws-n" title="${c.medium} medium findings">${c.medium}</span>` : "<span></span>"}</button>`;
     }).join("");
     const rows = () => [...list.querySelectorAll(".ws-row")];
     const shownRows = () => rows().filter(r => !r.hidden);
@@ -250,13 +276,17 @@ JS = r"""
     function select(t, user) {
       if (!byT[t]) return;
       st.t = t; save();
-      rows().forEach(r => r.setAttribute("aria-current", r.dataset.t === t ? "true" : "false"));
+      rows().forEach(r => { const on = r.dataset.t === t; r.setAttribute("aria-current", on ? "true" : "false"); r.tabIndex = on ? 0 : -1; });   // Tab lands on the chosen row; arrows move
       const c = byT[t], ch = change(t);
       $("wsTk").textContent = t; $("wsName").textContent = c.name; $("wsSec").textContent = c.sector;
       $("wsPx").innerHTML = ch ? `<b>${money(ch.last)}</b>${ch.diff != null ? `<span class="${ch.diff >= 0 ? "ws-up" : "ws-down"}">${ch.diff >= 0 ? "▲ +" : "▼ −"}${money(Math.abs(ch.diff))} (${Math.abs(ch.pct).toFixed(1)}%)</span>` : ""}<small>close ${nice(ch.day)}</small>`
                                : `<small>${D.px ? "No prices saved yet" : ""}</small>`;
       rail(t); panels(t); chart(t);
-      if (user) { const r = list.querySelector(`.ws-row[data-t="${CSS.escape(t)}"]`); if (r) r.scrollIntoView({ block: "nearest" }); }
+      // keep the chosen row in view inside the watchlist (without scrolling the page itself)
+      const r = list.querySelector(`.ws-row[data-t="${CSS.escape(t)}"]`);
+      if (r && (r.offsetTop < list.scrollTop || r.offsetTop + r.offsetHeight > list.scrollTop + list.clientHeight)) list.scrollTop = r.offsetTop - list.clientHeight / 3;
+      // the address names the company, so a bookmark or a reload comes back to it (only while the Workspace is open)
+      if (document.querySelector('.blk[data-blk="ws"].cur') || location.hash.startsWith("#ws")) history.replaceState(null, "", "#ws/" + encodeURIComponent(t));
     }
     $("wsOwn").addEventListener("click", () => { if (window.openDeepWindow) openDeepWindow(st.t); });
     document.querySelectorAll("[data-tab-go]").forEach(b => b.addEventListener("click", () => window.showTab && showTab(b.dataset.tabGo)));
@@ -306,20 +336,13 @@ JS = r"""
     document.querySelectorAll("#wsRange button").forEach(b => b.addEventListener("click", () => { st.range = b.dataset.r; save(); setRange(); }));
     document.querySelectorAll("#wsMode button").forEach(b => b.addEventListener("click", () => { st.mode = b.dataset.m; save(); chart(st.t); }));
 
-    // the y range follows what's on screen: lows and highs of the visible days (closes when a day has none)
-    function yRange(u) {
-      if (!px) return [0, 1];
-      let lo = Infinity, hi = -Infinity;
-      const [a, b] = [u.scales.x.min, u.scales.x.max];
-      for (let i = 0; i < xs.length; i++) {
-        if (xs[i] < a || xs[i] > b) continue;
-        const l = st.mode === "candles" && px.l[i] != null ? px.l[i] : px.c[i], h = st.mode === "candles" && px.h[i] != null ? px.h[i] : px.c[i];
-        if (l < lo) lo = l; if (h > hi) hi = h;
-      }
-      if (!isFinite(lo)) return [0, 1];
+    // the price scale follows what's on screen: uPlot gives the lowest and highest value of the visible days across
+    // the series, and two invisible series (each day's low and high) make that the candles' range, not just the closes
+    const yRange = (u, lo, hi) => {
+      if (lo == null || hi == null) return [0, 1];
       const pad = (hi - lo) * 0.08 || hi * 0.02 || 1;
-      return [lo - pad, hi + pad * 1.6];   // a little more room at the bottom for the flags
-    }
+      return [lo - pad * 1.6, hi + pad];   // a little more room at the bottom for the flags
+    };
 
     function drawCandles(u) {
       if (st.mode !== "candles") return;
@@ -344,10 +367,18 @@ JS = r"""
     // flags: one per finding date, as small buttons laid over the chart (so they can be hovered, clicked and tabbed to)
     function placeFlags(u) {
       const [a, b] = [u.scales.x.min, u.scales.x.max];
-      flagEls.forEach(f => {
+      const rowEnd = [];   // flags too close to the one before go up a row, so none hides another
+      flagEls.slice().sort((p, q) => p.dataset.ts - q.dataset.ts).forEach(f => {
         const ts = +f.dataset.ts, on = ts >= a && ts <= b;
         f.style.display = on ? "" : "none";
-        if (on) f.style.left = u.valToPos(ts, "x") + "px";
+        if (!on) return;
+        const x = u.valToPos(ts, "x");
+        f.style.left = x + "px";
+        if (f.classList.contains("ws-split")) return;
+        let row = 0;
+        while (row < 2 && rowEnd[row] != null && x - rowEnd[row] < 22) row++;   // at most three rows
+        rowEnd[row] = x;
+        f.style.bottom = (4 + row * 21) + "px";
       });
     }
     function makeFlags(u, t) {
@@ -394,12 +425,23 @@ JS = r"""
       el.innerHTML = `${nice(px.d[i])} &nbsp;O <b>${money(px.o[i])}</b> H <b>${money(px.h[i])}</b> L <b>${money(px.l[i])}</b> C <b>${money(c)}</b> ${ch}`;
     }
 
+    // a split (marked on the first day at the new price) makes every earlier price look N times higher. For the
+    // chart only, days before a split are divided by its factor, so the line compares like with like; the saved
+    // prices never change, and the note under the chart says which split was adjusted for.
+    function splitAdjusted(p) {
+      const splits = Object.entries(p.split || {}).filter(([, f]) => f && f !== 1);
+      if (!splits.length) return { ...p, adjusted: [] };
+      const div = p.d.map(d => splits.reduce((m, [day, f]) => d < day ? m * f : m, 1));
+      const by = arr => arr.map((v, i) => v == null ? null : v / div[i]);
+      return { ...p, o: by(p.o), h: by(p.h), l: by(p.l), c: by(p.c), adjusted: splits };
+    }
+
     function chart(t) {
       const box = $("wsChart"), note = $("wsNote");
       if (plot) { plot.destroy(); plot = null; }
       box.innerHTML = ""; hideTip(); flagEls = [];
       document.querySelectorAll("#wsMode button").forEach(b => b.setAttribute("aria-pressed", b.dataset.m === st.mode));
-      px = D.px && D.px[t];
+      px = D.px && D.px[t] ? splitAdjusted(D.px[t]) : null;
       if (!px || px.d.length < 2 || typeof uPlot === "undefined") {
         const fs = D.fd[t] || [];
         box.innerHTML = `<p class="ws-none">${!D.px ? "No prices on this copy of the page." : `No prices saved for ${esc(t)} yet: they fill in from the next check.`}</p>`;
@@ -411,8 +453,9 @@ JS = r"""
       const grid = cssVar("--line") || "#2a3a4a", axis = cssVar("--dim") || "#93a4b3";
       const opts = {
         width: Math.max(300, box.clientWidth), height: box.clientHeight || 360,
-        scales: { x: { time: true }, y: { range: yRange } },
-        series: [{}, { label: "Close", stroke: st.mode === "line" ? cssVar("--text") || "#e9eef3" : "transparent", width: 2, points: { show: false }, spanGaps: false }],
+        scales: { x: { time: true }, y: { auto: true, range: yRange } },
+        series: [{}, { label: "Close", stroke: st.mode === "line" ? cssVar("--text") || "#e9eef3" : "transparent", width: 2, points: { show: false }, spanGaps: false },
+                 { label: "Low", stroke: "transparent", points: { show: false } }, { label: "High", stroke: "transparent", points: { show: false } }],
         axes: [
           { stroke: axis, grid: { stroke: grid, width: 1 }, ticks: { stroke: grid, width: 1 }, font: `11px ${cssVar("--sans") || "system-ui"}` },
           { stroke: axis, grid: { stroke: grid, width: 1 }, ticks: { stroke: grid, width: 1 }, size: 58, side: 1,
@@ -420,12 +463,19 @@ JS = r"""
         ],
         cursor: { drag: { x: true, y: false, setScale: true }, points: { show: false }, y: false },
         legend: { show: false },
-        hooks: { draw: [drawCandles, placeFlags], setCursor: [readout], setScale: [placeFlags], ready: [u => makeFlags(u, t)] },
+        hooks: { draw: [drawCandles, placeFlags], setCursor: [readout], setScale: [placeFlags] },
       };
-      plot = new uPlot(opts, [xs, px.c], box);
+      // for the scale only: a day with no saved low/high uses its close (nothing is drawn from these two)
+      const lows = st.mode === "candles" ? px.l.map((v, i) => v != null ? v : px.c[i]) : px.c;
+      const highs = st.mode === "candles" ? px.h.map((v, i) => v != null ? v : px.c[i]) : px.c;
+      plot = new uPlot(opts, [xs, px.c, lows, highs], box);
+      makeFlags(plot, t);   // right away, so the first draw already places them
       setRange(); placeFlags(plot);
+      requestAnimationFrame(() => plot && placeFlags(plot));
       plot.over.addEventListener("dblclick", () => setTimeout(setRange, 0));   // double-click: back to the chosen range
-      note.textContent = "Daily prices as reported (gaps are days with no saved price). Drag across the chart to zoom; double-click to go back. Flags are findings on the day they're dated.";
+      const adj = px.adjusted.map(([d, f]) => `prices before ${nice(d)} are divided by ${+f >= 1 ? +f : `1/${+(1 / f).toFixed(2)}`} for that day's split`).join("; ");
+      note.textContent = "Daily prices as reported (gaps are days with no saved price)" + (adj ? `, except: ${adj}, so the line compares like with like` : "")
+        + ". Drag across the chart to zoom; double-click to go back. Flags are findings on the day they're dated.";
     }
     // the chart follows the box's size, and redraws in a new theme's colours
     new ResizeObserver(() => { if (plot) plot.setSize({ width: Math.max(300, $("wsChart").clientWidth), height: $("wsChart").clientHeight || 360 }); }).observe($("wsChart"));

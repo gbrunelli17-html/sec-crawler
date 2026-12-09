@@ -9,7 +9,7 @@ sec_crawler.py pastes these strings into the page template.
 # don't visibly jump after the page loads.
 HEAD_JS = r"""<script>
   window.SETTING_DEFAULTS = {
-    order: ["big", "findings", "tape", "crawl", "read", "companies", "compare", "filings", "coverage"],   // section order, top to bottom
+    order: ["ws", "big", "findings", "tape", "crawl", "read", "companies", "compare", "filings", "coverage"],   // section order, top to bottom
     hidden: [],                // sections switched off
     textSize: "m",             // s / m / l
     density: "roomy",          // roomy / compact
@@ -32,8 +32,8 @@ HEAD_JS = r"""<script>
     notify: false,             // a system notification when new filings arrive
     notifyPinned: false,       // ...only for pinned companies
     layout: "tabs",            // tabs (one section at a time) / page (one long scroll)
-    tab: "big",                // the tab that was open last
-    startTab: "last",          // the tab the page opens on: last / big / findings / filings
+    tab: "ws",                 // the tab that was open last
+    startTab: "last",          // the tab the page opens on: last / ws / big / findings / filings
     tabCounts: true,           // the numbers on the tabs
     width: "normal",           // page width: normal / wide / full
     motion: true,              // small animations (tab change, hovers); off = none at all
@@ -104,7 +104,7 @@ PANEL_HTML = f"""
 __THEMES_SETTINGS__
   <section class="set-grp"><h3>Tabs and layout</h3>
     {seg("layout", "Layout", [("tabs", "Tabs"), ("page", "One long page")])}
-    {seg("startTab", "Open on", [("last", "Last tab"), ("big", "Big picture"), ("findings", "Findings"), ("filings", "Filings")])}
+    {seg("startTab", "Open on", [("last", "Last tab"), ("ws", "Workspace"), ("big", "Big picture"), ("findings", "Findings"), ("filings", "Filings")])}
     {toggle("tabCounts", "Show counts on the tabs", "They follow the sector filter.")}
     {seg("width", "Page width", [("normal", "Normal"), ("wide", "Wide"), ("full", "Full")])}
     {toggle("motion", "Animations", "Off: nothing slides or fades (the live crawl still moves).")}
@@ -374,8 +374,8 @@ CSS = r"""
 JS = r"""
   // ---- settings: apply the saved choices and keep them in step with the drawer ----
   const S = window.SETTINGS;
-  const BLOCKS = { big: "Big picture", findings: "Findings", tape: "Tape", crawl: "Live crawl", read: "Read a document", companies: "Companies", compare: "Compare", filings: "Filings", coverage: "Coverage" };
-  const ANCHOR = { big: "#bigPicture", findings: "#findings", tape: "#tapeSec", crawl: "#stageWrap", read: "#readDoc", companies: "#companies", compare: "#compareSec", filings: "#filingsSec", coverage: "#coverageSec" };
+  const BLOCKS = { ws: "Workspace", big: "Big picture", findings: "Findings", tape: "Tape", crawl: "Live crawl", read: "Read a document", companies: "Companies", compare: "Compare", filings: "Filings", coverage: "Coverage" };
+  const ANCHOR = { ws: "#workspace", big: "#bigPicture", findings: "#findings", tape: "#tapeSec", crawl: "#stageWrap", read: "#readDoc", companies: "#companies", compare: "#compareSec", filings: "#filingsSec", coverage: "#coverageSec" };
   const saveSettings = () => { try { localStorage.setItem("crawler.settings", JSON.stringify(S)); } catch (e) {} };
   // tidy what was saved: only sections this page has, each once, and every section somewhere in the order;
   // and only pins for companies still on the watch list (the list in sec_crawler.py can change)
@@ -387,6 +387,8 @@ JS = r"""
     const prev = DEF_ORDER.slice(0, i).reverse().find(p => S.order.includes(p));
     S.order.splice(prev ? S.order.indexOf(prev) + 1 : 0, 0, k);
   });
+  // the Workspace is new (December 2026): put it first and open on it once, even for settings saved before it existed
+  if (!S.wsIntro) { S.wsIntro = 1; S.order = ["ws", ...S.order.filter(k => k !== "ws")]; S.tab = "ws"; saveSettings(); }
   S.pins = S.pins.filter(tk => document.querySelector(`.co[data-t="${CSS.escape(tk)}"]`));
   PINS.forEach(tk => { if (!S.pins.includes(tk)) PINS.delete(tk); });
 

@@ -19,6 +19,7 @@ import sec_crawler as sc   # the one copy already loaded (sec_crawler.py registe
 from sec_crawler import (CHECK_EVERY_MINUTES, FAVICON, FLAGGED_8K, FORMS, FORM_NAMES, ITEMS_8K, KEEP_13, KEEP_144,
                          KEEP_PER_COMPANY, PUBLIC_NEVER, REPORT_AMENDMENTS, SECTORS, SECTOR_OF, days_between,
                          main_owner, shares_text)
+from dashboard import workspace as workspace_view
 from dashboard import (big_picture, command_bar, compare as compare_view, controls, coverage as coverage_view,
                        headlines_view, heatmap as heatmap_view, predictions_view, settings as dashboard_settings, tape as tape_view, themes,
                        view as findings_view)
@@ -479,6 +480,12 @@ def write_dashboard(filings, companies, updating=False, public=False):
     except Exception as ex:
         print(f"Couldn't draw the Big picture: {ex}")
         big_html = f'<div class="sec-h" id="bigPicture"><h2>Big picture</h2><p class="muted">Couldn\'t draw it: {e(str(ex))}</p></div>'
+    try:   # the Workspace: one company at a glance (dashboard/workspace.py); prices only on the private page
+        ws_html = workspace_view.render(workspace_view.payload(found, fstats, companies, sector_of,
+                                                               {} if public else sc.load_cache(sc.PRICES_FILE), public))
+    except Exception as ex:
+        print(f"Couldn't draw the Workspace: {ex}")
+        ws_html = f'<div class="sec-h" id="workspace"><h2>Workspace</h2><p class="muted">Couldn\'t draw it: {e(str(ex))}</p></div>'
     try:
         coverage_html = coverage_view.coverage(filings, companies, sc.outside_data(public), public,
                                                {"4": KEEP_PER_COMPANY, "144": KEEP_144, "13": KEEP_13})
@@ -564,7 +571,7 @@ def write_dashboard(filings, companies, updating=False, public=False):
             .replace("__FORMCHIPS__", form_chips)
             .replace("__STAGE__", json.dumps(stage).replace("</", "<\\/"))
             .replace("__FINDINGS_CSS__", findings_view.CSS)
-            .replace("__PANELS_CSS__", tape_view.CSS + big_picture.CSS + headlines_view.CSS + ("" if public else predictions_view.CSS) + compare_view.CSS + ("" if public else controls.CSS) + heatmap_view.CSS + coverage_view.CSS + command_bar.CSS)
+            .replace("__PANELS_CSS__", tape_view.CSS + big_picture.CSS + headlines_view.CSS + ("" if public else predictions_view.CSS) + compare_view.CSS + ("" if public else controls.CSS) + heatmap_view.CSS + coverage_view.CSS + command_bar.CSS + workspace_view.CSS)
             .replace("__RUN_BTN__", "" if public else controls.BUTTON_HTML)    # the public page can't run anything
             .replace("__RUN_PANEL__", "" if public else controls.PANEL_HTML)
             .replace("__CMD_BTN__", command_bar.CMD_BTN)
@@ -573,6 +580,7 @@ def write_dashboard(filings, companies, updating=False, public=False):
             .replace("__SPIDER_COLORS__", themes.SPIDERS_JSON)   # the live crawl's colours (dashboard/themes.py)
             .replace("__SPIDER_BAR__", themes.SPIDER_BAR)
             .replace("__BIG_PICTURE__", big_html)
+            .replace("__WORKSPACE__", ws_html)
             .replace("__COMPARE__", compare_html)
             .replace("__COVERAGE__", coverage_html)
             .replace("__SETTINGS_HEAD__", dashboard_settings.HEAD_JS)
@@ -581,8 +589,10 @@ def write_dashboard(filings, companies, updating=False, public=False):
             .replace("__SETTINGS_JS__", dashboard_settings.JS)
             .replace("__SETTINGS_PANEL__", dashboard_settings.PANEL_HTML.replace("__PAPER_TOGGLE__", "" if public else dashboard_settings.PAPER_TOGGLE))
             .replace("__FINDINGS__", findings_html)
-            .replace("__FINDINGS_JS__", findings_view.JS.replace("__FDOCS__", json.dumps(fdocs).replace("</", "<\\/")) + tape_view.JS + headlines_view.JS + compare_view.JS + command_bar.JS + ("" if public else controls.JS))
+            .replace("__FINDINGS_JS__", findings_view.JS.replace("__FDOCS__", json.dumps(fdocs).replace("</", "<\\/")) + tape_view.JS + headlines_view.JS + compare_view.JS + command_bar.JS + ("" if public else controls.JS) + workspace_view.JS)
             .replace("__ROWS__", "".join(rows) or '<div class="empty">No filings yet.</div>'))
+    # last, so nothing inside the library is mistaken for a placeholder: the chart library (uPlot, MIT, dashboard/vendor/)
+    page = page.replace("__VENDOR__", workspace_view.vendor(), 1)
     if public:
         page = page.replace("Data from SEC EDGAR, FINRA and GDELT.", 'Data from <a href="https://www.sec.gov/search-filings/edgar-application-programming-interfaces">SEC EDGAR</a> and '
                             'news counts from <a href="https://www.gdeltproject.org/">The GDELT Project</a>.')

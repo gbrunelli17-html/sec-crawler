@@ -170,6 +170,7 @@ JS = r"""
       document.getElementById("runOff").hidden = !off;
       document.getElementById("runActs").hidden = off;
       btn.dataset.state = off ? "off" : st.running ? "running" : st.loop ? "loop" : "idle";
+      document.documentElement.dataset.running = !off && st.running ? "1" : "";   // the Workspace's "Crawling…" shows while this is 1
       document.getElementById("ctlBtnText").textContent = off ? "Run" : st.running ? "Running…" : "Run";
       if (off) { status.textContent = served ? "Can't reach the local server. Is it still running?" : "Opened as a file, so the buttons can't start anything."; return; }
       let line = st.running ? `<b>${st.label}</b>, for ${ago(st.now - st.started)}.`
