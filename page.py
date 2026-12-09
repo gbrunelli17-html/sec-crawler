@@ -491,7 +491,9 @@ def write_dashboard(filings, companies, updating=False, public=False):
         except Exception as ex:
             print(f"Couldn't add the SEC insider data sets to the terminal's markers: {ex}")
             ins_all = filings
-        ws_html += terminal_view.render(public, terminal_view.payload(companies, filings, sector_of, ins_all))   # the Pixel terminal's dock (dashboard/terminal.py), hidden in the other layouts
+        ws_html += terminal_view.render(public, terminal_view.payload(
+            companies, filings, sector_of, ins_all, found=found, rarity=(fstats or {}).get("rarity"), news=sc.load_cache(sc.NEWS_FILE),
+            log_rows=None if public else findings_log.read_log(sc.FINDINGS_LOG_FILE), public=public))   # the Pixel terminal's chart and dock (dashboard/terminal.py); no findings log on the public copy
     except Exception as ex:
         print(f"Couldn't draw the Workspace: {ex}")
         ws_html = f'<div class="sec-h" id="workspace"><h2>Workspace</h2><p class="muted">Couldn\'t draw it: {e(str(ex))}</p></div>'
@@ -601,7 +603,7 @@ def write_dashboard(filings, companies, updating=False, public=False):
             .replace("__FINDINGS_JS__", findings_view.JS.replace("__FDOCS__", json.dumps(fdocs).replace("</", "<\\/")) + tape_view.JS + headlines_view.JS + compare_view.JS + command_bar.JS + ("" if public else controls.JS + workspace_view.PAPER_JS) + workspace_view.JS)
             .replace("__ROWS__", "".join(rows) or '<div class="empty">No filings yet.</div>'))
     # last, so nothing inside the library is mistaken for a placeholder: the chart library (uPlot, MIT, dashboard/vendor/)
-    page = page.replace("__VENDOR__", workspace_view.vendor(), 1)
+    page = page.replace("__VENDOR__", workspace_view.vendor() + terminal_view.font_css(), 1)   # + the pixel font (OFL)
     if public:
         page = page.replace("Data from SEC EDGAR, FINRA and GDELT.", 'Data from <a href="https://www.sec.gov/search-filings/edgar-application-programming-interfaces">SEC EDGAR</a> and '
                             'news counts from <a href="https://www.gdeltproject.org/">The GDELT Project</a>.')

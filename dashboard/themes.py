@@ -39,6 +39,7 @@ THEMES = {
     "espresso":   ("Espresso",   "dark", "#17130f", "#201b16", "#2a231d", "#352d25", "#463c32", "#f1ebe4", "#b0a597", "#7f7467"),
     "graphite":   ("Graphite",   "dark", "#121314", "#1a1b1d", "#222326", "#2c2e31", "#3a3d41", "#ececec", "#a3a5a8", "#707377"),
     "ink":        ("Ink",        "dark", "#000000", "#0c0c0d", "#151517", "#222226", "#303036", "#f2f2f2", "#a0a0a6", "#6c6c72"),
+    "cartridge":  ("Cartridge",  "dark", "#17142a", "#211c3a", "#29234a", "#352d5c", "#4a4080", "#f2eeff", "#b4abd8", "#7e75aa"),   # pixel: an indigo game-menu box
     "contrast":   ("Contrast",   "dark", "#000000", "#000000", "#0d0d0d", "#8a8a8a", "#ffffff", "#ffffff", "#e6e6e6", "#c2c2c2"),
     # --- light ---
     "paper":      ("Paper",      "light", "#f4f3ef", "#ffffff", "#faf9f6", "#e2e0d8", "#cbc8bd", "#1c1d21", "#50555e", "#73787f"),
@@ -48,6 +49,7 @@ THEMES = {
     "solar-day":  ("Solar Day",  "light", "#f1ebd8", "#fdf6e3", "#f6efd9", "#e2d9bf", "#cfc4a4", "#073642", "#4f6268", "#6c7a7d"),
     "quiet":      ("Quiet",      "light", "#f3f3f3", "#fdfdfd", "#f0f0f0", "#dcdcdc", "#c4c4c4", "#222222", "#555555", "#727272"),
     "blush":      ("Blush",      "light", "#f7eff1", "#fffafb", "#f9f1f3", "#ead8dd", "#d8bfc6", "#2a1c21", "#5e4b51", "#7d6a70"),
+    "handheld":   ("Handheld",   "light", "#cfd8b6", "#ebf0db", "#e2e8cd", "#b3bf92", "#97a576", "#1d2913", "#3f4d2b", "#56633f"),   # pixel: a grey-green handheld screen
     "mint":       ("Mint",       "light", "#edf5f1", "#fbfefc", "#f1f7f4", "#d5e5dd", "#bcd3c7", "#18261f", "#47584f", "#66766d"),
 }
 VARS = ("--bg", "--card", "--card2", "--line", "--line2", "--text", "--dim", "--faint")

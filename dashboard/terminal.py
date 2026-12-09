@@ -19,8 +19,65 @@ The JavaScript runs inside the settings script (it uses S, saveSettings and $$ f
 """
 
 
+import base64
 import json
 from datetime import date, timedelta
+from pathlib import Path
+
+VENDOR = Path(__file__).parent / "vendor"
+# the finding strengths the rules already set (findings/rules.py), named like loot: nothing new is scored
+RARITY = {"low": "Common", "medium": "Rare", "high": "Legendary"}
+# the sources the coverage meter counts for each company (all public: SEC filings and GDELT news counts)
+COVERAGE = (("Quarterly numbers", None), ("Quarterly and yearly reports", ("10-Q", "10-K")), ("Event reports", ("8-K",)),
+            ("Insider trades", ("4",)), ("Planned sales", ("144",)), ("5%+ owners", ("13G", "13D")), ("News counts", None))
+
+
+def font_css():
+    """Silkscreen, the pixel font for the terminal's labels: (c) 2001 The Silkscreen Project Authors, SIL Open Font
+    License 1.1 (dashboard/vendor/Silkscreen-OFL.txt). Inlined, so the page works offline and asks nobody for it."""
+    try:
+        b64 = base64.b64encode((VENDOR / "Silkscreen-Regular.ttf").read_bytes()).decode()
+    except OSError as ex:   # the labels then use the normal font; nothing else changes
+        print(f"Couldn't read the pixel font: {ex}")
+        return ""
+    return ("<style>/* Silkscreen (c) 2001 The Silkscreen Project Authors, SIL Open Font License 1.1: dashboard/vendor/Silkscreen-OFL.txt */\n"
+            f"@font-face {{ font-family:'Silkscreen'; src:url(data:font/ttf;base64,{b64}) format('truetype'); font-display:swap; }}</style>\n")
+
+
+def pick_drop(found, log_rows, rarity):
+    """The "legendary drop": among the high findings first logged on the latest check day (findings/log.py), the one
+    whose rule flags the fewest companies (the share mark_common_rules works out), then the newest. None if that day
+    brought no new high finding. Uses only numbers the crawler already has."""
+    from findings import log as flog
+    checks = [r["date"] for r in log_rows or [] if r.get("type") == "check" and r.get("date")]
+    if not checks:
+        return None
+    day = max(checks)
+    fresh = {r["id"] for r in log_rows if r.get("type") == "finding" and r.get("first_seen") == day
+             and r.get("why_logged") in (flog.NEW, flog.STRENGTH_CHANGED)}
+    cands = [f for f in found if f["strength"] == "high" and flog.stable_id(f) in fresh]
+    if not cands:
+        return None
+    share = lambda f: (rarity or {}).get(f["rule"], {})
+    cands.sort(key=lambda f: str(f["date"]), reverse=True)              # newest first...
+    cands.sort(key=lambda f: share(f).get("pct", 100.0))                # ...then the rarest rule first (the sort keeps that order)
+    f = cands[0]
+    return {"t": f["ticker"], "rule": f["rule"], "link": f["link"], "d": str(f["date"])[:10], "day": day,
+            "companies": share(f).get("companies"), "out_of": share(f).get("out_of"), "pct": share(f).get("pct")}
+
+
+def _coverage(t, c, mine, news):
+    forms = {f["form"] for f in mine}
+    out = []
+    for name, wanted in COVERAGE:
+        if name == "Quarterly numbers":
+            ok = bool((c.get("history") or {}).get("series"))
+        elif name == "News counts":
+            ok = isinstance((news or {}).get(t), dict) and news[t].get("status") == "ok"
+        else:
+            ok = bool(forms & set(wanted))
+        out.append([name, ok])
+    return out
 
 MEASURES = ("Revenue", "Net income", "Operating margin", "Free cash flow")
 MARKER_YEARS = 3   # markers kept per company: the chart's longest timeframe with data (fundamentals go back 12 quarters)
@@ -86,10 +143,13 @@ def _markers(t, filings, since):
     return sorted(out, key=lambda m: m["d"])
 
 
-def payload(companies, filings, sector_of, insider_filings=None, today=None):
+def payload(companies, filings, sector_of, insider_filings=None, today=None, found=None, log_rows=None, rarity=None, news=None, public=False):
     """The chart pane's own data: fundamentals ("fx") and markers ("mk") per company. SEC filings only, so it is the
     same on the public copy; prices stay in the Workspace's block, private page only. insider_filings: the saved
-    Form 4s plus the SEC insider data sets (sources/insider_history.with_history), for older trades."""
+    Form 4s plus the SEC insider data sets (sources/insider_history.with_history), for older trades.
+    Also: each company's coverage meter ("cov"), the kinds the convergence rule counts ("kinds_of"), and the latest
+    check's "drop" (log_rows is None on the public copy: the findings log is never published, so it has no drop)."""
+    from findings.convergence import KINDS
     since = ((today or date.today()) - timedelta(days=366 * MARKER_YEARS)).isoformat()
     ins = insider_filings if insider_filings is not None else filings
     fx, mk = {}, {}
@@ -100,7 +160,10 @@ def payload(companies, filings, sector_of, insider_filings=None, today=None):
         m = _markers(t, [x for x in ins if x["ticker"] == t and x["form"] == "4"] + [x for x in filings if x["ticker"] == t and x["form"] != "4"], since)
         if m:
             mk[t] = m
-    return {"fx": fx, "mk": mk, "measures": list(MEASURES)}
+    cov = {t: _coverage(t, c, [x for x in filings if x["ticker"] == t], news) for t, c in companies.items()}
+    kinds_of = [k for k in KINDS if not (public and k == "Short selling")]   # FINRA isn't on the public copy
+    drop = pick_drop(found or [], log_rows, rarity) if log_rows is not None else None
+    return {"fx": fx, "mk": mk, "measures": list(MEASURES), "cov": cov, "kinds_of": kinds_of, "rarity": RARITY, "drop": drop}
 
 
 CHART_HTML = """
@@ -667,3 +730,156 @@ CSS = CSS + (r"""
   T .tm-sub-h { position:absolute; left:8px; top:3px; z-index:2; color:var(--faint); font-size:11px; pointer-events:none; }
   T .tm-tip { max-width:320px; }
 """.replace("NOT_T", NOT_T).replace("T_WS", T_WS).replace("T ", T + " "))
+
+# ---- the pixel layer: a pixel font for labels, stepped borders, rarity badges, block meters, pixel icons ----
+# Numbers and tables keep the readable monospace. Every rule is scoped to the terminal layout, like the rest.
+PIXEL_CSS = (r"""
+  T { --pxf:'Silkscreen', var(--mono, ui-monospace, Menlo, monospace); --px:3px;
+      --notch:polygon(0 var(--px), var(--px) var(--px), var(--px) 0, calc(100% - var(--px)) 0, calc(100% - var(--px)) var(--px), 100% var(--px),
+                      100% calc(100% - var(--px)), calc(100% - var(--px)) calc(100% - var(--px)), calc(100% - var(--px)) 100%, var(--px) 100%,
+                      var(--px) calc(100% - var(--px)), 0 calc(100% - var(--px))); }
+  NOT_T .tm-meters, NOT_T .tm-badge, NOT_T .tm-ico, NOT_T .tm-why { display:none; }
+
+  /* no rounded corners and no soft shadows anywhere in the terminal */
+  T .ws, T .ws *, T .tm-dock, T .tm-dock *, T .jump, T .jump a, T .tm-chart * { border-radius:0 !important; }
+  T .ws-tip, T .tm-tip { box-shadow:4px 4px 0 var(--sunk, #000) !important; border:2px solid var(--line2); }
+
+  /* panes as game-menu boxes: a thick frame with stepped corners */
+  T_WS .blk[data-blk=ws] .ws, T_WS .tm-dock { clip-path:var(--notch); box-shadow:inset 0 0 0 var(--px) var(--line2); padding:var(--px); border:0; }
+  T_WS .tm-dock { margin-top:4px; }
+  T .tm-grip { background:var(--line2); }
+
+  /* labels, tabs and buttons in the pixel font (sizes in steps that suit an 8-pixel grid) */
+  T .jump a, T .ws-tk, T .ws-rail-h, T .tm-sort, T .tm-sort button, T .ws-seg button, T .tm-over button, T .ws-tabs button,
+  T .tm-dock-tabs button, T .tm-x, T .ws-own, T .tm-badge, T .tm-meter b, T .tm-drop, T .tm-sub-h, T .tm-legend {
+    font-family:var(--pxf); font-weight:400; letter-spacing:.02em; }
+  T .jump a, T .ws-seg button, T .tm-over button, T .ws-tabs button, T .tm-dock-tabs button, T .tm-x, T .ws-own, T .tm-sort button { font-size:12px; }
+  T .ws-tk { font-size:24px; letter-spacing:0; }
+  T .ws-rail-h { font-size:14px; }
+  T .ws-seg { border:2px solid var(--line2); }
+  T .ws-seg button { border-right:2px solid var(--line2); padding:3px 9px; }
+  T .ws-seg button[aria-pressed=true], T .tm-over button[aria-pressed=true], T .tm-sort button[aria-pressed=true] { background:var(--text); color:var(--bg); }
+  T .tm-over button { border:2px solid var(--line2); }
+  T .ws-tabs button[aria-selected=true], T .tm-dock-tabs button[aria-selected=true] { border-bottom:3px solid var(--lit); }
+  T .ws-own, T .tm-x { border:2px solid var(--line2); box-shadow:2px 2px 0 var(--sunk, #000); }
+  T .ws-own:active, T .tm-x:active { transform:translate(2px, 2px); box-shadow:none; }
+
+  /* the watchlist's sort buttons fit on one line in the pixel font */
+  T .tm-sort { flex-wrap:nowrap; white-space:nowrap; }
+  T .tm-sort span { display:none; }
+  T .tm-sort button { font-size:10px; padding:2px 6px; }
+
+  /* the watchlist's dots become pixels */
+  T .ws-dot { width:8px; height:8px; border-width:2px; }
+  T .ws-row[aria-current=true] { box-shadow:inset 4px 0 0 var(--lit); }
+
+  /* findings as dialogue boxes, each with its rarity */
+  T .ws-rail .ws-fd { margin:8px; padding:10px 12px; background:var(--card2); clip-path:var(--notch); box-shadow:inset 0 0 0 2px var(--line2); border:0; --px:2px; }
+  T .ws-rail .ws-fd.lit { box-shadow:inset 0 0 0 2px var(--lit); background:color-mix(in srgb, var(--lit) 8%, var(--card2)); }
+  T .ws-fd header .ws-s { display:none; }
+  T .tm-ico { width:16px; height:16px; flex:none; align-self:center; color:var(--dim); }
+  T .tm-badge { display:inline-block; font-size:10px; line-height:14px; padding:1px 6px; border:2px solid var(--line2); color:var(--dim); }
+  T .tm-badge.rare { border-color:var(--text); color:var(--text); }
+  T .tm-badge.legendary { background:var(--amber, #f0b45a); border-color:var(--amber, #f0b45a); color:#15110a; }
+  T .tm-badge.tm-dropb { background:#15110a; border-color:var(--amber, #f0b45a); color:var(--amber, #f0b45a); display:inline-flex; gap:4px; align-items:center; }
+  T .tm-badge.tm-dropb svg { width:10px; height:10px; }
+  T .tm-why { margin:6px 0 2px; font-size:12px; color:var(--dim); }
+  T .tm-why b { color:var(--text); font-weight:600; }
+
+  /* block meters (like an HP bar): how many findings, how many kinds lined up, how much data is saved */
+  T .tm-meters { display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+  T .tm-meter { display:inline-flex; align-items:center; gap:6px; font-size:11.5px; color:var(--faint); font-variant-numeric:tabular-nums; }
+  T .tm-meter b { font-size:10px; color:var(--dim); }
+  T .tm-blocks { display:inline-flex; gap:2px; padding:2px; box-shadow:inset 0 0 0 2px var(--line2); }
+  T .tm-blocks i { width:7px; height:10px; background:var(--line); }
+  T .tm-blocks i.on { background:var(--text); }
+  T .tm-blocks i.high { background:var(--amber, #f0b45a); } T .tm-blocks i.medium { background:var(--text); } T .tm-blocks i.low { background:var(--dim); }
+  T .tm-drop { display:inline-flex; align-items:center; gap:6px; background:#15110a; color:var(--amber, #f0b45a); border:2px solid var(--amber, #f0b45a);
+               padding:3px 9px; font-size:11px; cursor:pointer; box-shadow:3px 3px 0 var(--sunk, #000); }
+  T .tm-drop svg { width:12px; height:12px; }
+  T .tm-drop:active { transform:translate(3px, 3px); box-shadow:none; }
+  /* the drop's star twinkles in two steps, only with Animations on and no reduced-motion request */
+  T[data-motion=on] .tm-drop svg, T[data-motion=on] .tm-badge.tm-dropb svg { animation:tm-twinkle 1.2s steps(2, jump-none) infinite; }
+  @keyframes tm-twinkle { from { opacity:1; } to { opacity:.35; } }
+  @media (prefers-reduced-motion:reduce) { T .tm-drop svg, T .tm-badge.tm-dropb svg { animation:none !important; } }
+
+  /* the dock's tape: tighter rows */
+  T #tmTape .tape td, T #tmTape .tape th { padding-top:4px; padding-bottom:4px; }
+  T #tmTape .tp-who small { display:none; }
+""".replace("NOT_T", NOT_T).replace("T_WS", T_WS).replace("T[", T + "[").replace("T {", T + " {").replace("T ", T + " "))
+
+PIXEL_JS = r"""
+  // ---- Pixel terminal: rarity badges, the legendary drop, block meters, pixel icons (dashboard/terminal.py) ----
+  (() => {
+    const el = id => document.getElementById(id);
+    const dataEl = el("tmData"); if (!dataEl || !window.wsD) return;
+    const T = JSON.parse(dataEl.textContent), D = window.wsD, R = T.rarity || {};
+    const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const nice = d => { const [y, m, dd] = d.split("-"); return `${MONTHS[+m - 1]} ${+dd}, ${y}`; };
+    // 8x8 pixel icons, drawn here (no image files): one per kind of source, and a star for the drop
+    const BITS = {
+      I: ["..XXXX..", "..XXXX..", "..XXXX..", "...XX...", ".XXXXXX.", "XXXXXXXX", "XX.XX.XX", "XX.XX.XX"],   // insider trades: a person
+      O: ["..XX....", ".XXX....", "XXXX....", "XXXXXXXX", "XXXXXXXX", "XXXXXXXX", ".XXXXXX.", "..XXXX.."],   // ownership: a slice of the pie
+      F: ["......XX", "......XX", "...XX.XX", "...XX.XX", "XX.XX.XX", "XX.XX.XX", "XX.XX.XX", "XXXXXXXX"],   // financials: bars
+      T: ["XXXXXX..", "X....XX.", "X.XX..X.", "X.....X.", "X.XXX.X.", "X.....X.", "X.XXX.X.", "XXXXXXX."],   // filing text: a page
+      N: ["XXXXXXX.", "X.....XX", "X.XXX.XX", "X.XXX.XX", "X.....XX", "X.XXX.XX", "X.....XX", "XXXXXXXX"],   // news: a paper
+      S: ["...XX...", "...XX...", "...XX...", "...XX...", "XXXXXXXX", ".XXXXXX.", "..XXXX..", "...XX..."],   // short data: down
+      L: ["XX......", "XX......", "...XX...", "...XX...", "......XX", "......XX", "XXXXXXXX", "XXXXXXXX"],   // lined up: in a row
+      star: ["...XX...", "...XX...", "XXXXXXXX", ".XXXXXX.", "..XXXX..", ".XXXXXX.", ".XX..XX.", "XX....XX"],
+    };
+    const icon = (k, cls = "tm-ico") => {
+      const b = BITS[k]; if (!b) return "";
+      let r = ""; b.forEach((row, y) => [...row].forEach((c, x) => { if (c === "X") r += `<rect x="${x}" y="${y}" width="1" height="1"/>`; }));
+      return `<svg class="${cls}" viewBox="0 0 8 8" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true">${r}</svg>`;
+    };
+    window.tmIcon = icon;   // the results screen (phase 4) uses the same icons
+    const drop = T.drop, isDrop = (t, f) => drop && drop.t === t && drop.rule === f.rule && drop.link === f.link;
+    const byT = Object.fromEntries(D.cos.map(c => [c.t, c]));
+
+    // ---- the strip of meters in the company header ----
+    const bar = document.querySelector(".ws .ws-bar"), meters = document.createElement("div");
+    meters.className = "tm-meters"; meters.id = "tmMeters";
+    bar.querySelector(".ws-spider").before(meters);
+    const blocks = (cls, label, title, txt) => `<span class="tm-meter" title="${esc(title)}"><b>${label}</b><i class="tm-blocks" aria-hidden="true">${cls.map(c => `<i class="${c}"></i>`).join("")}</i><span>${txt}</span></span>`;
+    function drawMeters(t) {
+      const c = byT[t]; if (!c) { meters.innerHTML = ""; return; }
+      const fs = (D.fd[t] || []).slice().sort((a, b) => ["high", "medium", "low"].indexOf(a.s) - ["high", "medium", "low"].indexOf(b.s));
+      const MAX = 12, fcls = fs.slice(0, MAX).map(f => f.s).concat(Array(Math.max(0, Math.min(MAX, 6) - fs.length)).fill(""));
+      const of = (T.kinds_of || []).length, lined = Math.min(c.lined || 0, of);
+      const cov = T.cov[t] || [], have = cov.filter(x => x[1]).length;
+      meters.innerHTML =
+        blocks(fcls, "Findings", `${c.high} high (legendary), ${c.medium} medium (rare), ${c.low} low (common)`, `${fs.length}${fs.length > MAX ? "+" : ""}`)
+        + blocks(Array.from({ length: of }, (_, i) => i < lined ? "on" : ""), "Lined up", `Independent kinds of source with findings close together (the convergence rule): ${lined} of ${of}`, `${lined}/${of}`)
+        + blocks(cov.map(x => x[1] ? "on" : ""), "Data", `Saved for ${t}: ${cov.filter(x => x[1]).map(x => x[0]).join(", ") || "nothing yet"}` + (have < cov.length ? `. Missing: ${cov.filter(x => !x[1]).map(x => x[0]).join(", ")}` : ""), `${have}/${cov.length}`)
+        + (drop && byT[drop.t] ? `<button type="button" class="tm-drop" title="The rarest high finding the latest check (${nice(drop.day)}) brought${drop.pct != null ? `: its rule flags ${drop.companies} of ${drop.out_of} companies (${drop.pct}%)` : ""}">${icon("star", "")}Legendary drop · ${esc(drop.t)}</button>` : "");
+      meters.setAttribute("aria-label", `${fs.length} findings; ${lined} of ${of} kinds lined up; data from ${have} of ${cov.length} sources`);
+    }
+    meters.addEventListener("click", ev => {
+      if (!ev.target.closest(".tm-drop")) return;
+      const row = document.querySelector(`#wsList .ws-row[data-t="${CSS.escape(drop.t)}"]`);
+      if (row) row.click();
+      setTimeout(() => { const card = document.querySelector("#wsRail .ws-fd.tm-dropped"); if (card) { card.click(); card.scrollIntoView({ block: "nearest" }); } }, 50);
+    });
+
+    // ---- each finding card: its kind as an icon, its rarity, and why it got it (the rule's own reason) ----
+    function decorate(t) {
+      const fs = D.fd[t] || [];
+      document.querySelectorAll("#wsRail .ws-fd").forEach(card => {
+        const f = fs[+card.dataset.i]; if (!f || card.querySelector(".tm-badge")) return;
+        const h = card.querySelector("header");
+        h.insertAdjacentHTML("afterbegin", icon(f.k) + `<span class="tm-badge ${(R[f.s] || "").toLowerCase()}" title="Strength: ${f.s}">${esc(R[f.s] || f.s)}</span>`
+          + (isDrop(t, f) ? `<span class="tm-badge tm-dropb" title="The rarest high finding the latest check brought">${icon("star", "")}Drop</span>` : ""));
+        if (isDrop(t, f)) card.classList.add("tm-dropped");
+        const why = (f.why || "").split(": ").slice(-1)[0];
+        if (why) card.querySelector("p").insertAdjacentHTML("afterend", `<p class="tm-why"><b>${esc(R[f.s] || f.s)}:</b> ${esc(why)}</p>`);
+      });
+    }
+    addEventListener("ws:select", ev => { drawMeters(ev.detail); decorate(ev.detail); });
+    const now = (el("wsTk").textContent || "").trim();
+    if (now) { drawMeters(now); decorate(now); }
+  })();
+"""
+
+CSS = CSS + PIXEL_CSS
+JS = JS + PIXEL_JS

@@ -160,6 +160,89 @@ class ChartDataTest(unittest.TestCase):
         self.assertIn('id="tmLane"', blob)
 
 
+# ---- phase 3: the pixel layer ----
+from dashboard import themes
+from findings import log as flog
+
+
+def fnd(t, rule, day, strength, link=None):
+    return {"ticker": t, "rule": rule, "date": day, "strength": strength, "text": "x", "numbers": [],
+            "link": link or f"https://www.sec.gov/{t}/{rule}", "strength_why": "why"}
+
+
+class PixelThemesTest(unittest.TestCase):
+    def test_pixel_themes_offered_dark_and_light(self):
+        self.assertEqual(themes.THEMES["cartridge"][1], "dark")
+        self.assertEqual(themes.THEMES["handheld"][1], "light")
+
+    def test_pixel_themes_keep_the_data_colours_readable(self):
+        # the same check every theme gets (tests/test_themes_contrast.py), named here so a failure points at these two
+        for key in ("cartridge", "handheld"):
+            v = themes._theme_vars(themes.THEMES[key])
+            for c in ("--up", "--down", "--faint"):
+                with self.subTest(theme=key, colour=c):
+                    self.assertGreaterEqual(themes.contrast(v[c], v["--card"] if c != "--faint" else v["--card2"]), 4.5)
+
+
+class FontTest(unittest.TestCase):
+    def test_font_and_licence_saved_in_the_project(self):
+        self.assertTrue((tm.VENDOR / "Silkscreen-Regular.ttf").stat().st_size > 10_000)
+        self.assertIn("SIL Open Font License", (tm.VENDOR / "Silkscreen-OFL.txt").read_text())
+
+    def test_font_is_inlined_not_fetched(self):
+        css = tm.font_css()
+        self.assertIn("@font-face", css)
+        self.assertIn("data:font/ttf;base64,", css)
+        self.assertIn("SIL Open Font License", css)   # the licence is named next to it
+        self.assertNotIn("http", css.split("base64,")[0])
+
+
+class RarityTest(unittest.TestCase):
+    def test_strength_names(self):
+        self.assertEqual(tm.RARITY, {"low": "Common", "medium": "Rare", "high": "Legendary"})
+
+    def log(self, *findings, day="2026-12-09", why=flog.NEW):
+        rows = [{"type": "check", "date": "2026-12-08"}, {"type": "check", "date": day}]
+        return rows + [{"type": "finding", "id": flog.stable_id(f), "first_seen": day, "why_logged": why} for f in findings]
+
+    def test_drop_is_the_rarest_new_high_finding_of_the_latest_check(self):
+        a, b, c = fnd("AAA", "large_sale", "2026-12-01", "high"), fnd("BBB", "first_buy", "2026-12-02", "high"), fnd("CCC", "margins", "2026-12-03", "medium")
+        rarity = {"large_sale": {"companies": 9, "out_of": 61, "pct": 14.8}, "first_buy": {"companies": 2, "out_of": 61, "pct": 3.3},
+                  "margins": {"companies": 1, "out_of": 61, "pct": 1.6}}
+        drop = tm.pick_drop([a, b, c], self.log(a, b, c), rarity)
+        self.assertEqual((drop["t"], drop["rule"]), ("BBB", "first_buy"))   # medium margins is rarer, but not legendary
+        self.assertEqual((drop["companies"], drop["out_of"]), (2, 61))
+
+    def test_ties_go_to_the_newest(self):
+        a, b = fnd("AAA", "large_sale", "2026-12-01", "high"), fnd("BBB", "large_sale", "2026-12-05", "high")
+        rarity = {"large_sale": {"companies": 9, "out_of": 61, "pct": 14.8}}
+        self.assertEqual(tm.pick_drop([a, b], self.log(a, b), rarity)["t"], "BBB")
+
+    def test_no_drop_without_a_new_high_finding(self):
+        a = fnd("AAA", "large_sale", "2026-12-01", "high")
+        old = [{"type": "check", "date": "2026-12-08"}, {"type": "finding", "id": flog.stable_id(a), "first_seen": "2026-12-08", "why_logged": flog.NEW},
+               {"type": "check", "date": "2026-12-09"}]
+        self.assertIsNone(tm.pick_drop([a], old, {}))   # it was new the day before, not on the latest check
+        self.assertIsNone(tm.pick_drop([fnd("AAA", "margins", "2026-12-01", "low")], self.log(fnd("AAA", "margins", "2026-12-01", "low")), {}))
+        self.assertIsNone(tm.pick_drop([a], [], {}))
+
+    def test_drop_only_on_the_private_page(self):
+        a = fnd("AAA", "large_sale", "2026-12-01", "high")
+        p = tm.payload(COS, FILINGS, SECTORS, found=[a], log_rows=self.log(a), rarity={})
+        self.assertEqual(p["drop"]["t"], "AAA")
+        self.assertIsNone(tm.payload(COS, FILINGS, SECTORS, found=[a], log_rows=None, rarity={})["drop"])
+
+
+class MetersTest(unittest.TestCase):
+    def test_coverage_counts_each_source_with_data(self):
+        p = tm.payload(COS, FILINGS, SECTORS, news={"AAA": {"status": "ok"}, "NEW": {"status": "refused"}})
+        have = dict(p["cov"]["AAA"])
+        self.assertTrue(have["Quarterly numbers"] and have["Insider trades"] and have["Planned sales"] and have["5%+ owners"]
+                        and have["Event reports"] and have["News counts"])
+        self.assertFalse(have["Quarterly and yearly reports"])   # no 10-Q or 10-K in the made-up filings
+        self.assertFalse(dict(p["cov"]["NEW"])["News counts"])   # GDELT refused: not counted as having news
+
+
 @unittest.skipUnless(shutil.which("node"), "needs Node.js to check the script")
 class ScriptParsesTest(unittest.TestCase):
     def test_terminal_script_parses(self):
