@@ -17,3 +17,6 @@ __pycache__/
 public/
 .vercel/
 data-backup-overnight/
+
+# brainstorm mockups (local only)
+.superpowers/
