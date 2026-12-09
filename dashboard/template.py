@@ -449,7 +449,13 @@ __CMD_HTML__
   }
   $$(".chip").forEach(c => c.onclick = () => c.dataset.s !== undefined ? setChip("s", c.dataset.s) : setChip("f", c.dataset.f));
   $$(".co").forEach(c => c.onclick = () => setChip("t", t === c.dataset.t ? "ALL" : c.dataset.t));
-  $$(".line").forEach(b => b.onclick = () => b.parentElement.classList.toggle("expanded"));
+  // each row's details wait in a <template> (parsed, but not built or drawn) until the row is first opened:
+  // with 2,600+ filings that's most of the page's elements, so the page starts lighter
+  $$(".line").forEach(b => b.onclick = () => {
+    const row = b.parentElement, waiting = row.querySelector(":scope > template.dt");
+    if (waiting) waiting.replaceWith(waiting.content.cloneNode(true));
+    row.classList.toggle("expanded");
+  });
   document.getElementById("rowMore").onclick = () => { rowLimit += pageSize(); apply(); };
   let qTimer;   // wait for a short pause in typing before filtering 1,000+ rows
   document.getElementById("fq").addEventListener("input", ev => { clearTimeout(qTimer); qTimer = setTimeout(() => { q = ev.target.value; rowLimit = pageSize(); apply(); }, 120); });

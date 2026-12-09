@@ -519,7 +519,7 @@ def write_dashboard(filings, companies, updating=False, public=False):
           <span class="date">{e(nice_date(f["date"]))}</span>
           <span class="chev">›</span>
         </button>
-        <div class="detail">{detail_html(f)}<a class="open" href="{e(f["link"])}" target="_blank" rel="noopener">Open the full filing on SEC.gov ↗</a></div>
+        <template class="dt"><div class="detail">{detail_html(f)}<a class="open" href="{e(f["link"])}" target="_blank" rel="noopener">Open the full filing on SEC.gov ↗</a></div></template>
       </div>''')
 
     new_count = sum(1 for f in filings if f["new"])
