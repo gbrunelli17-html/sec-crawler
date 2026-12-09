@@ -124,6 +124,16 @@ class ChartDataTest(unittest.TestCase):
     def setUp(self):
         self.p = tm.payload(COS, FILINGS, SECTORS)
 
+    def test_worked_out_quarters_are_marked(self):
+        # a 4th quarter worked out as the year minus three quarters keeps saying so on the chart
+        hist = {"series": {"Revenue": [["2026-03-31", 10e9, False], ["2026-06-30", 12e9, True]],
+                           "Net income": [["2026-03-31", 1e9, False], ["2026-06-30", 2e9, False]]}}
+        fx = tm._fundamentals({"history": hist}, "Big tech")
+        self.assertEqual(fx["w"]["Revenue"], ["2026-06-30"])
+        self.assertNotIn("Net income", fx["w"])
+        self.assertEqual(fx["w"]["Operating margin"], ["2026-06-30"])   # a margin on a worked-out revenue is worked out too
+        self.assertIn("worked out: the filing gives a year-to-date total", tm.JS)
+
     def test_fundamentals_share_one_date_axis(self):
         fx = self.p["fx"]["AAA"]
         self.assertEqual(fx["d"], ["2026-03-31", "2026-06-30"])

@@ -134,13 +134,17 @@ def _fundamentals(c, sector):
     if not ser.get("Revenue") and not ser.get("Net income"):
         return None
     by = lambda name: {d: v for d, v, *_ in ser.get(name, [])}
+    # quarters worked out from year-to-date totals (xbrl_series marks them: 4th quarters, and many cash flow quarters)
+    flag = lambda *names: sorted({r[0] for n in names for r in ser.get(n, []) if len(r) > 2 and r[2]})
+    worked = {"Revenue": flag("Revenue"), "Net income": flag("Net income"), "Operating margin": flag("Revenue", "Operating income"),
+              "Free cash flow": flag("Operating cash flow", "Capital spending")}
     cols = {"Revenue": by("Revenue"), "Net income": by("Net income"),
             "Operating margin": {d: v for d, v, *_ in fa.margin_series(ser.get("Revenue", []), ser.get("Operating income", []))}}
     if sector not in fa.NO_CASH_CHECK:
         ocf, capex = by("Operating cash flow"), by("Capital spending")
         cols["Free cash flow"] = {d: ocf[d] - capex[d] for d in ocf if d in capex}
     days = sorted(set().union(*cols.values()))
-    out = {"d": days}
+    out = {"d": days, "w": {k: v for k, v in worked.items() if v}}
     for name, col in cols.items():
         out[name] = [round(col[d], 4) if d in col and col[d] is not None else None for d in days]
     return out
@@ -620,7 +624,8 @@ CHART_JS = r"""
         el("tmRead").innerHTML = `${nice(d)} · ` + parts.join(" · ");
       } else {
         const v = cur.y[i];
-        el("tmRead").innerHTML = `Quarter ended ${nice(d)} · ${esc(S.termMeasure)} <b>${S.termMeasure === "Operating margin" ? (v == null ? "–" : v.toFixed(1) + "%") : big(v)}</b>`;
+        el("tmRead").innerHTML = `Quarter ended ${nice(d)} · ${esc(S.termMeasure)} <b>${S.termMeasure === "Operating margin" ? (v == null ? "–" : v.toFixed(1) + "%") : big(v)}</b>`
+          + (cur.w.includes(d) ? " (worked out: the filing gives a year-to-date total, minus the quarters before it)" : "");
       }
     }
 
@@ -708,7 +713,7 @@ CHART_JS = r"""
         span = [Math.min(p.x[0], ...wsMk), p.x[p.x.length - 1]];
       } else {
         const fx = T.fx[t], x = fx.d.map(tsOf), y = fx[S.termMeasure], isPct = S.termMeasure === "Operating margin";
-        cur = { kind: "fund", x, y };
+        cur = { kind: "fund", x, y, w: (fx.w || {})[S.termMeasure] || [] };
         plots.push(new uPlot({ width: W, height: H, legend: { show: false },
           scales: { x: { time: true }, y: { range: (u, lo, hi) => { lo = Math.min(lo, 0); hi = Math.max(hi, 0); const pad = (hi - lo) * 0.1 || 1; return [lo < 0 ? lo - pad : 0, hi + pad]; } } },
           series: [{}, { label: S.termMeasure, stroke: text, width: 2, paths: uPlot.paths.stepped({ align: 1 }), points: { show: false }, spanGaps: false }],
