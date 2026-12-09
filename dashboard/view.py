@@ -1164,6 +1164,23 @@ def insider_events(filings, ticker, n=10):
     return sorted(rows, key=lambda r: r["date"], reverse=True)[:n]
 
 
+# which Workspace tab each deep-dive block belongs to, by the start of its heading (dashboard/workspace.py shows one
+# tab at a time; the pop-out deep dive ignores this and shows them all). A block not listed goes on Overview.
+WS_TABS = (("Signal timeline", "overview"), ("Free cash flow", "numbers"), ("Quarterly trends", "numbers"),
+           ("Among all large companies", "numbers"), ("5%+ owners", "owners"), ("Big funds", "owners"),
+           ("Insider", "insiders"), ("News", "news"), ("Off-exchange", "shorts"), ("Short interest", "shorts"),
+           ("Recent filings", "filings"), ("Its findings", "findings"))
+
+
+def ws_tag(block):
+    """Add data-ws="<tab>" to one block's opening <div class="dd-b ...">."""
+    head = block.split("<h4>", 1)[1] if "<h4>" in block else ""
+    tab = next((k for start, k in WS_TABS if head.startswith(start)), None)
+    if tab is None:
+        tab = "numbers" if "by quarter" in head.split("</h4>")[0] else "overview"
+    return block.replace("<div class=\"dd-b", f'<div data-ws="{tab}" class="dd-b', 1)
+
+
 def deep_dive(t, company, found, stats, filings, news, sector_of):
     """Everything about one company in one panel. Every block says so when its data is missing."""
     from findings import convergence as fc
@@ -1277,7 +1294,7 @@ def deep_dive(t, company, found, stats, filings, news, sector_of):
             for f in mine) + "</ul></div>")
     name = (company or {}).get("name", t)
     return (f'<template id="dd-{e(t)}"><div class="dd-head"><b>{e(t)}</b><span>{e(name)}</span><em class="sec">{e(sector_of.get(t, "Other"))}</em>'
-            f'<span class="muted small">{len(mine)} finding{"s" if len(mine) != 1 else ""}</span></div><div class="dd-grid">{"".join(blocks)}</div></template>')
+            f'<span class="muted small">{len(mine)} finding{"s" if len(mine) != 1 else ""}</span></div><div class="dd-grid">{"".join(ws_tag(b) for b in blocks)}</div></template>')
 
 
 def deep_dives(found, stats, filings, companies, news, sector_of):

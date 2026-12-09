@@ -69,6 +69,48 @@ class RenderTest(unittest.TestCase):
         self.assertIn("a <\\/script>", data)
 
 
+HEADLINES = {"items": {
+    "a": {"title": "Ccc wins a contract", "source": "Wire", "link": "https://example.com/a", "published": "2026-12-05T10:00:00+00:00",
+          "feed": "finnhub", "tickers": ["CCC"]},
+    "b": {"title": "Ccc named in Fed order", "source": "Federal Reserve Board", "link": "https://www.federalreserve.gov/b",
+          "published": "2026-12-06T10:00:00+00:00", "feed": "fed_rss", "tickers": ["CCC"]},
+    "c": {"title": "Unrelated", "source": "Wire", "link": "https://example.com/c", "published": "2026-12-06T10:00:00+00:00",
+          "feed": "finnhub", "tickers": []}}}
+PAPER = [{"made_at": "2026-12-09T03:16:51+00:00", "ticker": "CCC", "basis_day": "2026-12-08", "basis_close": 11.0,
+          "last_move": "up", "call": "up", "horizons": [1, 5], "reasons": [{"rule": "first_buy", "date": "2026-11-10", "way": "up", "link": ""}],
+          "rules_version": 1}]
+
+
+class TabsDataTest(unittest.TestCase):
+    def test_headlines_per_company_newest_first(self):
+        p = ws.payload(FOUND, {}, COMPANIES, SECTOR_OF, PRICES, public=False, headlines=HEADLINES)
+        self.assertEqual([h["title"] for h in p["hl"]["CCC"]], ["Ccc named in Fed order", "Ccc wins a contract"])
+        self.assertNotIn("AAA", p["hl"])
+
+    def test_public_headlines_drop_finnhub(self):
+        p = ws.payload(FOUND, {}, COMPANIES, SECTOR_OF, {}, public=True, headlines=HEADLINES)
+        self.assertEqual([h["title"] for h in p["hl"].get("CCC", [])], [])   # company tags are dropped in public too
+        self.assertNotIn("finnhub", json.dumps(p).lower())
+
+    def test_paper_calls_private_only(self):
+        p = ws.payload(FOUND, {}, COMPANIES, SECTOR_OF, PRICES, public=False, paper=PAPER)
+        self.assertEqual(p["pp"]["CCC"][0]["call"], "up")
+        self.assertEqual(p["pp"]["CCC"][0]["basis_day"], "2026-12-08")
+        self.assertNotIn("pp", ws.payload(FOUND, {}, COMPANIES, SECTOR_OF, {}, public=True, paper=PAPER))
+
+
+class DeepDiveTabsTest(unittest.TestCase):
+    def test_every_block_names_its_tab(self):
+        from dashboard import view
+        for h4, tab in [("Signal timeline", "overview"), ("Revenue <small>by quarter</small>", "numbers"),
+                        ("Free cash flow", "numbers"), ("Among all large companies", "numbers"), ("5%+ owners", "owners"),
+                        ("Big funds (13F)", "owners"), ("Insider buys and sales", "insiders"), ("News", "news"),
+                        ("Off-exchange short volume", "shorts"), ("Short interest", "shorts"), ("Recent filings", "filings"),
+                        ("Its findings", "findings"), ("Something new", "overview")]:
+            out = view.ws_tag(f'<div class="dd-b"><h4>{h4}</h4><p>x</p></div>')
+            self.assertIn(f'data-ws="{tab}"', out, h4)
+
+
 class VendorTest(unittest.TestCase):
     def test_vendor_inlines_uplot_with_its_licence_line(self):
         out = ws.vendor()

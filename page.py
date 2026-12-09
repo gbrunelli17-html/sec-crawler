@@ -481,8 +481,10 @@ def write_dashboard(filings, companies, updating=False, public=False):
         print(f"Couldn't draw the Big picture: {ex}")
         big_html = f'<div class="sec-h" id="bigPicture"><h2>Big picture</h2><p class="muted">Couldn\'t draw it: {e(str(ex))}</p></div>'
     try:   # the Workspace: one company at a glance (dashboard/workspace.py); prices only on the private page
-        ws_html = workspace_view.render(workspace_view.payload(found, fstats, companies, sector_of,
-                                                               {} if public else sc.load_cache(sc.PRICES_FILE), public))
+        ws_html = workspace_view.render(workspace_view.payload(
+            found, fstats, companies, sector_of, {} if public else sc.load_cache(sc.PRICES_FILE), public,
+            headlines=sc.load_cache(sc.HEADLINES_FILE),
+            paper=None if public else sc.predictions.read_log(sc.PREDICTIONS_LOG_FILE)))
     except Exception as ex:
         print(f"Couldn't draw the Workspace: {ex}")
         ws_html = f'<div class="sec-h" id="workspace"><h2>Workspace</h2><p class="muted">Couldn\'t draw it: {e(str(ex))}</p></div>'

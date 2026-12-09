@@ -20,6 +20,7 @@ from datetime import date
 from pathlib import Path
 
 from dashboard.big_picture import ranked_companies
+from dashboard.headlines_view import public_safe, tidy
 from dashboard.view import RULE_TITLES
 
 STRENGTHS = ("high", "medium", "low")
@@ -54,7 +55,10 @@ def r4(x):
     return None if x is None else round(float(x), 4)
 
 
-def payload(found, stats, companies, sector_of, prices, public=False):
+HEADLINES_EACH = 40   # newest headlines kept per company
+
+
+def payload(found, stats, companies, sector_of, prices, public=False, headlines=None, paper=None):
     """Everything the Workspace draws, as plain lists and dicts (see the plan for the exact keys)."""
     ranked = ranked_companies(found, (stats or {}).get("convergence") or {})
     order = [p["ticker"] for p in ranked if p["ticker"] in companies]
@@ -77,6 +81,21 @@ def payload(found, stats, companies, sector_of, prices, public=False):
     for t in fd:   # strongest first, then newest
         fd[t].sort(key=lambda x: (STRENGTHS.index(x["s"]), -date.fromisoformat(x["d"]).toordinal()))
     out = {"cos": cos, "fd": fd, "kinds": KIND_NAMES}
+    # headlines naming each company: titles and links only (the store never keeps article text); the public copy
+    # drops Finnhub's and every company tag (headlines_view.public_safe), so it has none per company
+    hl = {}
+    for h in ((headlines or {}).get("items") or {}).values():
+        if public:
+            h = public_safe(h)
+            if h is None:
+                continue
+        for t in h.get("tickers") or []:
+            if t in companies:
+                hl.setdefault(t, []).append({"d": str(h.get("published", ""))[:10], "title": tidy(h.get("title", "")),
+                                             "source": h.get("source", ""), "link": h.get("link", "")})
+    for t in hl:
+        hl[t] = sorted(hl[t], key=lambda x: x["d"], reverse=True)[:HEADLINES_EACH]
+    out["hl"] = hl
     if not public:   # Tiingo and Finnhub prices: personal use only, so never on the public copy
         px = {}
         for t, days in ((prices or {}).get("closes") or {}).items():
@@ -88,6 +107,17 @@ def payload(found, stats, companies, sector_of, prices, public=False):
                      "pc_last": r4(days[ds[-1]].get("pc")),
                      "split": {d: days[d]["split"] for d in ds if days[d].get("split")}}
         out["px"] = px
+        # paper predictions (research only, never public): each company's calls, newest first, with the rules behind them
+        pp = {}
+        for r in paper or []:
+            if r.get("ticker") in companies:
+                pp.setdefault(r["ticker"], []).append({
+                    "made": str(r.get("made_at", ""))[:10], "basis_day": r.get("basis_day"), "close": r.get("basis_close"),
+                    "call": r.get("call"), "horizons": r.get("horizons", []),
+                    "reasons": [{"title": TITLES.get(x.get("rule"), x.get("rule")), "d": x.get("date"), "way": x.get("way")} for x in r.get("reasons", [])]})
+        for t in pp:
+            pp[t] = sorted(pp[t], key=lambda x: (x["made"], x["basis_day"] or ""), reverse=True)[:30]
+        out["pp"] = pp
     return out
 
 
@@ -117,7 +147,8 @@ def render(data):
         </div>
         <div class="ws-chart" id="wsChart"></div>
         <p class="ws-note" id="wsNote"></p>
-        <div class="ws-panels" id="wsPanels"></div>
+        <div class="ws-tabs" id="wsTabs" role="tablist" aria-label="About this company"></div>
+        <div class="ws-panels" id="wsPanels" role="tabpanel"></div>
       </section>
       <aside class="ws-rail" aria-label="Findings"><h3 class="ws-rail-h" id="wsRailH">Findings</h3><div id="wsRail"></div></aside>
     </div>
@@ -184,8 +215,25 @@ CSS = r"""
   .ws-tip { position:absolute; z-index:6; max-width:280px; background:var(--card); border:1px solid var(--line2); border-radius:6px; padding:7px 9px;
             font-size:12.5px; color:var(--text); pointer-events:none; box-shadow:0 6px 20px var(--shadow, rgba(0,0,0,.4)); }
   .ws-tip small { color:var(--faint); display:block; }
-  .ws-panels { margin-top:14px; border-top:1px solid var(--line); padding-top:6px; }
-  .ws-panels .dd-close, .ws-panels .dd-own { display:none; }
+  .ws-tabs { display:flex; flex-wrap:wrap; gap:2px; margin-top:14px; border-bottom:1px solid var(--line); }
+  .ws-tabs button { background:none; border:0; border-bottom:2px solid transparent; color:var(--dim); padding:7px 11px; font:600 13px var(--sans);
+                    cursor:pointer; white-space:nowrap; margin-bottom:-1px; }
+  .ws-tabs button:hover { color:var(--text); }
+  .ws-tabs button[aria-selected="true"] { color:var(--text); border-bottom-color:var(--lit); }
+  .ws-tabs button small { color:var(--faint); font-weight:500; margin-left:4px; }
+  .ws-panels { padding-top:10px; }
+  .ws-panels .dd-close, .ws-panels .dd-own, .ws-panels .dd-head { display:none; }
+  .ws-panels .dd-grid { grid-template-columns:1fr; }
+  .ws-panels [data-ws][hidden] { display:none; }
+  .ws-hl { list-style:none; margin:0; padding:0; }
+  .ws-hl li { display:grid; grid-template-columns:92px 1fr; gap:10px; padding:7px 2px; border-bottom:1px solid var(--line); font-size:13.5px; }
+  .ws-hl time, .ws-hl small { color:var(--faint); font-size:12px; }
+  .ws-hl a { color:var(--text); text-decoration:none; } .ws-hl a:hover { text-decoration:underline; }
+  .ws-pp { width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums; }
+  .ws-pp th { text-align:left; color:var(--faint); font-weight:500; padding:5px 8px; border-bottom:1px solid var(--line); }
+  .ws-pp td { padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  .ws-pp .up { color:var(--up); } .ws-pp .down { color:var(--down); } .ws-pp .none { color:var(--dim); }
+  .ws-muted { color:var(--dim); font-size:13px; }
   .ws-rail { border-left:1px solid var(--line); background:var(--card); overflow:auto; max-height:calc(100vh - 140px); position:sticky; top:0; }
   .ws-rail-h { margin:0; padding:10px 14px; font-size:14px; border-bottom:1px solid var(--line); }
   .ws-fd { padding:10px 14px; border-bottom:1px solid var(--line); cursor:pointer; }
@@ -223,7 +271,7 @@ JS = r"""
 
     // what you chose last time (this browser only)
     const SAVE = "crawler.workspace";
-    const st = Object.assign({ t: null, range: "6M", mode: "candles" }, (() => { try { return JSON.parse(localStorage.getItem(SAVE) || "{}"); } catch (e) { return {}; } })());
+    const st = Object.assign({ t: null, range: "6M", mode: "candles", tab: "overview" }, (() => { try { return JSON.parse(localStorage.getItem(SAVE) || "{}"); } catch (e) { return {}; } })());
     const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(st)); } catch (e) {} };
     const byT = Object.fromEntries(D.cos.map(c => [c.t, c]));
     const fromHash = () => { const m = location.hash.match(/^#ws\/(.+)$/); return m && byT[decodeURIComponent(m[1])] ? decodeURIComponent(m[1]) : null; };
@@ -317,12 +365,49 @@ JS = r"""
       }
     }
 
-    // ---- the company's panels: its deep dive, until stage 4 gives each its own tab ----
+    // ---- the tabs under the chart: the company's deep-dive blocks, one tab at a time, plus its headlines and
+    // (private page) its paper calls. Its findings aren't repeated here: they're in the rail.
+    const TABS = [["overview", "Overview"], ["numbers", "Numbers"], ["insiders", "Insiders"], ["owners", "Owners"], ["news", "News"],
+                  ["headlines", "Headlines"], ["shorts", "Short data"], ["filings", "Filings"], ["paper", "Paper"]];
     function panels(t) {
       const tpl = document.getElementById("dd-" + t), box = $("wsPanels");
       box.innerHTML = "";
       if (tpl) box.appendChild(tpl.content.cloneNode(true));
+      box.querySelectorAll('[data-ws="findings"]').forEach(b => b.remove());
+      const hl = (D.hl || {})[t] || [];
+      const hlBox = document.createElement("div"); hlBox.dataset.ws = "headlines"; hlBox.className = "dd-b";
+      hlBox.innerHTML = hl.length ? `<h4>Headlines <small>titles and links only, newest first</small></h4><ul class="ws-hl">${hl.map(h =>
+          `<li><time>${h.d ? nice(h.d) : ""}</time><span><a href="${esc(h.link)}" target="_blank" rel="noopener">${esc(h.title)}</a> <small>${esc(h.source)}</small></span></li>`).join("")}</ul>`
+        : `<h4>Headlines</h4><p class="ws-muted">No headlines naming ${esc(t)} saved${D.px ? "" : " on this copy of the page"}.</p>`;
+      (box.querySelector(".dd-grid") || box).appendChild(hlBox);
+      if (D.pp) {   // paper predictions: research only, private page only
+        const pp = D.pp[t] || [];
+        const ppBox = document.createElement("div"); ppBox.dataset.ws = "paper"; ppBox.className = "dd-b";
+        const way = c => c === "up" ? `<span class="up">▲ up</span>` : c === "down" ? `<span class="down">▼ down</span>` : `<span class="none">no clear signal</span>`;
+        ppBox.innerHTML = `<h4>Paper calls <small>research only: written rules, logged before the result; scores are on Big picture</small></h4>` + (pp.length
+          ? `<table class="ws-pp"><thead><tr><th>Logged</th><th>From the close of</th><th>Call (1 and 5 trading days)</th><th>Rules behind it</th></tr></thead><tbody>${pp.map(r =>
+              `<tr><td>${nice(r.made)}</td><td>${r.basis_day ? nice(r.basis_day) : "–"} · ${money(r.close)}</td><td>${way(r.call)}</td><td>${r.reasons.length ? r.reasons.map(x => `${esc(x.title)} (${nice(x.d)}, ${esc(x.way)})`).join("<br>") : '<span class="none">none in the last 7 days</span>'}</td></tr>`).join("")}</tbody></table>`
+          : `<p class="ws-muted">No paper calls logged for ${esc(t)} yet.</p>`);
+        (box.querySelector(".dd-grid") || box).appendChild(ppBox);
+      }
+      const have = new Set([...box.querySelectorAll("[data-ws]")].map(b => b.dataset.ws));
+      const tabs = TABS.filter(([k]) => have.has(k));
+      if (!tabs.some(([k]) => k === st.tab)) st.tab = tabs.length ? tabs[0][0] : null;
+      const count = k => k === "headlines" ? hl.length : k === "paper" ? ((D.pp || {})[t] || []).length : 0;
+      $("wsTabs").innerHTML = tabs.map(([k, name]) => `<button type="button" role="tab" data-k="${k}" aria-selected="${k === st.tab}" tabindex="${k === st.tab ? 0 : -1}">${name}${count(k) ? `<small>${count(k)}</small>` : ""}</button>`).join("");
+      showPanel();
     }
+    function showPanel() {
+      $("wsPanels").querySelectorAll("[data-ws]").forEach(b => b.hidden = b.dataset.ws !== st.tab);
+      $("wsTabs").querySelectorAll("button").forEach(b => { const on = b.dataset.k === st.tab; b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; });
+    }
+    $("wsTabs").addEventListener("click", ev => { const b = ev.target.closest("button"); if (b) { st.tab = b.dataset.k; save(); showPanel(); } });
+    $("wsTabs").addEventListener("keydown", ev => {   // ← and → move between the tabs
+      if (ev.key !== "ArrowRight" && ev.key !== "ArrowLeft") return;
+      const bs = [...$("wsTabs").querySelectorAll("button")], i = bs.findIndex(b => b.dataset.k === st.tab);
+      const n = bs[(i + (ev.key === "ArrowRight" ? 1 : -1) + bs.length) % bs.length];
+      if (n) { ev.preventDefault(); st.tab = n.dataset.k; save(); showPanel(); n.focus(); }
+    });
 
     // ---- the price chart (uPlot) ----
     let plot = null, px = null, xs = [], flagEls = [], tip = null;
