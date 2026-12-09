@@ -19,7 +19,7 @@ from datetime import date, datetime, timedelta, timezone
 from dashboard.view import HL, OTHER, mark, scale, svg, text
 
 e = html.escape
-SHOW = 60          # newest headlines put on the page (the buttons filter these)
+SHOW = 60          # newest headlines put on the page from EACH source (Finnhub alone sends ~1,000 a day)
 DAYS = 21          # ...from the last this many days
 CHART_POINTS = {"D": 90, "W": 52}   # daily prices: about 4 months; weekly stocks: a year
 CW, CH = 300, 92   # small chart size in SVG units
@@ -160,7 +160,8 @@ def public_safe(h):
 
 
 def pick(store, public=False, now=None):
-    """The newest SHOW headlines from the last DAYS days, newest first."""
+    """The newest SHOW headlines of each source (feed) from the last DAYS days, all together newest first,
+    so a busy source doesn't push the Fed's few releases off the list."""
     now = now or datetime.now(timezone.utc)
     cut = now - timedelta(days=DAYS)
     out = []
@@ -173,7 +174,12 @@ def pick(store, public=False, now=None):
         if t and t >= cut:
             out.append((t, h))
     out.sort(key=lambda x: x[0], reverse=True)
-    return out[:SHOW]
+    per_feed, kept = {}, []
+    for t, h in out:
+        per_feed[h.get("feed")] = per_feed.get(h.get("feed"), 0) + 1
+        if per_feed[h.get("feed")] <= SHOW:
+            kept.append((t, h))
+    return kept
 
 
 def tidy(title):

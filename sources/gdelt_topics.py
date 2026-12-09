@@ -20,7 +20,7 @@ from sources import news
 TOPICS = {   # name -> (GDELT search, tags for the headline store)
     "oil": ('("crude oil" OR "oil prices" OR OPEC OR "Brent crude" OR "WTI crude") sourcelang:english',
             {"commodities": ["crude oil"]}),
-    "natural gas": ('("natural gas" OR "LNG" OR "Henry Hub" OR "gas prices") sourcelang:english',
+    "natural gas": ('("natural gas" OR LNG OR "Henry Hub" OR "gas prices") sourcelang:english',
                     {"commodities": ["natural gas"]}),
     "economy": ('(inflation OR recession OR "interest rates" OR "jobs report" OR "consumer prices" OR "Federal Reserve") sourcelang:english',
                 {"topics": ["Economy"]}),
