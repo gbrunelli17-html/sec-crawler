@@ -33,7 +33,11 @@ The plan and what was checked about each API are in `docs/plan-next-stages.md`.
 
 ## Hard rules
 - Never make up data. If something is missing, leave it out or say it's missing.
-- Say what happened, not what to do: no buy/sell advice, no price predictions, no claiming one thing caused another.
+- Say what happened, not what to do: no buy/sell advice, no claiming one thing caused another.
+- Predictions (owner's decision, 2026-12-08) are paper research only: up / down / "no clear signal" over 1 and 5
+  trading days, from simple written rules, logged append-only before the result is known, scored against
+  "always up" and "repeat the last move" with the count shown. No buy/sell wording, no confidence % until enough are
+  scored, no brokerage or trades. Never in notes, the public copy or the README. FRED never feeds them.
 - Check each API's current official docs (and a real response) before coding against it.
 - Official APIs and public data files only. No scraping sites that block bots, no paywalls/logins, no saving news article text.
 - SEC requests go through `get()` in `sec_crawler.py` (under 10 per second, contact from `.env`). `check()` holds
