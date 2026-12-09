@@ -591,7 +591,7 @@ def write_dashboard(filings, companies, updating=False, public=False):
             .replace("__SETTINGS_JS__", dashboard_settings.JS)
             .replace("__SETTINGS_PANEL__", dashboard_settings.PANEL_HTML.replace("__PAPER_TOGGLE__", "" if public else dashboard_settings.PAPER_TOGGLE))
             .replace("__FINDINGS__", findings_html)
-            .replace("__FINDINGS_JS__", findings_view.JS.replace("__FDOCS__", json.dumps(fdocs).replace("</", "<\\/")) + tape_view.JS + headlines_view.JS + compare_view.JS + command_bar.JS + ("" if public else controls.JS) + workspace_view.JS)
+            .replace("__FINDINGS_JS__", findings_view.JS.replace("__FDOCS__", json.dumps(fdocs).replace("</", "<\\/")) + tape_view.JS + headlines_view.JS + compare_view.JS + command_bar.JS + ("" if public else controls.JS + workspace_view.PAPER_JS) + workspace_view.JS)
             .replace("__ROWS__", "".join(rows) or '<div class="empty">No filings yet.</div>'))
     # last, so nothing inside the library is mistaken for a placeholder: the chart library (uPlot, MIT, dashboard/vendor/)
     page = page.replace("__VENDOR__", workspace_view.vendor(), 1)

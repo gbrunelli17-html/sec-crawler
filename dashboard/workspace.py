@@ -365,8 +365,8 @@ JS = r"""
       }
     }
 
-    // ---- the tabs under the chart: the company's deep-dive blocks, one tab at a time, plus its headlines and
-    // (private page) its paper calls. Its findings aren't repeated here: they're in the rail.
+    // ---- the tabs under the chart: the company's deep-dive blocks, one tab at a time, plus its headlines and, on
+    // the private page, one more tab (PAPER_JS). Its findings aren't repeated here: they're in the rail.
     const TABS = [["overview", "Overview"], ["numbers", "Numbers"], ["insiders", "Insiders"], ["owners", "Owners"], ["news", "News"],
                   ["headlines", "Headlines"], ["shorts", "Short data"], ["filings", "Filings"], ["paper", "Paper"]];
     function panels(t) {
@@ -380,20 +380,11 @@ JS = r"""
           `<li><time>${h.d ? nice(h.d) : ""}</time><span><a href="${esc(h.link)}" target="_blank" rel="noopener">${esc(h.title)}</a> <small>${esc(h.source)}</small></span></li>`).join("")}</ul>`
         : `<h4>Headlines</h4><p class="ws-muted">No headlines naming ${esc(t)} saved${D.px ? "" : " on this copy of the page"}.</p>`;
       (box.querySelector(".dd-grid") || box).appendChild(hlBox);
-      if (D.pp) {   // paper predictions: research only, private page only
-        const pp = D.pp[t] || [];
-        const ppBox = document.createElement("div"); ppBox.dataset.ws = "paper"; ppBox.className = "dd-b";
-        const way = c => c === "up" ? `<span class="up">▲ up</span>` : c === "down" ? `<span class="down">▼ down</span>` : `<span class="none">no clear signal</span>`;
-        ppBox.innerHTML = `<h4>Paper calls <small>research only: written rules, logged before the result; scores are on Big picture</small></h4>` + (pp.length
-          ? `<table class="ws-pp"><thead><tr><th>Logged</th><th>From the close of</th><th>Call (1 and 5 trading days)</th><th>Rules behind it</th></tr></thead><tbody>${pp.map(r =>
-              `<tr><td>${nice(r.made)}</td><td>${r.basis_day ? nice(r.basis_day) : "–"} · ${money(r.close)}</td><td>${way(r.call)}</td><td>${r.reasons.length ? r.reasons.map(x => `${esc(x.title)} (${nice(x.d)}, ${esc(x.way)})`).join("<br>") : '<span class="none">none in the last 7 days</span>'}</td></tr>`).join("")}</tbody></table>`
-          : `<p class="ws-muted">No paper calls logged for ${esc(t)} yet.</p>`);
-        (box.querySelector(".dd-grid") || box).appendChild(ppBox);
-      }
+      if (D.pp && window.wsPaperBox) (box.querySelector(".dd-grid") || box).appendChild(wsPaperBox(t, D, { esc, nice, money }));   // private page only
       const have = new Set([...box.querySelectorAll("[data-ws]")].map(b => b.dataset.ws));
       const tabs = TABS.filter(([k]) => have.has(k));
       if (!tabs.some(([k]) => k === st.tab)) st.tab = tabs.length ? tabs[0][0] : null;
-      const count = k => k === "headlines" ? hl.length : k === "paper" ? ((D.pp || {})[t] || []).length : 0;
+      const count = k => k === "headlines" ? hl.length : k === "paper" ? ((D.pp || {})[t] || []).length : 0;   // D.pp: private only
       $("wsTabs").innerHTML = tabs.map(([k, name]) => `<button type="button" role="tab" data-k="${k}" aria-selected="${k === st.tab}" tabindex="${k === st.tab ? 0 : -1}">${name}${count(k) ? `<small>${count(k)}</small>` : ""}</button>`).join("");
       showPanel();
     }
@@ -571,4 +562,20 @@ JS = r"""
     if (st.t) select(st.t, false);
     window.wsFilter();
   })();
+"""
+
+# the Paper tab: paper predictions are research only and never on the public copy, so this part of the Workspace's
+# JavaScript is added by page.py to the private page only (check_public.py looks for it). It runs before JS.
+PAPER_JS = r"""
+  // ---- Workspace: the Paper tab (paper predictions, private page only) ----
+  window.wsPaperBox = (t, D, { esc, nice, money }) => {
+        const pp = D.pp[t] || [];
+        const ppBox = document.createElement("div"); ppBox.dataset.ws = "paper"; ppBox.className = "dd-b";
+        const way = c => c === "up" ? `<span class="up">▲ up</span>` : c === "down" ? `<span class="down">▼ down</span>` : `<span class="none">no clear signal</span>`;
+        ppBox.innerHTML = `<h4>Paper calls <small>research only: written rules, logged before the result; scores are on Big picture</small></h4>` + (pp.length
+          ? `<table class="ws-pp"><thead><tr><th>Logged</th><th>From the close of</th><th>Call (1 and 5 trading days)</th><th>Rules behind it</th></tr></thead><tbody>${pp.map(r =>
+              `<tr><td>${nice(r.made)}</td><td>${r.basis_day ? nice(r.basis_day) : "–"} · ${money(r.close)}</td><td>${way(r.call)}</td><td>${r.reasons.length ? r.reasons.map(x => `${esc(x.title)} (${nice(x.d)}, ${esc(x.way)})`).join("<br>") : '<span class="none">none in the last 7 days</span>'}</td></tr>`).join("")}</tbody></table>`
+          : `<p class="ws-muted">No paper calls logged for ${esc(t)} yet.</p>`);
+        return ppBox;
+  };
 """

@@ -99,6 +99,13 @@ class TabsDataTest(unittest.TestCase):
         self.assertNotIn("pp", ws.payload(FOUND, {}, COMPANIES, SECTOR_OF, {}, public=True, paper=PAPER))
 
 
+    def test_shared_js_has_no_paper_code(self):
+        """The Workspace's JS ships on the public copy too; the Paper tab lives only in PAPER_JS (private)."""
+        self.assertNotIn("paper calls", ws.JS.lower())
+        self.assertNotIn("Paper calls", ws.JS)
+        self.assertIn("wsPaperBox", ws.PAPER_JS)
+
+
 class DeepDiveTabsTest(unittest.TestCase):
     def test_every_block_names_its_tab(self):
         from dashboard import view
