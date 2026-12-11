@@ -70,7 +70,8 @@ def add(store, new, seen_at=None, today=None):
         twin = next((i for i, iw in near
                      if similar(w, iw) >= DUP_SIMILAR and abs(when(i["published"]) - t) <= timedelta(hours=DUP_HOURS)), None)
         if twin:   # the same story from another site: one more copy, and any new tags, on the saved one
-            twin.setdefault("also", []).append({"source": h["source"], "link": h["link"], "published": h["published"]})
+            twin.setdefault("also", []).append({"source": h["source"], "link": h["link"], "published": h["published"],
+                                                "feed": h.get("feed", "")})   # a Finnhub copy must stay off the public copy
             for k in ("tickers", "commodities", "topics"):
                 twin[k] = sorted(set(twin.get(k, [])) | set(h.get(k, [])))
             if t < when(twin["published"]):
@@ -103,3 +104,9 @@ def prune(store, today=None):
 def note_source(store, name, status, detail=""):
     """Remember how each source did on its last try ("ok", "key missing", "failed", ...), for the dashboard."""
     store.setdefault("sources", {})[name] = {"status": status, "detail": detail[:200], "checked": now_iso()}
+
+
+def is_finnhub(copy):
+    """True for a Finnhub headline or copy (personal use only, never on the public copy). Copies saved before the
+    feed was recorded on them are told apart by their link, which Finnhub always serves from finnhub.io."""
+    return copy.get("feed") == "finnhub" or "finnhub.io" in (copy.get("link") or "").lower()

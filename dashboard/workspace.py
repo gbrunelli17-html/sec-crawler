@@ -281,7 +281,7 @@ JS = r"""
     const st = Object.assign({ t: null, range: "6M", mode: "candles", tab: "overview" }, (() => { try { return JSON.parse(localStorage.getItem(SAVE) || "{}"); } catch (e) { return {}; } })());
     const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(st)); } catch (e) {} };
     const byT = Object.fromEntries(D.cos.map(c => [c.t, c]));
-    const fromHash = () => { const m = location.hash.match(/^#ws\/(.+)$/); return m && byT[decodeURIComponent(m[1])] ? decodeURIComponent(m[1]) : null; };
+    const fromHash = () => { const m = location.hash.match(/^#(?:ws|company)\/([^/]+)/); return m && byT[decodeURIComponent(m[1])] ? decodeURIComponent(m[1]) : null; };
     st.t = fromHash() || st.t;   // a link like #ws/NVDA opens that company
     if (!byT[st.t]) st.t = D.cos.length ? D.cos[0].t : null;
     addEventListener("hashchange", () => { const t = fromHash(); if (t && t !== st.t) select(t, true); });
@@ -329,6 +329,7 @@ JS = r"""
     });
 
     // ---- one company ----
+    window.wsSelect = t => { if (byT[t] && t !== st.t) select(t, false); };   // the company page (dashboard/static/site.js) picks the company
     function select(t, user) {
       if (!byT[t]) return;
       st.t = t; save();
@@ -343,7 +344,10 @@ JS = r"""
       const r = list.querySelector(`.ws-row[data-t="${CSS.escape(t)}"]`);
       if (r && (r.offsetTop < list.scrollTop || r.offsetTop + r.offsetHeight > list.scrollTop + list.clientHeight)) list.scrollTop = r.offsetTop - list.clientHeight / 3;
       // the address names the company, so a bookmark or a reload comes back to it (only while the Workspace is open)
-      if (document.querySelector('.blk[data-blk="ws"].cur') || location.hash.startsWith("#ws")) history.replaceState(null, "", "#ws/" + encodeURIComponent(t));
+      // (a pick inside the Workspace goes through the address, so the company page's header follows it too)
+      const want = "#company/" + encodeURIComponent(t);
+      if (user && location.hash.startsWith("#company/") && !location.hash.startsWith(want)) location.hash = want;
+      else if (location.hash.startsWith("#ws")) history.replaceState(null, "", want);
     }
     $("wsOwn").addEventListener("click", () => { if (window.openDeepWindow) openDeepWindow(st.t); });
     document.querySelectorAll("[data-tab-go]").forEach(b => b.addEventListener("click", () => window.showTab && showTab(b.dataset.tabGo)));

@@ -52,8 +52,7 @@ from dashboard import big_picture                  # the Big picture tab (dashbo
 from dashboard import compare as compare_view     # the Compare tab (dashboard/compare.py)
 from dashboard import themes                       # colour themes and spider colours (dashboard/themes.py)
 from dashboard import settings as dashboard_settings   # the Settings drawer and pop-out windows (dashboard/settings.py)
-from dashboard import tape as tape_view, heatmap as heatmap_view, coverage as coverage_view, command_bar
-from dashboard.template import TEMPLATE   # the page itself (dashboard/template.py)
+from dashboard import tape as tape_view, heatmap as heatmap_view, coverage as coverage_view
 from sources import sec_text   # reads the words in filings: press releases, risk factors, red flags
 from sources.sec_documents import (DOC_DAYS, DOC_VERSION, F4_RETRY, NUMBER_CHECK_V, OWNER_DOC_V, READ_DAYS,   # reads the actual filing documents
                                    find_hits, html_lines, read_document, read_form4_document,

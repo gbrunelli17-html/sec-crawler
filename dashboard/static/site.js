@@ -1,0 +1,628 @@
+/* dashboard/static/site.js: the new site's pages (Stage 1 Step C, docs/quant-plan.md), drawn from real saved data.
+   The data is one JSON object (#siteData, built by dashboard/site_data.py). The sections built in Python before the
+   redesign stay in the page as .blk elements; the router shows the ones each page holds (ROUTES below).
+   Nothing here is sample data: a number that isn't saved shows as missing, never made up. */
+(() => {
+const D = JSON.parse(document.getElementById("siteData").textContent);
+const $ = (q, r = document) => r.querySelector(q), $$ = (q, r = document) => [...r.querySelectorAll(q)];
+const REDUCE = Web.REDUCE || !(window.SETTINGS || {}).motion;
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const root = document.documentElement;
+const PRIVATE = !D.public;
+const coBy = Object.fromEntries(D.cos.map(c => [c.t, c]));
+const ST = D.stats || null;   // private: licensed prices and the stats built on them
+// the price and news providers' names come with the private copy's data only (the public copy never names them)
+const PX = D.names?.px || "", NEWS2 = D.names?.news || "";
+const pct = (v, d = 1) => v == null ? "–" : (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v * 100).toFixed(d) + "%";
+const dirc = v => v == null ? "" : v > 0 ? "up" : v < 0 ? "down" : "";
+const missing = what => `<p class="note">${what}</p>`;
+const privateOnly = what => `<p class="note"><span class="private">Private copy only</span> ${what}</p>`;
+const fmt = {
+  usd: (v, d = 2) => "$" + v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }),
+  signed: (v, d = 2, unit = "%") => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(d) + unit,
+  signedUsd: v => (v > 0 ? "+" : v < 0 ? "−" : "") + "$" + Math.abs(v).toLocaleString("en-US", { maximumFractionDigits: 0 }),
+  day: iso => new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }),
+};
+const dirClass = v => v > 0 ? "up" : v < 0 ? "down" : "flat";
+
+// ---- one small SVG line chart with an optional event lane and a hover readout ----
+// opts: { dates, series: [{ name, values, cls, dash }], events, height, yRight, money, labelEnds }
+function lineChart(host, opts) {
+  const draw = () => {
+    const W = Math.max(280, host.clientWidth), H = opts.height || 240, lane = opts.events ? 30 : 0;
+    // with names at the line ends, the y labels move to the left so the two never collide
+    const yRight = opts.yRight ?? !opts.labelEnds;
+    const m = { t: 10, r: yRight ? 52 : (opts.labelEnds ? 70 : 12), b: 22 + lane, l: yRight ? 8 : 56 };
+    opts = { ...opts, yRight };
+    const n = opts.dates.length, all = opts.series.flatMap(s => s.values);
+    let lo = Math.min(...all), hi = Math.max(...all); const pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
+    const x = i => m.l + (W - m.l - m.r) * i / (n - 1), y = v => m.t + (H - m.t - m.b) * (1 - (v - lo) / (hi - lo));
+    const NS = "http://www.w3.org/2000/svg", el = (tag, a) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); return e; };
+    const svg = el("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, class: "chart", role: "img",
+      "aria-label": opts.label || "Line chart" });
+    // recessive grid and y labels
+    for (let k = 0; k <= 3; k++) {
+      const v = lo + (hi - lo) * (k + 0.5) / 4, yy = y(v);
+      svg.append(el("line", { x1: m.l, x2: W - m.r, y1: yy, y2: yy, class: "grid" }));
+      const t = el("text", { x: opts.yRight === false ? m.l - 6 : W - m.r + 6, y: yy + 4, class: "axis",
+        "text-anchor": opts.yRight === false ? "end" : "start" });
+      t.textContent = opts.money ? "$" + Math.round(v / 1000) + "k" : v.toFixed(0); svg.append(t);
+    }
+    // month ticks along the bottom
+    let last = "";
+    opts.dates.forEach((d, i) => { const mo = d.slice(0, 7); if (mo !== last && i > 3) {
+      const every = n > 400 ? 6 : 2; if (+d.slice(5, 7) % every === 1 || every === 1) {
+        const t = el("text", { x: x(i), y: H - m.b + 15, class: "axis", "text-anchor": "middle" });
+        t.textContent = new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", year: n > 400 ? "2-digit" : undefined, timeZone: "UTC" });
+        svg.append(t); } } last = mo; });
+    // lines
+    const ends = [];
+    opts.series.forEach(s => {
+      const dPath = s.values.map((v, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1)).join("");
+      svg.append(el("path", { d: dPath, class: "line " + s.cls, ...(s.dash ? { "stroke-dasharray": s.dash } : {}) }));
+      if (opts.labelEnds) { const t = el("text", { x: W - m.r + 8, y: y(s.values[n - 1]) + 4, class: "endlab" });
+        t.textContent = s.name; svg.append(t); ends.push(t); }
+    });
+    // end names closer than 14px are pushed apart, so both stay readable
+    ends.sort((a, b) => a.getAttribute("y") - b.getAttribute("y"));
+    for (let k = 1; k < ends.length; k++) { const prev = +ends[k - 1].getAttribute("y"), cur = +ends[k].getAttribute("y");
+      if (cur - prev < 14) ends[k].setAttribute("y", prev + 14); }
+    // event lane: shape AND colour say what each mark is
+    if (opts.events) {
+      const ly = H - lane + 8;
+      svg.append(el("line", { x1: m.l, x2: W - m.r, y1: ly - 12, y2: ly - 12, class: "grid" }));
+      const seen = {};
+      opts.events.forEach(e => {
+        const k = seen[e.i] = (seen[e.i] || 0) + 1;   // two marks on one day sit side by side, not on top of each other
+        const cx = x(e.i) + (k - 1) * 13, g = el("g", { class: "ev ev-" + e.kind });
+        const shape = { buy: `M${cx} ${ly - 6}L${cx + 6} ${ly + 5}L${cx - 6} ${ly + 5}Z`,
+          sell: `M${cx} ${ly + 6}L${cx + 6} ${ly - 5}L${cx - 6} ${ly - 5}Z`,
+          filing: `M${cx - 5} ${ly - 5}h10v10h-10Z`, news: null, finding: `M${cx} ${ly - 7}L${cx + 7} ${ly}L${cx} ${ly + 7}L${cx - 7} ${ly}Z` }[e.kind];
+        g.append(shape ? el("path", { d: shape }) : el("circle", { cx, cy: ly, r: 5 }));
+        svg.append(g);
+      });
+    }
+    // hover: a crosshair and a readout in text colours
+    const hair = el("line", { y1: m.t, y2: H - m.b, class: "hair", visibility: "hidden" }); svg.append(hair);
+    const hit = el("rect", { x: m.l, y: 0, width: W - m.l - m.r, height: H, fill: "transparent" }); svg.append(hit);
+    host.replaceChildren(svg);
+    const tip = document.createElement("div"); tip.className = "tip"; tip.hidden = true; host.append(tip);
+    hit.addEventListener("mousemove", ev => {
+      const r = svg.getBoundingClientRect(), i = Math.max(0, Math.min(n - 1, Math.round((ev.clientX - r.left - m.l) / (W - m.l - m.r) * (n - 1))));
+      hair.setAttribute("x1", x(i)); hair.setAttribute("x2", x(i)); hair.setAttribute("visibility", "visible");
+      const evs = (opts.events || []).filter(e => Math.abs(e.i - i) <= 1);
+      tip.innerHTML = `<b>${fmt.day(opts.dates[i])}</b>` + opts.series.map(s =>
+        `<div><span class="key ${s.cls}"></span>${s.name} <span class="num">${opts.money ? fmt.usd(s.values[i], 0) : s.values[i].toFixed(2)}</span></div>`).join("") +
+        evs.map(e => `<div class="tip-ev">${e.label}</div>`).join("");
+      tip.hidden = false; const tx = x(i) + 14; tip.style.left = (tx + 220 > W ? x(i) - 234 : tx) + "px"; tip.style.top = "8px";
+    });
+    hit.addEventListener("mouseleave", () => { hair.setAttribute("visibility", "hidden"); tip.hidden = true; });
+  };
+  draw(); new ResizeObserver(() => { clearTimeout(host._t); host._t = setTimeout(draw, 60); }).observe(host);
+  addEventListener("resize", () => { if (host.clientWidth && host.clientWidth !== +host.dataset.w) { host.dataset.w = host.clientWidth; draw(); } });   // a screen just shown
+}
+
+const rets = v => v.slice(1).map((x, i) => x / v[i] - 1);
+const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
+const sd = a => { const m = mean(a); return Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / (a.length - 1)); };
+const corr = (a, b) => { const ma = mean(a), mb = mean(b); let n = 0, da = 0, db = 0;
+  for (let i = 0; i < a.length; i++) { n += (a[i] - ma) * (b[i] - mb); da += (a[i] - ma) ** 2; db += (b[i] - mb) ** 2; } return n / Math.sqrt(da * db); };
+const spark = (vals, cls = "l", vals2, H = 64) => { const W = 300, all = vals.concat(vals2 || []), lo = Math.min(...all), hi = Math.max(...all);
+  const path = v => v.map((y, i) => (i ? "L" : "M") + (i / (v.length - 1) * W).toFixed(1) + " " + (H - 3 - (y - lo) / (hi - lo || 1) * (H - 6)).toFixed(1)).join("");
+  return `<svg class="mini" style="height:${H}px" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path class="${cls}" d="${path(vals)}" vector-effect="non-scaling-stroke"/>${vals2 ? `<path class="l2" d="${path(vals2)}" vector-effect="non-scaling-stroke"/>` : ""}</svg>`; };
+const bars = (vals, signed, H = 64) => { const W = 300, m = Math.max(...vals.map(Math.abs)) || 1, bw = W / vals.length;
+  return `<svg class="mini" style="height:${H}px" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><line class="base" x1="0" x2="${W}" y1="${signed ? H / 2 : H - .5}" y2="${signed ? H / 2 : H - .5}" vector-effect="non-scaling-stroke"/>` +
+    vals.map((v, i) => { const h = Math.max(1, Math.abs(v) / m * (signed ? H / 2 - 3 : H - 4)), x = i * bw + bw * .12, y = signed ? (v >= 0 ? H / 2 - h : H / 2) : H - h;
+      return `<rect class="${signed ? (v >= 0 ? "b-up" : "b-down") : "b"}" x="${x}" y="${y}" width="${bw * .76}" height="${h}"/>`; }).join("") + `</svg>`; };
+// where today sits against its own past: the track is the 3-year range, the tick its normal, the dot today
+const histBar = (lo, hi, normal, now, far) => { const x = v => 4 + (v - lo) / (hi - lo || 1) * 152;
+  return `<svg class="hist" viewBox="0 0 160 14" aria-hidden="true"><line class="trk" x1="4" x2="156" y1="7" y2="7"/><line class="nrm" x1="${x(normal)}" x2="${x(normal)}" y1="2" y2="12"/><circle class="now ${far ? "far" : ""}" cx="${x(now)}" cy="7" r="4"/></svg>`; };
+const strength = s => s ? `<span class="str" data-s="${s}"><i><b></b></i>${s}</span>` : `<span class="note">none</span>`;
+const words = text => `<span class="words">${text.split(" ").map((w, i) => `<span class="w" style="animation-delay:${REDUCE ? 0 : i * 70}ms">${w}</span>`).join(" ")}</span>`;
+const legal = (src, extra = "") => `<p class="src">${src}</p><p class="legal">${extra ? extra + " " : ""}Says what happened. Not investment advice.</p>`;
+// a heat colour: teal for up, orange for down, stronger with size (the sign is always in the text too)
+const heat = (v, max) => `background:color-mix(in srgb, var(${v >= 0 ? "--up" : "--down"}) ${Math.round(18 + 62 * Math.min(1, Math.abs(v) / max))}%, var(--bg))`;
+
+
+// ===================== the web on a page =====================
+const silkNow = tint => { const css = getComputedStyle(root); return root.dataset.mode === "light" ? css.getPropertyValue("--silk").trim() : (tint || css.getPropertyValue("--silk").trim()); };
+function webScene(canvas, o) {
+  return Web.spin(canvas, (c, W, H, t) => {
+    const glow = +getComputedStyle(root).getPropertyValue("--glow"), small = W < 680, silk = silkNow(o.tint);
+    if (o.vals && o.vals.length > 1) { c.globalAlpha = Math.min(1, t * 1.6); Web.line(c, o.vals, W * .04, W * .96, small ? H * .55 : H * .52, small ? H * .4 : H * .3, silk, glow); c.globalAlpha = 1; }
+    Web.draw(c, { cx: W * o.corner[0], cy: H * o.corner[1], R: Math.min(W, H) * (small ? .5 : .42), spokes: 14, rings: 10, seed: o.seed, t,
+      tint: root.dataset.mode === "light" ? null : o.tint, rot: .3, drops: o.drops || [] });
+  });
+}
+// a real line for each hub's glow: SPY on the private copy, the count of findings by week on both
+const weekly = (() => { const by = {}; D.findings.forEach(f => { const d = new Date(f.d + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() - d.getUTCDay()); const k = d.toISOString().slice(0, 10); by[k] = (by[k] || 0) + 1; });
+  const ks = Object.keys(by).sort().slice(-40); return ks.map(k => by[k]); })();
+const spyLine = ST ? ST.spy.filter(v => v != null) : null;
+
+// ===================== router =====================
+const PAGES = {}, HUB_OF = {}, BLOCKS_OF = {};
+function page(path, hub, fn, blocks) { PAGES[path] = fn; HUB_OF[path] = hub; BLOCKS_OF[path] = blocks || []; }
+const ALIAS = { "": "home", bigPicture: "today", bigpicture: "today", findings: "library", tapeSec: "insiders", stageWrap: "crawler",
+  readDoc: "reader", filingsSec: "filings", coverageSec: "coverage", compareSec: "compare", workspace: "company", ws: "company" };
+const FILTERED = ["library", "insiders", "filings", "crawler", "companies"];   // pages where the sector filter applies
+let current = null;
+function route() {
+  const parts = decodeURIComponent(location.hash.slice(1)).split("/"); let path = ALIAS[parts[0]] ?? parts[0], arg = parts.slice(1);
+  if (["lab", "sim", "data"].includes(path) && arg[0] && PAGES[path + "/" + arg[0]]) { path = path + "/" + arg[0]; arg = arg.slice(1); }
+  if (!PAGES[path]) path = "home";
+  if (current?.stop) current.stop();
+  const out = PAGES[path](...arg) || {}; current = out;
+  $("#app").innerHTML = out.html || "";
+  const blocks = out.blocks || BLOCKS_OF[path];
+  $$("#blocks > .blk").forEach(b => b.classList.toggle("cur", blocks.includes(b.dataset.blk)));
+  // the blocks a page holds come in the page's own order
+  blocks.forEach(k => { const b = $(`#blocks > .blk[data-blk="${k}"]`); if (b) $("#blocks").appendChild(b); });
+  $("#secBar").hidden = !FILTERED.includes(path);
+  $$("[data-nav]").forEach(a => a.setAttribute("aria-current", a.dataset.nav === HUB_OF[path] ? "page" : "false"));
+  $("#pal").hidden = true;
+  if (!out.keepScroll) scrollTo(0, 0);
+  document.title = (out.title ? out.title + " · " : "") + document.title.replace(/^.* · /, "");
+  out.after?.();
+  dispatchEvent(new Event("resize"));   // charts in a section just shown measure their width again
+}
+const later = fn => requestAnimationFrame(() => requestAnimationFrame(fn));
+const head = (crumb, title, lede, extra = "") => `<div class="page-head">${crumb ? `<p class="crumb">${crumb}</p>` : ""}<h1 class="display d1">${esc(title)}</h1>${lede ? `<p class="lede">${lede}</p>` : ""}${extra}</div>`;
+const crumbOf = (hub, name) => `<a href="#${hub}">${hub[0].toUpperCase() + hub.slice(1)}</a> / ${name}`;
+
+// ===================== hubs =====================
+const HUBS = {
+  markets: { title: "Markets", line: "The watchlist today, and everything around it.", tint: "226 230 238", corner: [.9, .92], seed: 5, vals: () => spyLine ? spyLine.slice(-160) : weekly,
+    subs: [["Today", "#today", "New, pinned, where to look first", 20, 42], ["Dashboards", "#dashboards", "One figure per panel", 50, 44], ["Calendar", "#calendar", "Reports due, our checks", 79, 41],
+      ["Companies", "#companies", `${D.cos.length} companies on one web`, 18, 64], ["Compare", "#compare", "Two companies side by side", 80, 66]] },
+  research: { title: "Research", line: "What each check found, and what came after.", tint: "200 190 245", corner: [.08, .95], seed: 8, vals: () => weekly,
+    subs: [["Daily note", "#notes", "Each check's new findings", 20, 42], ["Findings library", "#library", `All ${D.findings.length} findings`, 50, 44], ["Event study", "#study", "What followed each kind", 80, 41],
+      ["Filing reader", "#reader", "Drop a filing, the spider reads it", 23, 66], ["Insider history", "#insiders", "Every saved buy and sale", 78, 66]] },
+  data: { title: "Data", line: "Where every number comes from, and how much of it is saved.", tint: "245 215 160", corner: [.1, .1], seed: 11, vals: () => weekly,
+    subs: [["Sources", "#sources", "Each source and its terms", 20, 42], ["Coverage", "#coverage", "What each source saved", 50, 44], ["Filings", "#filings", "Everything the crawler read", 80, 41],
+      ...(PRIVATE ? [["Prices", "#data/prices", "Days saved per company", 50, 70]] : [])] },
+  tools: { title: "Tools", line: "Calculators on the watchlist's own prices, and a strategy run with fake money.", tint: "170 205 245", corner: [.92, .1], seed: 13, vals: () => spyLine ? spyLine.slice(-200) : weekly,
+    subs: [["Risk and correlation", "#lab/risk", "Which companies move together", 21, 40], ["Drawdown and volatility", "#lab/drawdown", "How far and how often it fell", 52, 46], ["Position size", "#lab/size", "How the paper strategy sizes", 81, 40],
+      ["Paper account", "#sim/paper", "The rules-run simulated account", 19, 66], ["Replay", "#sim/replay", "The backtest, day by day", 48, 77], ["League", "#league", "Each rule against plain guesses", 78, 66]] },
+};
+function hubPage(key) {
+  const h = HUBS[key];
+  const html = `<section class="hub"><canvas id="hubCv" aria-hidden="true"></canvas>
+    <div class="title"><h1 class="display d1">${h.title}</h1><p>${h.line}</p></div>
+    ${h.subs.map(([n, href, d, x, y]) => `<a class="sub" href="${href}" style="left:${x}%;top:${y}%"><b>${n}</b><span>${esc(d)}</span></a>`).join("")}</section>
+    <div class="hub-list"><ul class="rows">${h.subs.map(([n, href, d]) => `<li class="click" data-go="${href}"><span class="t">${n}</span><span class="note">${esc(d)}</span></li>`).join("")}</ul></div>`;
+  let sp;
+  return { title: h.title, html, stop: () => sp?.stop(), after: () => { sp = webScene($("#hubCv"), { ...h, vals: h.vals() }); } };
+}
+["markets", "research", "data", "tools"].forEach(k => page(k, k, () => hubPage(k)));
+document.addEventListener("click", e => { const g = e.target.closest("[data-go]"); if (g && g.dataset.go.startsWith("#")) location.hash = g.dataset.go; });
+
+// ===================== home =====================
+const counts = { high: D.findings.filter(f => f.s === "high").length, all: D.findings.length };
+const topCos = [...D.cos].sort((a, b) => (b.top === "high") - (a.top === "high") || b.n - a.n).slice(0, 6);
+page("home", "home", () => {
+  const html = `<section class="hub home"><canvas id="hubCv" aria-hidden="true"></canvas>
+    <div class="title"><p class="kicker">${D.cos.length} companies · SEC filings, insider trades, public data</p>
+      <h1 class="display d0">${counts.all ? `${counts.all} things stand out` : `Watching ${D.cos.length} companies`}</h1>
+      <p>${counts.high} of them high strength. Each one says what happened and how strong it is, never why or what to do.</p>
+      <div class="acts"><a class="act" href="#today">Today</a><a class="act" href="#library">Every finding</a><a class="act" href="#crawler">Watch the crawler read</a></div></div></section>
+    <div class="section-head"><h2 class="display d2">Where to look first</h2><span class="note">Most findings, strongest first</span></div>
+    <ul class="rows">${topCos.map(c => `<li class="click" data-go="#company/${c.t}"><span class="d">${c.t}</span><span class="t">${esc(c.name)} <span class="note">${esc(c.sector)}</span></span>${strength(c.top)}<span class="note">${c.n} finding${c.n === 1 ? "" : "s"}</span><span class="arrow">→</span></li>`).join("")}</ul>
+    <div class="grid4 hubs-row">${Object.entries(HUBS).map(([k, h]) => `<a class="pnl hub-card" href="#${k}"><h3>${h.title}</h3><p>${h.line}</p></a>`).join("")}<a class="pnl hub-card" href="#crawler"><h3>Crawler</h3><p>The spider reading real filings, the filings list, your own documents.</p></a></div>`;
+  let sp;
+  const drops = topCos.slice(0, 6).map((c, i) => ({ spoke: i * 2 + 1, at: .35 + i * .08, colour: c.top === "high" ? "#f0b45a" : "#8d9396" }));
+  return { title: "Home", html, stop: () => sp?.stop(), after: () => { sp = webScene($("#hubCv"), { tint: "226 230 238", corner: [.78, .62], seed: 3, vals: spyLine ? spyLine.slice(-250) : weekly, drops }); } };
+});
+
+// ===================== Markets =====================
+page("today", "markets", () => ({ title: "Today", html: head(crumbOf("markets", "Today"), "Today",
+  "New since you last looked, your pinned companies, where to look first, recent checks and the newest high findings.") }), ["big"]);
+
+const daysAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); };
+function panel(title, fig, sub, sentence, chart, src) {
+  return `<div class="pnl dash-p"><h3>${title}</h3><div class="fig">${fig}${sub ? ` <small>${sub}</small>` : ""}</div><p>${sentence}</p>${chart || ""}<p class="src">${src}</p></div>`;
+}
+page("dashboards", "markets", () => {
+  const wk = D.findings.filter(f => f.d >= daysAgo(7)).length, prev = D.findings.filter(f => f.d >= daysAgo(14) && f.d < daysAgo(7)).length;
+  const buys = D.cos.reduce((s, c) => s + c.buys, 0), sales = D.cos.reduce((s, c) => s + c.sales, 0);
+  const due = D.cos.filter(c => c.due && c.due >= daysAgo(0) && c.due <= daysAgo(-14));
+  const kinds = {}; D.findings.forEach(f => kinds[f.kind] = (kinds[f.kind] || 0) + 1);
+  const ks = Object.entries(kinds).sort((a, b) => b[1] - a[1]);
+  const storiesWk = Object.values(D.stories).flat().filter(s => s.first.slice(0, 10) >= daysAgo(7)).length;
+  const ps = [
+    panel("Findings this week", wk, (wk - prev >= 0 ? "+" : "−") + Math.abs(wk - prev), `${wk} findings dated in the last 7 days, against ${prev} the 7 days before.`, bars(weekly.slice(-20), false), "Findings, by the date of the event."),
+    panel("High strength", counts.high, `of ${counts.all}`, "Findings the rules rate high. Each one names the rule and the numbers that set it.", "", "Findings."),
+    panel("Insider trades, 12 months", `${buys} <small class="up">buys</small> · ${sales} <small class="down">sales</small>`, "", "Open-market Form 4 lines saved across the watchlist. Saved Form 4s are capped per company, so not a complete history.", bars([buys, sales], false, 40), "SEC Form 4."),
+    panel("Reports due in 14 days", due.length, "", due.length ? due.slice(0, 6).map(c => c.t).join(", ") + (due.length > 6 ? " …" : "") : "No 10-Q or 10-K is expected in the next two weeks.", "", "Estimated from each company's last report and its filer category."),
+    panel("Kinds of finding", ks.length, "", ks.slice(0, 4).map(([k, n]) => `${esc(k)} ${n}`).join(" · "), bars(ks.map(k => k[1]), false, 40), "Findings, grouped by the source they read."),
+    panel("News stories this week", storiesWk, "", "Headlines about watched companies, copies of one story counted once. Titles and links only.", "", "GDELT" + (NEWS2 ? ` and ${NEWS2} (private)` : "") + "."),
+  ];
+  if (ST) {
+    const spy = ST.spy.filter(v => v != null), r1 = spy.length > 1 ? spy[spy.length - 1] / spy[0] - 1 : null;
+    ps.push(panel("SPY, 1 year", pct(r1), "", "The benchmark every return here is measured against.", spark(spy), `${PX} daily closes (private copy only).`));
+  }
+  if (D.paper?.backtest?.summary?.days > 1) { const s = D.paper.backtest.summary;
+    ps.push(panel('Paper backtest <span class="sim bt">Simulated, past data</span>', pct(s.return), `SPY ${pct(s.spy_return)}`, `${s.opened} simulated positions over ${s.first} to ${s.last}, by written rules.`, spark(D.paper.backtest.equity.map(e => e.equity)), "data/paper/backtest (private copy only).")); }
+  if (D.study?.development) { const ok = Object.values(D.study.development).filter(w => w[5] && !w[5].too_small).length;
+    ps.push(panel("Event study", ok, `of ${Object.keys(D.study.development).length} kinds`, "Kinds of finding with 30+ events in the development years (5-day window).", "", "research/event_study.py (private copy only).")); }
+  return { title: "Dashboards", html: head(crumbOf("markets", "Dashboards"), "Dashboards", "One figure per panel, each with a sentence and where it came from.") + `<div class="grid3">${ps.join("")}</div>` };
+});
+
+page("calendar", "markets", () => {
+  const today = daysAgo(0), until = daysAgo(-56);
+  const items = D.cos.filter(c => c.due && c.due >= today && c.due <= until).map(c => ({ d: c.due, t: c.t, what: `${c.dueForm} expected`, note: `for the period ending ${c.duePeriod || "?"}, estimated` }));
+  const byDay = {}; items.forEach(i => (byDay[i.d] = byDay[i.d] || []).push(i));
+  const ds = Object.keys(byDay).sort();
+  const html = head(crumbOf("markets", "Calendar"), "Calendar", "Reports expected in the next eight weeks. Deadlines are estimates from each company's last report and its SEC filer category, not dates the companies announced.") +
+    (ds.length ? ds.map(d => `<div class="month"><h4>${fmt.day(d)} <span class="note">${new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" })}</span></h4><ul class="rows">${byDay[d].map(i => `<li class="click" data-go="#company/${i.t}"><span class="d">${i.t}</span><span class="t">${esc(coBy[i.t]?.name || i.t)}: ${i.what}</span><span class="note">${i.note}</span><span class="arrow">→</span></li>`).join("")}</ul></div>`).join("")
+      : missing("No report deadlines fall in the next eight weeks for the saved companies."));
+  return { title: "Calendar", html };
+});
+
+// ---- Companies: the watchlist web, then a sortable table ----
+let coSort = { k: "n", dir: -1 };
+function coTable() {
+  const rows = [...D.cos].sort((a, b) => { const k = coSort.k, x = a[k] ?? -Infinity, y = b[k] ?? -Infinity; return (x > y ? 1 : x < y ? -1 : 0) * coSort.dir || a.t.localeCompare(b.t); });
+  const r1 = t => ST?.co[t]?.return_1y;
+  const th = (k, label, n) => `<th data-sort="${k}" class="${n ? "n" : ""}" aria-sort="${coSort.k === k ? (coSort.dir > 0 ? "ascending" : "descending") : "none"}">${label}</th>`;
+  return `<table class="co-table"><thead><tr>${th("t", "Company")}${th("sector", "Sector")}${th("n", "Findings", 1)}${th("buys", "Insider buys", 1)}${th("sales", "Sales", 1)}${th("due", "Next report")}${ST ? th("r1", "1 year", 1) : ""}</tr></thead><tbody>` +
+    rows.map(c => `<tr class="click" data-go="#company/${c.t}"><td><span class="tk">${c.t}</span> ${esc(c.name)}</td><td>${esc(c.sector)}</td><td class="n">${c.n} ${c.top ? strength(c.top) : ""}</td><td class="n up">${c.buys}</td><td class="n down">${c.sales}</td><td>${c.due ? fmt.day(c.due) + " " + (c.dueForm || "") : "unknown"}</td>${ST ? `<td class="n ${dirc(r1(c.t))}">${pct(r1(c.t))}</td>` : ""}</tr>`).join("") + "</tbody></table>";
+}
+page("companies", "markets", () => {
+  D.cos.forEach(c => c.r1 = ST?.co[c.t]?.return_1y ?? null);
+  const html = head(crumbOf("markets", "Companies"), "Companies", `The ${D.cos.length} watched companies on one web: each spoke a sector, each drop a company, amber when it has a high finding.`) +
+    `<section class="hub co-web"><canvas id="coCv" aria-label="The watchlist as a web: one spoke per sector"></canvas><div class="tip web-tip" id="webLabels" hidden></div></section>
+     <div class="section-head"><h2 class="display d2">Every company</h2><span class="note">Click a heading to sort. Insider lines are the last 12 months of saved Form 4s.</span></div>
+     <div id="coTable">${coTable()}</div>
+     <div class="section-head"><h2 class="display d2">As cards</h2><span class="note">Click a card to filter the filings by it.</span></div>`;
+  let sp;
+  return { title: "Companies", html, stop: () => sp?.stop(), after: () => {
+    $("#coTable").addEventListener("click", e => { const th = e.target.closest("th[data-sort]"); if (!th) return; e.stopPropagation();
+      coSort = { k: th.dataset.sort, dir: coSort.k === th.dataset.sort ? -coSort.dir : -1 }; $("#coTable").innerHTML = coTable(); });
+    const secs = D.sectors.filter(s => D.cos.some(c => c.sector === s));
+    const spokes = Math.max(secs.length, 3), drops = [];
+    secs.forEach((s, i) => D.cos.filter(c => c.sector === s).forEach((c, j, all) => drops.push({ spoke: i, at: .3 + .65 * (j + 1) / (all.length + 1), colour: c.top === "high" ? "#f0b45a" : c.n ? "#a3a8aa" : "#555b60", t: c.t })));
+    let hits = [];
+    sp = Web.spin($("#coCv"), (c, W, H, t) => {
+      const res = Web.draw(c, { cx: W / 2, cy: H / 2, R: Math.min(W, H) * .4, spokes, rings: 9, seed: 21, t, tint: root.dataset.mode === "light" ? null : "226 230 238", rot: 0, drops, labels: secs });
+      hits = res.hits;
+    });
+    const cv = $("#coCv"), lab = $("#webLabels");
+    const near = ev => { const r = cv.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
+      return hits.map(h => ({ h, d: Math.hypot(h.x - x, h.y - y) })).filter(o => o.d < 10).sort((a, b) => a.d - b.d)[0]?.h; };
+    cv.addEventListener("mousemove", ev => { const h = near(ev); cv.style.cursor = h ? "pointer" : "";
+      if (!h) { lab.hidden = true; return; } const c = coBy[h.dp.t];
+      lab.hidden = false; lab.style.left = h.x + 12 + "px"; lab.style.top = h.y - 10 + "px";
+      lab.innerHTML = `<b>${c.t}</b> ${esc(c.name)}<br><span class="note">${c.n} finding${c.n === 1 ? "" : "s"}${c.top ? ", strongest " + c.top : ""}</span>`; });
+    cv.addEventListener("mouseleave", () => lab.hidden = true);
+    cv.addEventListener("click", ev => { const h = near(ev); if (h) location.hash = "#company/" + h.dp.t; });
+  } };
+}, ["companies"]);
+
+// ---- one company: header, then tabs. Overview holds the Workspace (chart, findings rail, panels) ----
+const TABS = [["overview", "Overview"], ["risk", "Price and risk"], ["findings", "Findings"], ["news", "News"], ["ahead", "Ahead"]];
+const fdOf = t => D.findings.filter(f => f.t === t).sort((a, b) => ({ high: 0, medium: 1, low: 2 }[a.s] - { high: 0, medium: 1, low: 2 }[b.s]) || b.d.localeCompare(a.d));
+function findList(fs) {
+  return fs.length ? `<ul class="rows find-rows">${fs.map(f => `<li><span class="d">${fmt.day(f.d)}</span><span class="t"><b>${esc(f.title)}</b> ${esc(f.text)}<span class="note why">${esc(f.why)}</span></span>${strength(f.s)}${f.link ? `<a class="arrow" href="${esc(f.link)}" target="_blank" rel="noopener" aria-label="Source">↗</a>` : ""}</li>`).join("")}</ul>`
+    : missing("No findings for this company right now.");
+}
+const rebase = vals => { const first = vals.find(v => v != null); let last = first; return vals.map(v => { if (v != null) last = v; return last / first * 100; }); };
+function retOver(px, n) { const v = px.filter(x => x != null); return v.length > n ? v[v.length - 1] / v[v.length - 1 - n] - 1 : null; }
+function underwater(px) {
+  let peak = -Infinity; return px.map(v => { if (v == null) return 0; peak = Math.max(peak, v); return v / peak - 1; });
+}
+function riskTab(t) {
+  if (!PRIVATE) return privateOnly("Prices are licensed for internal use only, so price and risk numbers show on the private copy only.");
+  const s = ST?.co[t];
+  if (!ST) return missing("No SPY prices saved yet. Every return here is measured against SPY, so this tab waits for them (the next check fetches them).");
+  if (!s || !s.days) return missing(`No prices saved for ${t} yet.`);
+  const peers = D.cos.filter(c => c.sector === coBy[t].sector && c.t !== t && ST.co[c.t]?.px?.length);
+  const avg = n => { const xs = peers.map(c => retOver(ST.co[c.t].px, n)).filter(x => x != null); return xs.length ? mean(xs) : null; };
+  const ytdN = ST.days.filter(d => d.slice(0, 4) === ST.days[ST.days.length - 1].slice(0, 4)).length - 1;
+  const rows = [["1 month", 21], ["3 months", 63], ["Year to date", ytdN], ["1 year", ST.days.length - 1]];
+  const hi = Math.max(...s.px.filter(v => v != null)), off = s.close / hi - 1;
+  const dd = s.drawdown_1y;
+  return `<div class="two"><div>
+      <div class="block"><h3>${t} and SPY, from 100 a year ago</h3><div class="chart-host" id="pxChart"></div><p class="src">Daily closes from ${PX}, ${ST.days[0]} to ${ST.days[ST.days.length - 1]}. Splits and dividends are in the returns below; the chart is the closing price.</p></div>
+      <div class="block"><h3>Returns</h3><table><thead><tr><th></th><th class="n">${t}</th><th class="n">Sector average</th><th class="n">SPY</th></tr></thead><tbody>${rows.map(([lab, n]) =>
+        `<tr><td>${lab}</td><td class="n ${dirc(retOver(s.px, n))}">${pct(retOver(s.px, n))}</td><td class="n ${dirc(avg(n))}">${pct(avg(n))}</td><td class="n ${dirc(retOver(ST.spy, n))}">${pct(retOver(ST.spy, n))}</td></tr>`).join("")}</tbody></table>
+        <p class="src">Price change only, so it differs a little from the total returns below. Sector average: the ${peers.length} other ${esc(coBy[t].sector)} companies with prices.</p></div>
+      <div class="block"><h3>Below its high</h3><div class="chart-host" id="uwChart"></div><p class="src">How far the close was under its highest close so far, each day of the last year.</p></div>
+    </div><div><div class="block kf-block"><h3>Key figures</h3><div class="kf">
+      <div><span>Volatility, 30 days</span>${pct(s.vol_30)}</div><div><span>Volatility, 90 days</span>${pct(s.vol_90)}</div>
+      <div><span>Beta against SPY</span>${s.beta == null ? "–" : s.beta.toFixed(2)}</div><div><span>Sharpe ratio, 1 year</span>${s.sharpe == null ? "–" : s.sharpe.toFixed(2)}</div>
+      <div><span>Total return, 1 year</span><b class="${dirc(s.return_1y)}">${pct(s.return_1y)}</b></div><div><span>SPY, 1 year</span>${pct(s.spy_1y)}</div>
+      <div><span>Deepest fall, 1 year</span>${dd ? pct(dd.dd) : "–"}</div><div><span>From its 1-year high</span>${pct(off)}</div></div>
+      <p class="src">quant.py, from ${s.days} saved days. Sharpe at a 0% risk-free rate (FRED's T-bill rate is never saved). Volatility and Sharpe are yearly. Deepest fall: ${dd ? `${dd.peak} to ${dd.trough}` : "not enough days"}. How each is worked out: <a href="#method">Methodology</a>.</p>
+      <p class="legal">Describes the past. Not investment advice.</p></div></div></div>`;
+}
+function newsTab(t) {
+  const ss = D.stories[t] || [];
+  return ss.length ? `<ul class="rows">${ss.map(s => `<li><span class="d">${fmt.day(s.first.slice(0, 10))}</span><span class="t"><a href="${esc(s.links[0])}" target="_blank" rel="noopener">${esc(s.title)}</a>
+      <span class="note">${s.outlets.length ? esc(s.outlets.join(", ")) : ""}${s.links.length > 1 ? ` · ${s.links.length} copies` : ""}</span>
+      ${s.near.length ? `<span class="note near">Near: ${s.near.map(n => `<a href="${esc(n.link)}" target="_blank" rel="noopener">${n.form} ${fmt.day(n.date)}</a>`).join(", ")}</span>` : ""}</span></li>`).join("")}</ul>
+      <p class="src">Titles and links only, never article text. Copies of one story (same words, within 24 hours) count once. "Near" lists the company's filings and insider trades within 2 days.</p>`
+    : missing("No stories saved for this company. GDELT often refuses requests, so this can mean \"not fetched yet\" rather than \"no news\".");
+}
+function aheadTab(t) {
+  const c = coBy[t];
+  return `<ul class="rows ahead">${c.due ? `<li><span class="d">${fmt.day(c.due)}</span><span class="t">${c.dueForm} expected for the period ending ${c.duePeriod || "?"}</span><span class="note">estimated</span></li>` : `<li><span class="t">Next report date unknown.</span></li>`}</ul>
+    <p class="src">From the company's last report and its SEC filer category. No forecasts: only what the rules say is due.</p>`;
+}
+page("company", "markets", (t, tab = "overview") => {
+  t = (t || "").toUpperCase(); if (!coBy[t]) t = topCos[0]?.t || D.cos[0].t;
+  const c = coBy[t], fs = fdOf(t), s = ST?.co[t];
+  const sentence = `${fs.length ? `${fs.length} finding${fs.length === 1 ? "" : "s"}${fs.some(f => f.s === "high") ? `, ${fs.filter(f => f.s === "high").length} high` : ""}` : "No findings"}; insiders made ${c.buys} open-market buy${c.buys === 1 ? "" : "s"} and ${c.sales} sale${c.sales === 1 ? "" : "s"} in 12 months of saved Form 4s${c.due ? `; next ${c.dueForm} expected around ${fmt.day(c.due)}` : ""}.`;
+  const price = s?.close != null ? `<div class="price"><span class="big">$${s.close.toFixed(2)}</span> <span class="${dirc(s.return_1y)}">${pct(s.return_1y)} in a year</span> <span class="note">close of ${s.last}, ${PX} (private)</span></div>` : "";
+  const html = head(`<a href="#markets">Markets</a> / <a href="#companies">Companies</a> / ${t}`, c.name, esc(sentence), `<p class="note">${t} · ${esc(c.sector)}</p>${price}`) +
+    `<nav class="tabs" role="tablist">${TABS.map(([k, n]) => `<a href="#company/${t}/${k}" role="tab" aria-selected="${k === tab}">${n}</a>`).join("")}</nav>` +
+    (tab === "overview" ? "" : `<div class="tab-body">${tab === "risk" ? riskTab(t) : tab === "findings" ? findList(fs) + `<p class="legal">Says what happened. Not investment advice.</p>` : tab === "news" ? newsTab(t) : aheadTab(t)}</div>`);
+  return { title: t, html, keepScroll: false, blocks: tab === "overview" ? ["ws"] : [], after: () => {
+    if (tab === "overview" && window.wsSelect) window.wsSelect(t);
+    if (tab === "risk" && s?.px && ST) {
+      lineChart($("#pxChart"), { dates: ST.days, series: [{ name: t, values: rebase(s.px), cls: "price" }, { name: "SPY", values: rebase(ST.spy), cls: "spy", dash: "4 3" }], labelEnds: true, height: 260, label: `${t} and SPY from 100` });
+      lineChart($("#uwChart"), { dates: ST.days, series: [{ name: "Below high", values: underwater(s.px).map(v => v * 100), cls: "down" }], height: 150, label: `${t} below its high, %` });
+    } } };
+});
+
+page("compare", "markets", () => ({ title: "Compare", html: head(crumbOf("markets", "Compare"), "Compare",
+  "Two companies side by side, from what's already saved." + (PRIVATE ? ' Their prices from 100 are in <a href="#lab/compare">the Lab</a>.' : "")) }), ["compare"]);
+
+// ===================== Research =====================
+page("notes", "research", id => {
+  if (!PRIVATE) return { title: "Daily note", html: head(crumbOf("research", "Daily note"), "Daily note", "") + privateOnly("The daily note is written from the findings log, which stays on the private copy (it holds FINRA-based findings too).") };
+  const cs = D.checks || [];
+  if (!cs.length) return { title: "Daily note", html: head(crumbOf("research", "Daily note"), "Daily note", "") + missing("No checks logged yet. Each check writes its new findings to data/findings_log.jsonl.") };
+  const pick = cs.find(c => c.day === id) || cs[0];
+  const months = {}; cs.forEach(c => (months[c.day.slice(0, 7)] = months[c.day.slice(0, 7)] || []).push(c));
+  const html = head(crumbOf("research", "Daily note"), `${fmt.day(pick.day)}: ${pick.new.length} new`, `What the check on ${pick.day} found that wasn't there before. ${pick.new.filter(n => n.s === "high").length} high.`) +
+    findList(pick.new.map(n => ({ ...n, title: n.title || n.rule, why: n.why || "" }))) +
+    `<div class="section-head"><h2 class="display d2">Every check</h2></div>` +
+    Object.entries(months).map(([m, list]) => `<div class="month"><h4>${new Date(m + "-15T12:00:00Z").toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" })}</h4><ul class="rows">${list.map(c =>
+      `<li class="click" data-go="#notes/${c.day}"><span class="d">${fmt.day(c.day)}</span><span class="t">${c.new.length} new finding${c.new.length === 1 ? "" : "s"}${c.new.length ? ": " + esc(c.new.slice(0, 3).map(n => n.t).join(", ")) : ""}</span><span class="arrow">→</span></li>`).join("")}</ul></div>`).join("");
+  return { title: "Daily note", html };
+});
+page("library", "research", () => ({ title: "Findings library", html: head(crumbOf("research", "Findings library"), "Findings library",
+  "Every finding: the strongest first, the overview charts above them, filters by strength, kind and sector.") }), ["findings"]);
+page("insiders", "research", () => ({ title: "Insider history", html: head(crumbOf("research", "Insider history"), "Insider history",
+  "Every saved open-market buy and sale. Insider history is the SEC data sets' last 12 quarters plus every Form 4 since; saved Form 4s are capped per company, so it's never a complete history.") }), ["tape"]);
+page("reader", "research", () => ({ title: "Filing reader", html: head(crumbOf("research", "Filing reader"), "Filing reader",
+  "Drop in any filing. The spider reads it in your browser; nothing is uploaded.") }), ["read", "crawl"]);
+
+const W_LABEL = { 1: "1 day", 5: "5 days", 20: "20 days" };
+function studyTable(sum, w) {
+  const rows = Object.entries(sum).map(([rule, by]) => [rule, by[w]]).filter(r => r[1]).sort((a, b) => b[1].n - a[1].n);
+  return `<table class="study"><thead><tr><th>Kind of finding</th><th class="n">Events</th><th class="n">Companies</th><th class="n">Average</th><th class="n">Median</th><th class="n">Beat SPY</th><th>95% range of the average</th></tr></thead><tbody>${rows.map(([rule, s]) => {
+    const small = s.too_small, zero = s.range95 && s.range95[0] <= 0 && 0 <= s.range95[1];
+    return `<tr class="${small ? "too-small" : ""}"><td>${esc(TITLE[rule] || rule)}${small ? ' <span class="note">sample too small</span>' : zero ? ' <span class="note">range includes 0</span>' : ""}</td><td class="n">${s.n}</td><td class="n">${s.companies}</td>
+      <td class="n ${small ? "" : dirc(s.mean)}">${pct(s.mean, 2)}</td><td class="n">${pct(s.median, 2)}</td><td class="n">${s.hit == null ? "–" : Math.round(s.hit * 100) + "%"}</td>
+      <td>${s.range95 ? `${pct(s.range95[0], 2)} to ${pct(s.range95[1], 2)}` : "–"}</td></tr>`; }).join("")}</tbody></table>`;
+}
+const TITLE = Object.fromEntries(D.findings.map(f => [f.rule, f.title]));
+page("study", "research", (w = "5") => {
+  const S = D.study;
+  let body;
+  if (!PRIVATE) body = privateOnly("The event study measures returns from licensed prices (internal use only), so it shows on the private copy only.");
+  else if (!S || !S.development) body = missing("Not run yet. Run <code>python3 research/replay.py --accounting</code>, then <code>python3 research/event_study.py</code>.");
+  else body = `<div class="filters" role="group" aria-label="Window">${[1, 5, 20].map(k => `<button aria-pressed="${String(k) === String(w)}" data-go="#study/${k}">${W_LABEL[k]}</button>`).join("")}</div>
+    <div class="section-head"><h2 class="display d2">Development years</h2><span class="note">Entries before 2026. Excess return = the stock minus SPY over the same days, from the first open after the finding was public.</span></div>
+    ${studyTable(S.development, w)}
+    ${S.held_out ? `<div class="section-head"><h2 class="display d2">Held-out year</h2><span class="note">Entries in 2026, run once (${S.held_out_made}).</span></div>${studyTable(S.held_out, w)}` : `<p class="note">The held-out year (2026) hasn't been run yet; it's run once, after the development numbers are written down.</p>`}
+    <p class="src">${S.events} findings measured (${S.sources.live} live, ${S.sources.replayed} replayed on past data, point in time). Prices ${S.prices_from} to ${S.prices_to}. Under ${S.min_events} events: "sample too small", and the average is not a conclusion. If the 95% range includes 0, the average could easily be chance.
+      The universe is today's watched companies (survivorship bias). Rules frozen before any result: docs/event-study-rules.md.</p>
+    <p class="legal">Says what happened after each kind of finding. A difference doesn't show the finding caused it. Not investment advice.</p>`;
+  return { title: "Event study", html: head(crumbOf("research", "Event study"), "Event study", "How each kind of finding's stock did against SPY after it became public.") + body };
+});
+
+// ===================== Data =====================
+const statusWord = s => ({ ok: "ok", partly: "partly", failed: "failed", "key missing": "key missing", "not fetched": "not fetched" }[s] || s || "unknown");
+function sourcesTable() {
+  return `<table class="src-table"><thead><tr><th>Source</th><th>What it gives</th><th>Status</th><th>Saved</th><th>Terms</th></tr></thead><tbody>${D.sources.map(s =>
+    `<tr><td><b>${esc(s.name)}</b>${s.private ? ' <span class="private">Private copy only</span>' : ""}</td><td>${esc(s.what)}</td><td class="${s.status === "ok" ? "" : "warn"}">${esc(statusWord(s.status))}${s.detail ? `<span class="sub">${esc(s.detail)}</span>` : ""}</td><td>${esc(s.saved || "")}</td><td class="note">${esc(s.terms || "")}</td></tr>`).join("")}</tbody></table>`;
+}
+page("sources", "data", () => ({ title: "Sources", html: head(crumbOf("data", "Sources"), "Sources", "Every outside source, what it gives, how the last fetch went, and the terms it comes with.") + sourcesTable() +
+  `<p class="src">Official APIs and public data files only. No scraping, no paywalls, no article text saved.</p>` }));
+page("coverage", "data", () => ({ title: "Coverage", html: head(crumbOf("data", "Coverage"), "Coverage", "What each source has saved, on one time axis, with its limits.") }), ["coverage"]);
+page("filings", "data", () => ({ title: "Filings", html: head(crumbOf("data", "Filings"), "Filings", "Everything the crawler saved, newest first. Open one to see what it said. Press / to search.") }), ["filings"]);
+page("data/prices", "data", () => {
+  const rows = D.priceCoverage || [];
+  const body = !PRIVATE ? privateOnly("Prices are licensed for personal use, so their coverage shows on the private copy only.")
+    : !rows.length ? missing("No prices saved yet.")
+    : `<table><thead><tr><th>Ticker</th><th>First day</th><th>Last day</th><th class="n">Days saved</th><th class="n">Trading days missing</th><th class="n">With volume</th><th class="n">Closes that differ</th></tr></thead><tbody>${rows.map(r =>
+      `<tr><td class="tk">${r.ticker}</td><td>${r.first || "–"}</td><td>${r.last || "–"}</td><td class="n">${r.days}</td><td class="n ${r.missing ? "warn" : ""}">${r.missing == null ? "unknown" : r.missing}</td><td class="n">${r.volume ?? "–"}</td><td class="n ${r.differs ? "warn" : ""}">${r.differs}</td></tr>`).join("")}</tbody></table>
+      <p class="src">"Missing" counts SPY's saved trading days between a ticker's first and last day that the ticker lacks, so holidays never count; without SPY it's unknown. "Differ": days where ${PX}'s close was more than a cent from the one already saved; the saved one stays.</p>`;
+  return { title: "Prices", html: head(crumbOf("data", "Prices"), "Prices", "Daily prices saved per company: five years of past prices, then each day's close.") + body };
+});
+// the Data hub: the web, then every source at a glance
+const dataHub = PAGES.data;
+page("data", "data", () => { const h = dataHub(); h.html += `<div class="section-head"><h2 class="display d2">Sources at a glance</h2></div>${sourcesTable()}`; return h; });
+
+// ===================== Tools: the Lab =====================
+const statCos = () => ST ? D.cos.filter(c => ST.co[c.t]?.ret?.filter(x => x != null).length > 120) : [];
+const labGate = () => !PRIVATE ? privateOnly("The Lab works on licensed prices (internal use only), so it runs on the private copy only.")
+  : !ST ? missing("No SPY prices saved yet: the Lab measures everything against SPY. The next check fetches them.") : null;
+function pickBar(sel, multi, key) {
+  return `<div class="chips lab-pick" data-key="${key}">${statCos().map(c => `<button aria-pressed="${sel.includes(c.t)}" data-t="${c.t}">${c.t}</button>`).join("")}</div>`;
+}
+let riskSel = null;
+page("lab/risk", "tools", () => {
+  const gate = labGate(); if (gate) return { title: "Risk and correlation", html: head(crumbOf("tools", "Risk and correlation"), "Risk and correlation", "") + gate };
+  const cos = statCos();
+  if (!riskSel) { const big = D.sectors.find(s => cos.filter(c => c.sector === s).length >= 4) || D.sectors[0]; riskSel = cos.filter(c => c.sector === big).slice(0, 8).map(c => c.t); }
+  const draw = () => {
+    const sel = riskSel.filter(t => ST.co[t]);
+    if (sel.length < 2) { $("#riskOut").innerHTML = missing("Pick at least two companies."); return; }
+    const R = Object.fromEntries(sel.map(t => [t, ST.co[t].ret]));
+    const pair = (a, b) => { const x = [], y = []; R[a].forEach((v, i) => { if (v != null && R[b][i] != null) { x.push(v); y.push(R[b][i]); } }); return x.length >= 120 ? { c: corr(x, y), n: x.length } : { c: null, n: x.length }; };
+    const M = sel.map(a => sel.map(b => a === b ? { c: 1 } : pair(a, b)));
+    const flat = []; sel.forEach((a, i) => sel.forEach((b, j) => { if (j > i && M[i][j].c != null) flat.push([a, b, M[i][j].c, M[i][j].n]); }));
+    flat.sort((p, q) => q[2] - p[2]);
+    // an equal-weight basket of the picked companies: its volatility against the average of theirs
+    const days = ST.days.length - 1, basket = [];
+    for (let i = 0; i < days; i++) { const xs = sel.map(t => R[t][i]).filter(v => v != null); if (xs.length === sel.length) basket.push(mean(xs)); }
+    const vols = sel.map(t => { const xs = R[t].filter(v => v != null); return sd(xs) * Math.sqrt(252); });
+    const bVol = basket.length > 20 ? sd(basket) * Math.sqrt(252) : null, avgVol = mean(vols);
+    $("#riskOut").innerHTML = `<div class="two"><div><div class="matrix" style="grid-template-columns:56px repeat(${sel.length}, 1fr)"><span></span>${sel.map(t => `<span class="h">${t}</span>`).join("")}${sel.map((a, i) => `<span class="h">${a}</span>${sel.map((b, j) =>
+        `<span style="${M[i][j].c == null ? "" : `background:color-mix(in srgb, var(--up) ${Math.round(Math.max(0, M[i][j].c) * 85)}%, var(--bg))`}" title="${a} and ${b}: ${M[i][j].c == null ? "fewer than 120 shared days" : M[i][j].c.toFixed(2)}">${M[i][j].c == null ? "–" : M[i][j].c.toFixed(2)}</span>`).join("")}`).join("")}</div>
+        <p class="src">Correlation of daily total returns over the last year (one green scale: darker = moved more alike). Blank under 120 shared days. Correlation is not cause.</p></div>
+      <div><div class="kf"><div><span>Basket volatility (equal weights)</span>${pct(bVol)}</div><div><span>Average volatility on their own</span>${pct(avgVol)}</div>
+        <div><span>Spread across them lowers it by</span>${bVol == null ? "–" : pct(1 - bVol / avgVol)}</div><div><span>Days in common</span>${basket.length}</div></div>
+        <h4>Most alike</h4><ul class="rows">${flat.slice(0, 3).map(p => `<li><span class="t">${p[0]} and ${p[1]}</span><span class="n">${p[2].toFixed(2)}</span></li>`).join("")}</ul>
+        <h4>Least alike</h4><ul class="rows">${flat.slice(-3).reverse().map(p => `<li><span class="t">${p[0]} and ${p[1]}</span><span class="n">${p[2].toFixed(2)}</span></li>`).join("")}</ul></div></div>
+      <p class="legal">Describes the past year. Not investment advice.</p>`;
+  };
+  return { title: "Risk and correlation", html: head(crumbOf("tools", "Risk and correlation"), "Risk and correlation", "Pick companies: which moved together over the last year, and how much spreading across them evened out the swings.") +
+    pickBar(riskSel, true, "risk") + `<div id="riskOut"></div>`, after: () => {
+      draw();
+      $(".lab-pick").addEventListener("click", e => { const b = e.target.closest("button[data-t]"); if (!b) return; const t = b.dataset.t;
+        riskSel = riskSel.includes(t) ? riskSel.filter(x => x !== t) : [...riskSel, t].slice(-12); b.setAttribute("aria-pressed", riskSel.includes(t)); draw(); });
+    } };
+});
+let ddSel = null;
+page("lab/drawdown", "tools", t => {
+  const gate = labGate(); if (gate) return { title: "Drawdown and volatility", html: head(crumbOf("tools", "Drawdown and volatility"), "Drawdown and volatility", "") + gate };
+  ddSel = (t || ddSel || statCos()[0]?.t || "").toUpperCase(); const s = ST.co[ddSel];
+  const vol20 = s.ret.map((_, i) => { const xs = s.ret.slice(Math.max(0, i - 19), i + 1).filter(v => v != null); return xs.length >= 10 ? sd(xs) * Math.sqrt(252) * 100 : 0; });
+  return { title: "Drawdown and volatility", html: head(crumbOf("tools", "Drawdown and volatility"), "Drawdown and volatility", "How far a company fell from its high, and how much it swung, over the last year.") +
+    `<div class="field"><label for="ddPick">Company</label><select id="ddPick">${statCos().map(c => `<option ${c.t === ddSel ? "selected" : ""}>${c.t}</option>`).join("")}</select></div>
+    <div class="kf"><div><span>Deepest fall, 1 year</span>${s.drawdown_1y ? pct(s.drawdown_1y.dd) + ` (${s.drawdown_1y.peak} to ${s.drawdown_1y.trough})` : "–"}</div><div><span>Deepest fall, all saved days</span>${s.drawdown_all ? pct(s.drawdown_all.dd) + ` (${s.drawdown_all.peak} to ${s.drawdown_all.trough})` : "–"}</div>
+      <div><span>Volatility, 30 days</span>${pct(s.vol_30)}</div><div><span>Volatility, 90 days</span>${pct(s.vol_90)}</div></div>
+    <div class="block"><h3>Below its high</h3><div class="chart-host" id="ddUw"></div></div>
+    <div class="block"><h3>20-day volatility, yearly terms</h3><div class="chart-host" id="ddVol"></div></div>
+    <p class="src">quant.py's total returns from ${PX} closes. <a href="#method">How these are worked out</a>.</p>`,
+    after: () => { $("#ddPick").onchange = e => location.hash = "#lab/drawdown/" + e.target.value;
+      lineChart($("#ddUw"), { dates: ST.days, series: [{ name: "Below high, %", values: underwater(s.px).map(v => v * 100), cls: "down" }], height: 170 });
+      lineChart($("#ddVol"), { dates: ST.days.slice(1), series: [{ name: "Volatility, %", values: vol20, cls: "price" }], height: 170 }); } };
+});
+page("lab/size", "tools", () => {
+  const html = head(crumbOf("tools", "Position size"), "Position size", "How the simulated strategy sizes a position: the written rules in paper/strategy.py, worked through for any numbers you type.") +
+    `<div class="grid3"><div class="field"><label for="szEq">Simulated equity ($)</label><input id="szEq" type="number" value="100000" min="0"></div>
+      <div class="field"><label for="szPx">Open price ($)</label><input id="szPx" type="number" value="50" min="0" step="0.01"></div>
+      <div class="field"><label for="szSec">Already in that sector (%)</label><input id="szSec" type="number" value="0" min="0" max="100"></div></div><div id="szOut"></div>
+    <p class="src">Rules: each position 5% of equity, never more than 10% in one company or 25% in one sector, whole shares only, 0.05% slippage plus a 0.05% half-spread each way, no commission. <span class="sim">Simulated</span> No brokerage, no real orders.</p>`;
+  return { title: "Position size", html, after: () => {
+    const calc = () => { const eq = +$("#szEq").value, px = +$("#szPx").value, sec = +$("#szSec").value / 100;
+      const fill = px * 1.001, spend = Math.min(eq * .05, eq * .1), shares = fill > 0 ? Math.floor(spend / fill) : 0, blocked = sec + .05 > .25;
+      $("#szOut").innerHTML = `<div class="kf"><div><span>Fill price after costs</span>$${fill.toFixed(2)}</div><div><span>Shares</span>${blocked ? "0 (sector cap)" : shares.toLocaleString()}</div>
+        <div><span>Cost of the position</span>$${blocked ? 0 : (shares * fill).toLocaleString(undefined, { maximumFractionDigits: 0 })}</div><div><span>Costs paid going in</span>$${blocked ? 0 : (shares * px * .001).toFixed(2)}</div></div>`; };
+    $$("#szEq, #szPx, #szSec").forEach(i => i.oninput = calc); calc(); } };
+});
+let cmpSel = null;
+page("lab/compare", "tools", (a, b) => {
+  const gate = labGate(); if (gate) return { title: "Compare from 100", html: head(crumbOf("tools", "Compare from 100"), "Compare from 100", "") + gate };
+  const cos = statCos(); cmpSel = [(a || cmpSel?.[0] || topCos[0]?.t || cos[0].t).toUpperCase(), (b || cmpSel?.[1] || topCos[1]?.t || cos[1].t).toUpperCase()];
+  const opt = sel => cos.map(c => `<option ${c.t === sel ? "selected" : ""}>${c.t}</option>`).join("");
+  return { title: "Compare from 100", html: head(crumbOf("tools", "Compare from 100"), "Compare from 100", "Two companies and SPY, each starting at 100 a year ago.") +
+    `<div class="grid3"><div class="field"><label for="cA">First</label><select id="cA">${opt(cmpSel[0])}</select></div><div class="field"><label for="cB">Second</label><select id="cB">${opt(cmpSel[1])}</select></div></div>
+     <div class="chart-host" id="cmpChart"></div>
+     <table><thead><tr><th></th>${cmpSel.map(t => `<th class="n">${t}</th>`).join("")}<th class="n">SPY</th></tr></thead><tbody>${[["Total return, 1 year", "return_1y"], ["Volatility, 90 days", "vol_90"], ["Beta", "beta"], ["Sharpe (0% rate)", "sharpe"]].map(([l, k]) =>
+       `<tr><td>${l}</td>${cmpSel.map(t => { const v = ST.co[t]?.[k]; return `<td class="n">${v == null ? "–" : k === "beta" || k === "sharpe" ? v.toFixed(2) : pct(v)}</td>`; }).join("")}<td class="n">${k === "return_1y" ? pct(ST.co[cmpSel[0]]?.spy_1y) : k === "beta" ? "1.00" : "–"}</td></tr>`).join("")}</tbody></table>
+     <p class="src">${PX} closes (private copy only). Not investment advice.</p>`,
+    after: () => { const go = () => location.hash = `#lab/compare/${$("#cA").value}/${$("#cB").value}`; $("#cA").onchange = go; $("#cB").onchange = go;
+      lineChart($("#cmpChart"), { dates: ST.days, series: [{ name: cmpSel[0], values: rebase(ST.co[cmpSel[0]].px), cls: "price" }, { name: cmpSel[1], values: rebase(ST.co[cmpSel[1]].px), cls: "paper" }, { name: "SPY", values: rebase(ST.spy), cls: "spy", dash: "4 3" }], labelEnds: true, height: 280 }); } };
+});
+
+// ===================== Tools: simulated paper trading =====================
+function paperView(part, label, cls) {
+  const s = part.summary || part.state?.summary || {};
+  const eq = part.equity || [];
+  const trades = (part.trades || []).filter(t => t.kind !== "decided").slice().reverse();
+  const pos = part.state?.positions || null;
+  return `<p><span class="${cls}">${label}</span></p>
+    <div class="kf"><div><span>Simulated equity</span>${s.equity != null ? "$" + Math.round(s.equity).toLocaleString() : "–"}</div><div><span>Simulated return</span><b class="${dirc(s.return)}">${pct(s.return)}</b></div>
+      <div><span>SPY over the same days</span>${pct(s.spy_return)}</div><div><span>Sharpe (0% rate)</span>${s.sharpe == null ? "–" : s.sharpe.toFixed(2)}</div>
+      <div><span>Deepest fall</span>${s.drawdown ? pct(s.drawdown.drawdown) : "–"}</div><div><span>Positions opened / closed</span>${s.opened ?? 0} / ${s.closed ?? 0}${s.closed ? ` (${s.won} gained)` : ""}</div></div>
+    ${eq.length > 1 ? `<div class="block"><h3>Simulated equity and SPY, from 100</h3><div class="chart-host" id="eqChart"></div></div>` : missing("Not enough trading days yet to draw the equity curve.")}
+    ${pos && Object.keys(pos).length ? `<div class="block"><h3>The strategy's simulated positions</h3><table><thead><tr><th>Company</th><th>Opened</th><th class="n">Shares</th><th class="n">Entry</th></tr></thead><tbody>${Object.entries(pos).map(([t, p]) => `<tr><td class="tk">${t}</td><td>${p.opened}</td><td class="n">${p.shares}</td><td class="n">$${p.entry.toFixed(2)}</td></tr>`).join("")}</tbody></table></div>` : ""}
+    <div class="block"><h3>Trade log</h3>${trades.length ? `<table><thead><tr><th>Day</th><th>What</th><th>Company</th><th class="n">Shares</th><th class="n">Price</th><th class="n">Result</th><th>Why</th></tr></thead><tbody>${trades.slice(0, 120).map(t =>
+      `<tr><td>${t.day}</td><td>${t.kind === "open" ? "simulated position opened" : t.kind === "close" ? "simulated position closed" : "skipped"}</td><td class="tk">${t.ticker}</td><td class="n">${t.shares ?? ""}</td><td class="n">${t.price != null ? "$" + t.price.toFixed(2) : ""}</td>
+       <td class="n ${dirc(t.pnl)}">${t.pnl != null ? (t.pnl >= 0 ? "+" : "−") + "$" + Math.abs(t.pnl).toFixed(0) : ""}</td><td class="note">${esc(t.kind === "skipped" ? t.skip : t.why)}${t.link ? ` <a href="${esc(t.link)}" target="_blank" rel="noopener">finding ↗</a>` : ""}</td></tr>`).join("")}</tbody></table>` : missing("No trades yet.")}</div>
+    <p class="src">Rules in paper/strategy.py: long only, on insider-buying findings; 5% per position, caps of 10% per company and 25% per sector; held 20 trading days or closed after a 15% fall; filled at the first open after the finding was public, plus 0.1% costs each way.</p>
+    <p class="legal">Simulated research with fake money. No brokerage, no real orders, ever. Not investment advice.</p>`;
+}
+function eqChart(part) {
+  const eq = part.equity || []; if (eq.length < 2) return;
+  const spy = eq.map(e => e.spy);
+  lineChart($("#eqChart"), { dates: eq.map(e => e.day), series: [{ name: "Simulated", values: rebase(eq.map(e => e.equity)), cls: "paper" }, ...(spy.some(v => v != null) ? [{ name: "SPY", values: rebase(spy), cls: "spy", dash: "4 3" }] : [])], labelEnds: true, height: 260 });
+}
+page("sim/paper", "tools", () => {
+  const P = D.paper;
+  const body = !PRIVATE ? privateOnly("Simulated paper trading stays on the private copy.")
+    : !P?.live ? missing("Live paper hasn't started. It starts with the first daily run (<code>python3 -m paper</code>), and acts only on findings that become public after that.") + (P?.backtest ? `<p class="note">The backtest on past data is in <a href="#sim/replay">Replay</a>.</p>` : "")
+    : paperView(P.live, "Live paper (simulated)", "sim");
+  return { title: "Paper account", html: head(crumbOf("tools", "Paper account"), "Paper account", "A strategy run by written rules with fake money, on the crawler's own findings, from the day it started.") + body,
+    after: () => P?.live && eqChart(P.live) };
+});
+page("sim/replay", "tools", () => {
+  const P = D.paper;
+  const body = !PRIVATE ? privateOnly("The backtest uses licensed prices and stays on the private copy.")
+    : !P?.backtest ? missing("Not run yet: <code>python3 -m paper --backtest</code>.")
+    : paperView(P.backtest, "Backtest (simulated, past data)", "sim bt") + `<p class="note">Kept apart from live paper: past findings here include ones replayed on old data, and the rules were written before the event study's results were seen.</p>`;
+  return { title: "Replay", html: head(crumbOf("tools", "Replay"), "Replay", "The same written rules run over the past: every finding since the prices start, filled at the first open after it was public.") + body,
+    after: () => P?.backtest && eqChart(P.backtest) };
+});
+page("league", "tools", () => ({ title: "League", html: head(crumbOf("tools", "League"), "League", "Simple written up/down rules against two plain guesses: \"always up\" and \"repeat the last move\".") +
+  (PRIVATE ? "" : privateOnly("The League stays on the private copy.")) }), PRIVATE ? ["league"] : []);
+
+// ===================== Crawler =====================
+page("crawler", "crawler", () => ({ title: "Crawler", html: head("Crawler", "The crawler", "Watch it read the filings behind the findings, number by number. Drop in your own filing below, and search everything it saved.") }), ["crawl", "read", "filings"]);
+
+// ===================== Methodology =====================
+page("method", "about", () => ({ title: "Methodology", html: head("About / Methodology", "Methodology", "How each figure is made, what's held back and why.") + `<div class="memo">
+  <h4>Findings</h4><p>Written rules run on saved SEC filings and outside data. Every finding has the company, the date, one plain sentence, the actual numbers, a source link, and a strength (low, medium, high) with the rule that set it. A rule that fires for more than 30% of the companies it could check ranks one level lower.</p>
+  <h4>When a finding was public</h4><p>A finding's date is the event (a trade, a quarter end). Its <i>public_at</i> is the end of the filing day of the newest filing behind it, or the SEC's acceptance time if later. Anything acting on a finding starts at the first market open on the next trading day (timing.py).</p>
+  <h4>Prices and stats</h4><p>Five years of licensed daily prices, then each day's close. Returns are total returns from the raw close plus dividends and splits. Volatility, beta against SPY, correlation, deepest fall and Sharpe are in docs/quant-math.md with a five-day example you can check by hand. Private copy only.</p>
+  <h4>Event study</h4><p>Rules frozen before any result (docs/event-study-rules.md). Insider and accounting rules are replayed on the past point in time; returns are measured against SPY over 1, 5 and 20 trading days from the first open after a finding was public. Under 30 events: "sample too small".</p>
+  <h4>Simulated paper trading</h4><p>Fake money only, no brokerage, no real orders, ever. Written rules in paper/strategy.py; live paper and the backtest are kept apart.</p>
+  <h4>News</h4><p>Titles and links only, never article text. Copies of one story count once. An 8-K "with no news" is said only when the news source's coverage of those days is known to be complete.</p>
+  <h4>Held back</h4><p>FINRA short data, licensed prices and headlines, FRED numbers, predictions and paper trading never reach the public copy. FRED numbers are never saved at all.</p></div>
+  <p class="legal">Says what happened, never why or what to do. Not investment advice.</p>` }));
+
+// ===================== search palette and keys =====================
+function palette() {
+  const PAGES_LIST = { Home: "#home", Today: "#today", Dashboards: "#dashboards", Calendar: "#calendar", Companies: "#companies", Compare: "#compare", "Daily note": "#notes", "Findings library": "#library", "Event study": "#study", "Filing reader": "#reader", "Insider history": "#insiders",
+    Sources: "#sources", Coverage: "#coverage", Filings: "#filings", "Risk and correlation": "#lab/risk", "Drawdown and volatility": "#lab/drawdown", "Position size": "#lab/size", "Compare from 100": "#lab/compare", "Paper account": "#sim/paper", Replay: "#sim/replay", League: "#league", Crawler: "#crawler", Methodology: "#method", ...(PRIVATE ? { Prices: "#data/prices" } : {}) };
+  const ITEMS = [...Object.entries(PAGES_LIST).map(([l, h]) => ({ g: "Pages", label: l, right: "", go: h })),
+    ...D.cos.map(c => ({ g: "Companies", label: c.name, right: c.t, go: "#company/" + c.t })),
+    ...D.findings.map(f => ({ g: "Findings", label: f.text.slice(0, 110), right: f.t, go: "#company/" + f.t + "/findings" }))];
+  let sel = 0, shown = [];
+  const draw = () => { const qv = $("#palIn").value.trim().toLowerCase();
+    const m = ITEMS.filter(it => !qv || (it.label + " " + it.right).toLowerCase().includes(qv)); shown = [];
+    ["Pages", "Companies", "Findings"].forEach(g => shown.push(...m.filter(it => it.g === g).slice(0, qv ? 8 : 4)));
+    sel = Math.max(0, Math.min(sel, shown.length - 1)); let last = "";
+    $("#palList").innerHTML = shown.map((it, i) => { const h = it.g !== last ? `<li class="g">${it.g}</li>` : ""; last = it.g;
+      return h + `<li class="r" role="option" data-i="${i}" aria-selected="${i === sel}">${esc(it.label)}<span>${esc(it.right)}</span></li>`; }).join("") || `<li class="g">Nothing matches. Try a ticker.</li>`; };
+  const open = on => { $("#pal").hidden = !on; if (on) { $("#palIn").value = ""; sel = 0; draw(); $("#palIn").focus(); } };
+  $("#openPal").addEventListener("click", () => open(true));
+  $("#pal").addEventListener("click", e => { const li = e.target.closest("li.r"); if (li) { location.hash = shown[+li.dataset.i].go; open(false); } else if (e.target.id === "pal") open(false); });
+  $("#palIn").addEventListener("input", () => { sel = 0; draw(); });
+  addEventListener("keydown", e => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); open($("#pal").hidden); return; }
+    if ($("#pal").hidden) return;
+    if (e.key === "Escape") open(false);
+    else if (e.key === "ArrowDown") { e.preventDefault(); sel = Math.min(sel + 1, shown.length - 1); draw(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); sel = Math.max(sel - 1, 0); draw(); }
+    else if (e.key === "Enter" && shown[sel]) { location.hash = shown[sel].go; open(false); } });
+}
+// the site's own keys, taken before the older handlers (which used 1-9 for the old tabs); KEYS is checked by a test
+const KEYS = { "1": "#markets", "2": "#research", "3": "#data", "4": "#tools", "5": "#crawler", h: "#home" };
+addEventListener("keydown", e => {
+  const typing = e.target.closest && e.target.closest("input, textarea, select, [contenteditable]");
+  if (typing || e.metaKey || e.ctrlKey || e.altKey || !$("#pal").hidden) return;
+  if (KEYS[e.key]) { e.preventDefault(); e.stopImmediatePropagation(); location.hash = KEYS[e.key]; return; }
+  if (e.key === "t" || e.key === "T") { e.preventDefault(); e.stopImmediatePropagation(); $("#modeBtn").click(); return; }
+  if ((e.key === "j" || e.key === "k") && location.hash.startsWith("#company/")) {
+    const ts = D.cos.map(c => c.t), cur = location.hash.split("/")[1], i = ts.indexOf(cur);
+    if (i >= 0) { e.preventDefault(); e.stopImmediatePropagation(); location.hash = "#company/" + ts[(i + (e.key === "j" ? 1 : -1) + ts.length) % ts.length] + (location.hash.split("/")[2] ? "/" + location.hash.split("/")[2] : ""); }
+  }
+}, true);
+
+// ===================== start =====================
+const sky = $("#sky"); Web.sky(sky); addEventListener("resize", () => Web.sky(sky));
+const modeLabel = () => $$("[data-mode-label]").forEach(s => s.textContent = root.dataset.mode === "dark" ? "Light mode" : "Dark mode");
+$("#modeBtn").addEventListener("click", () => { root.dataset.mode = root.dataset.mode === "dark" ? "light" : "dark"; try { localStorage.setItem("crawler.mode", root.dataset.mode); } catch (e) {} modeLabel(); Web.sky(sky); });
+modeLabel(); palette();
+addEventListener("hashchange", route); route();
+// an address like #findings is also an old section's id, and the browser jumps to it once the page has loaded: back to the top
+if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+addEventListener("load", () => { if (!current?.keepScroll) scrollTo(0, 0); });
+})();

@@ -69,8 +69,8 @@ class NoRepeatedIdsTests(unittest.TestCase):
     def test_new_parts_dont_reuse_an_id_from_the_page(self):
         # a repeated id breaks getElementById for one of the two (the Run button once clashed with "Read a document")
         import re
-        from dashboard import controls, settings, template
-        parts = [template.PAGE if hasattr(template, "PAGE") else "".join(v for v in vars(template).values() if isinstance(v, str)),
+        from dashboard import controls, crawler, settings, site
+        parts = [site.TEMPLATE, crawler.CRAWL_HTML + crawler.READ_HTML + crawler.CARDS_HTML + crawler.FILINGS_HTML,
                  settings.PANEL_HTML, settings.BUTTON_HTML, controls.PANEL_HTML, controls.BUTTON_HTML,
                  bp.render([finding("AAA", "high")], {}, [], {"AAA": "Tech"}, ["Tech"])]
         ids = [i for part in parts for i in re.findall(r'\bid="([^"$]+)"', part)]

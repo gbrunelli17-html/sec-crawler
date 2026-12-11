@@ -1,69 +1,20 @@
 """
-dashboard/template.py: the dashboard page itself (HTML, CSS and JavaScript in one string).
-sec_crawler.py's write_dashboard() replaces each __PLACEHOLDER__ with real data and the other parts of the page.
-Kept in its own file because it is long and is mostly not Python.
+dashboard/crawler.py: the crawler's own pieces, moved here from the old page (template.py) unchanged in what they do:
+the live crawl (the spider reading a real filing and building its report), Read a document (drop in a filing; the
+spider reads it in the browser), the company cards, the filings list (search, form chips, paging) and the sector
+filter that drives them. CLAUDE.md's hard rule: never break the spider, the upload, the pop-out window, the filings
+list or the sector filter, so this code moved as a whole and only its colours changed (it uses the old colour names,
+which dashboard/site.py maps onto the design tokens).
+
+page.py fills __STAGE__ (what the spider reads), __SPIDER_COLORS__ and __SPIDER_BAR__ (its colour choices), and the
+cards, chips and rows.
 """
 
-TEMPLATE = r"""<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-__REFRESH__
-<title>__TITLE__</title>
-<link rel="icon" type="image/svg+xml" href="__FAVICON__">
-__SETTINGS_HEAD__
-<style>
-  /* IDEA   a microfiche reader: the SEC once shipped filings on film, so the ground is that deep blue-slate,
-            the ink is film-white, and figures sit in a clean government face
-     COLOUR ground #0f1923, surface #152331, ink #e9eef3, dim #93a4b3; data colours are fixed
-            (buys/up #2bb3a3, sales/down #f0703c, highlight amber #f0b45a, the rest gray);
-            actions are solid ink buttons; the spider's lime lives only inside the live crawl
-     TYPE   Public Sans (the US government's typeface), one family, weight carries hierarchy; tabular figures
-     LAYOUT headline + a ledger of key figures, a sticky bar to jump and filter, then sections on fine rules */
-  @import url("https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700;800&display=swap");
-  :root {
-    --bg:#0f1923; --card:#152331; --card2:#1b2b3b; --line:#233444; --line2:#30455a;
-    --text:#e9eef3; --dim:#93a4b3; --faint:#62778a;
-    --accent:#2bb3a3; --red:#f0703c; --amber:#f0b45a; --up:#2bb3a3; --down:#f0703c;   /* data colours (colourblind-checked); the theme sets light-safe shades */
-    --act:#e9eef3; --link:#8fcbff;                              /* actions are ink; links a light blue */
-    --r:14px; --r-sm:8px;
-    --sans:"Public Sans", -apple-system, "Segoe UI", Roboto, sans-serif;
-    --head:"Public Sans", -apple-system, "Segoe UI", sans-serif;
-  }
-  * { box-sizing:border-box; }
-  html { scroll-behavior:smooth; }
-  body { margin:0; background:var(--bg); color:var(--text); font:14.5px/1.5 var(--sans); -webkit-font-smoothing:antialiased; overflow-x:clip; }
-  ::selection { background:color-mix(in srgb, var(--act) 40%, transparent); }
-  a { color:var(--link); }
-  button { font-family:inherit; }
-  :focus-visible { outline:2px solid var(--act); outline-offset:2px; }
-  .wrap { max-width:1240px; margin:0 auto; padding:0 max(20px, 3vw) 72px; }
-
-  /* top: brand, status, headline and key figures */
-  .top { padding:22px 0 18px; }
-  .brand-row { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px 16px; }
-  .logo { display:flex; align-items:center; gap:10px; font:800 17px var(--head); letter-spacing:-.02em; }
-  /* a tiny sheet of microfiche: a grid of frames, one of them lit amber */
-  .logo-mark { width:26px; height:20px; border-radius:3px; border:1.5px solid var(--text);
-               background:linear-gradient(var(--amber) 0 0) 3px 3px / 5px 4px no-repeat, repeating-linear-gradient(90deg, transparent 0 7px, var(--line2) 7px 8px), repeating-linear-gradient(0deg, transparent 0 7px, var(--line2) 7px 8px); }
-  .hero { display:grid; grid-template-columns:minmax(0, 1.25fr) minmax(0, 1fr); gap:24px 40px; align-items:end; margin-top:26px; }
-  h1 { margin:0; font:700 clamp(30px, 3.8vw, 46px)/1.06 var(--head); letter-spacing:-.03em; text-wrap:balance; }
+CSS = r"""
   .lede { margin:10px 0 0; color:var(--dim); font-size:15px; max-width:60ch; }
   h2 { margin:0; font:700 22px/1.2 var(--head); letter-spacing:-.015em; color:var(--text); }
   .sec-h { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:4px 16px; margin:52px 0 14px; padding-top:18px; border-top:1px solid var(--line); }
   .sec-h p { margin:0; color:var(--dim); font-size:13px; }
-  .upd { color:var(--amber); font-weight:600; } .upd::before { content:"● "; animation:blink 1.2s infinite; }
-  .meta, .muted { color:var(--dim); } .meta { font-size:12.5px; } .small { font-size:12px; }
-  .stats { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); border:1px solid var(--line); border-radius:var(--r); background:var(--card); }
-  .stat { padding:14px 16px; border-left:1px solid var(--line); min-width:0; }
-  .stat:first-child { border-left:0; }
-  button.stat { all:unset; box-sizing:border-box; padding:14px 16px; border-left:1px solid var(--line); min-width:0; cursor:pointer; color:var(--text); }
-  button.stat:first-child { border-left:0; }
-  button.stat:hover { background:var(--card2); }
-  button.stat:focus-visible { outline:2px solid var(--act); outline-offset:-2px; }
-  button.stat:disabled { cursor:default; background:none; }
-  .stat b { display:block; font:700 30px/1.1 var(--head); letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
-  .stat span { color:var(--dim); font-size:12px; }
-  .stat.hl b { color:var(--amber); }
 
   /* company cards */
   .cos { display:grid; grid-template-columns:repeat(auto-fill, minmax(270px, 1fr)); gap:12px; }
@@ -138,10 +89,8 @@ __SETTINGS_HEAD__
   .items { list-style:none; padding:0; margin:6px 0 0; } .items li { padding:7px 0; border-top:1px solid var(--line); font-size:14px; } .items li:first-child { border-top:none; }
   .items code { color:var(--dim); margin-right:10px; font-size:12px; } .items li.flag { color:var(--amber); }
   .items em { font-size:11px; font-style:normal; background:color-mix(in srgb, var(--amber) 12%, transparent); padding:1px 6px; border-radius:4px; margin-left:6px; }
-  footer { margin-top:28px; padding-top:16px; border-top:1px solid var(--line); color:var(--faint); font-size:12px; }
-  @media (max-width:860px) { .hero { grid-template-columns:1fr; align-items:start; } }
   @media (max-width:600px) {
-    .stats { grid-template-columns:repeat(2, minmax(0, 1fr)); } .stat:nth-child(3) { border-left:0; } .stat:nth-child(n+3) { border-top:1px solid var(--line); }
+     .stat:nth-child(3) { border-left:0; } .stat:nth-child(n+3) { border-top:1px solid var(--line); }
     .line { grid-template-columns:48px 50px minmax(0, 1fr) auto 14px; gap:10px; padding:10px 12px; }
     .line > .new { grid-column:4; } .date { display:none; } .chev { grid-column:5; }
     .detail { padding:4px 12px 16px; }
@@ -151,9 +100,9 @@ __SETTINGS_HEAD__
   :root { --spider:#d7f542; --spider-tip:#ff5fa2; }
   /* charts drawn in Python write the data colours into each shape; on a light theme these rules swap in the theme's
      darker shades (CSS wins over an SVG's own fill/stroke attributes), so no chart code has to know the theme */
-  html[data-scheme="light"] [fill="#2bb3a3"] { fill:var(--up); } html[data-scheme="light"] [stroke="#2bb3a3"] { stroke:var(--up); }
-  html[data-scheme="light"] [fill="#f0703c"] { fill:var(--down); } html[data-scheme="light"] [stroke="#f0703c"] { stroke:var(--down); }
-  html[data-scheme="light"] [fill="#f0b45a"] { fill:var(--amber); } html[data-scheme="light"] [stroke="#f0b45a"] { stroke:var(--amber); }
+  html[data-mode="light"] [fill="#2bb3a3"] { fill:var(--up); } html[data-mode="light"] [stroke="#2bb3a3"] { stroke:var(--up); }
+  html[data-mode="light"] [fill="#f0703c"] { fill:var(--down); } html[data-mode="light"] [stroke="#f0703c"] { stroke:var(--down); }
+  html[data-mode="light"] [fill="#f0b45a"] { fill:var(--amber); } html[data-mode="light"] [stroke="#f0b45a"] { stroke:var(--amber); }
   .stage { display:grid; grid-template-columns:1.2fr 1fr; gap:12px; align-items:start; }
   .doc-wrap { border:1px solid var(--line); border-radius:var(--r); overflow:hidden; background:#050607; }
   .doc { position:relative; height:max(560px, calc(100vh - 190px)); overflow:hidden; background:#060708; transition:opacity .35s; }
@@ -278,49 +227,9 @@ __SETTINGS_HEAD__
   .row.scan { background:color-mix(in srgb, var(--spider) 8%, var(--card)); box-shadow:inset 3px 0 0 var(--spider); } .row.scan .tick { color:var(--spider); }
   @media (max-width:760px) { .stage { grid-template-columns:1fr; } .doc { height:460px; } .report { max-height:none; } }
 
-__FINDINGS_CSS__
-__PANELS_CSS__
-__SETTINGS_CSS__
-</style>
-__VENDOR__</head>
-<body><div class="wrap">
-  <header class="top">
-    <div class="brand-row"><div class="logo"><span class="logo-mark" aria-hidden="true"></span>Crawler</div><div class="top-right"><div class="meta">__UPDATED__</div>__RUN_BTN__ __CMD_BTN__ __SETTINGS_BTN__</div></div>
-    <div class="hero">
-      <div><h1>__HEADLINE__</h1>
-        <p class="lede">From SEC filings, insider trades and public market data. Each finding says what happened and how strong the signal is, never why or what to do.</p></div>
-      <div class="stats">
-        <button type="button" class="stat hl" data-go="high" title="Show the high-strength findings"><b>__NHIGH__</b><span>High-strength findings</span></button>
-        <button type="button" class="stat" data-go="companies" title="Go to the companies"><b>__NCOS__</b><span>Companies watched</span></button>
-        <button type="button" class="stat" data-go="filings" title="Go to the filings"><b>__NFILINGS__</b><span>Filings read</span></button>
-        <button type="button" class="stat" data-go="new" title="Show only the filings new this check"><b>__NNEW__</b><span>New this check</span></button>
-      </div>
-    </div>
-  </header>
-  <div class="filterbar">
-    <nav class="jump" aria-label="Sections"><a href="#findings">Findings</a><a href="#tapeSec">Tape</a><a href="#stageWrap">Live crawl</a><a href="#readDoc">Read a document</a><a href="#companies">Companies</a><a href="#filingsSec">Filings</a><a href="#coverageSec">Coverage</a></nav>
-    <div class="chips"><span class="fb-label">Sector</span>__CHIPS__</div>
-  </div>
+"""
 
-  <div id="blocks">   <!-- each .blk is one section; Settings can hide them or change their order -->
-  <div class="blk" data-blk="ws">
-  __WORKSPACE__
-  </div>
-
-  <div class="blk" data-blk="big">
-  __BIG_PICTURE__
-  </div>
-
-  <div class="blk" data-blk="findings">
-  __FINDINGS__
-  </div>
-
-  <div class="blk" data-blk="tape">
-  <div class="sec-h" id="tapeSec"><h2>Insider tape</h2><p>Every saved open-market buy and sale, newest first. The bar shows the size of each one.</p></div>
-  __TAPE__
-  </div>
-
-  <div class="blk" data-blk="crawl">
+CRAWL_HTML = r"""
   <div id="stageWrap">
   <div class="sec-h"><h2>Live crawl</h2><p>Watch the crawler read the filings behind the findings, number by number.</p></div>
   <div class="stage">
@@ -340,9 +249,9 @@ __VENDOR__</head>
     <div class="report" id="rep"></div>
   </div>
   </div>
-  </div>
+"""
 
-  <div class="blk" data-blk="read">
+READ_HTML = r"""
   <div class="sec-h" id="readDoc"><h2>Read a document</h2><p>Drop in any filing and the crawler reads it here, in your browser.</p></div>
   <div class="upl">
     <label class="drop" id="drop"><input type="file" id="file" accept=".pdf,.htm,.html,.xhtml,.txt">
@@ -358,18 +267,14 @@ __VENDOR__</head>
       <div class="runrow"><button id="runBtn">Run the crawler</button><span id="uplMsg"></span></div>
     </div>
   </div>
-  </div>
+"""
 
-  <div class="blk" data-blk="companies">
-  <div class="sec-h" id="companies"><h2>Your companies</h2><p>Insider buys and sales over the last year, and when each company's next report is due. Click a card to filter.</p></div>
+CARDS_HTML = r"""
+  <div class="sec-h" id="coCards"><h2>Your companies</h2><p>Insider buys and sales over the last year, and when each company's next report is due. Click a card to filter.</p></div>
   <div class="cos" id="cos">__CARDS__</div>
-  </div>
+"""
 
-  <div class="blk" data-blk="compare">
-  __COMPARE__
-  </div>
-
-  <div class="blk" data-blk="filings">
+FILINGS_HTML = r"""
   <div class="sec-h" id="filingsSec"><h2>Filings</h2><p>Everything the crawler saved, newest first. Open one to see what it said.</p></div>
   <div class="ftools"><input type="search" id="fq" placeholder="Search filings by ticker, company or words" aria-label="Search filings"><span id="fCount" aria-live="polite"></span>
     <button type="button" class="newonly" id="newOnly" hidden>Only new filings <span aria-hidden="true">×</span></button></div>
@@ -379,19 +284,11 @@ __VENDOR__</head>
     <div class="empty" id="none" hidden>Nothing matches those filters.</div>
   </div>
   <div class="fmore"><button id="rowMore" hidden></button></div>
-  </div>
+"""
 
-  <div class="blk" data-blk="coverage">
-  <div class="sec-h" id="coverageSec"><h2>Data coverage</h2><p>What each source has saved, and the limits on it.</p></div>
-  __COVERAGE__
-  </div>
-  </div>
-  <footer>Data from SEC EDGAR, FINRA and GDELT. Open a filing for details, or use "source" to check a number on SEC.gov. Deadlines are estimates. Not investment advice.</footer>
-</div>
-__SETTINGS_PANEL__
-__RUN_PANEL__
-__CMD_HTML__
-<script>
+# the main script: filters, filings list, the spider, reading a document, the crawler's pop-out window.
+# __FINDINGS_JS__ is where the other sections' scripts go (they use helpers defined above it)
+JS = r"""
   let t = "ALL", f = "ALL", sct = "ALL", q = "", newOnly = false;   // ticker, form type, sector, search words, only new filings
   // Pop-out windows: a section moved into its own window leaves this document, but the filters, counts and
   // controls should keep finding it. So every lookup also searches the open pop-out windows.
@@ -1113,6 +1010,4 @@ __CMD_HTML__
 __FINDINGS_JS__
   if (!STAGE.length) document.getElementById("stageWrap").style.display = "none";
   else start();
-__SETTINGS_JS__
-</script>
-</body></html>"""
+"""

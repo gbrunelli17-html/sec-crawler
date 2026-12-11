@@ -1,0 +1,95 @@
+/* dashboard/static/site.css: what the new site adds on top of base.css (Stage 1 Step C), and how the sections built
+   before the redesign sit in it. Colours only through the tokens (tokens.css), so dark and light both follow. */
+
+.skip { position: absolute; left: -9999px; } .skip:focus { left: var(--s4); top: var(--s4); z-index: 50; background: var(--bg); padding: var(--s2) var(--s3); }
+header.top .tools .upd-line { color: var(--faint); font-size: 12px; margin-right: var(--s2); }
+header.top .tools .upd { color: var(--amber); }
+@media (max-width: 1100px) { header.top .tools .upd-line { display: none; } }
+
+/* the router: a section built in Python shows only on the page that holds it */
+#blocks > .blk:not(.cur) { display: none !important; }
+#blocks > .blk.cur { margin-bottom: var(--s6); }
+#blocks > .blk > .sec-h:first-child, #blocks > .blk > div > .sec-h:first-child { margin-top: var(--s5); }
+
+/* the sector filter, under the top bar on the pages it applies to */
+.filterbar { position: sticky; top: 56px; z-index: 9; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--rule); }
+.filterbar .wrap { padding-top: var(--s2); padding-bottom: var(--s1); }
+.filterbar .chips { margin: 0; align-items: center; }
+.filterbar .fb-label { color: var(--faint); font-size: 12px; margin-right: var(--s2); }
+
+/* the old sections' headings in the new type */
+.sec-h h2 { font: 600 28px/1.15 var(--font); letter-spacing: -.03em; color: var(--silver); margin: 0; }
+.sec-h p { color: var(--muted); }
+.chip { font-family: var(--font); }
+.chip.on { background: var(--text); color: var(--bg); }
+
+/* home and hubs */
+.hub.home .title { top: 16%; text-align: left; left: 0; transform: none; width: min(720px, 92%); }
+.hub.home .title p { font-size: 18px; }
+.hub.home .kicker { color: var(--faint); font-size: 13px; letter-spacing: .08em; text-transform: uppercase; margin: 0 0 var(--s3); }
+.hub.home .acts { margin-top: var(--s5); }
+.hubs-row { margin: var(--s6) 0; }
+.hub-card { text-decoration: none; color: var(--text); }
+.hub-card h3 { margin-top: 0; }
+.hub-card p { color: var(--muted); }
+.hub-card:hover h3 { color: var(--silver); }
+
+/* Companies: the web */
+.hub.co-web { height: min(78vh, 760px); min-height: 520px; }
+.web-tip { position: absolute; z-index: 3; pointer-events: none; }
+.co-table td .str { margin-left: var(--s2); }
+
+/* a company page */
+.tabs { margin: var(--s4) 0 var(--s5); }
+.tab-body { margin-bottom: var(--s6); }
+.find-rows .t b { display: block; font-weight: 600; }
+.find-rows .why { display: block; margin-top: 2px; }
+.near a { color: var(--muted); }
+.kf-block .kf { margin-bottom: var(--s3); }
+.block { margin-bottom: var(--s6); }
+
+/* dashboards */
+.dash-p .fig small.up { color: var(--up-text); } .dash-p .fig small.down { color: var(--down-text); }
+.dash-p .mini { width: 100%; }
+
+/* tables and words */
+td.warn, .warn { color: var(--amber); }
+.study td .note { margin-left: var(--s2); }
+tr.too-small td { color: var(--faint); }
+.lab-pick { margin: var(--s4) 0; }
+.lab-pick button[aria-pressed=true] { background: var(--text); color: var(--bg); }
+.memo p { max-width: 78ch; }
+code { font-family: var(--mono); font-size: .92em; }
+
+/* the old sections' cards and lists, quieter: hairlines over boxes */
+.co, .find, .list { background: var(--panel); }
+.doc-wrap { background: #050607; }
+
+@media (max-width: 680px) {
+  .filterbar { top: 48px; }
+  .hub.home .title { top: 8%; }
+  .sec-h h2 { font-size: 22px; }
+}
+
+/* the Run button and the settings gear sit in the top bar's quiet style */
+header.top .tools .run-btn { color: var(--text); background: none; gap: 6px; }
+header.top .tools .run-btn .run-dot { width: 7px; height: 7px; }
+/* on a company page the Workspace is the Overview tab, so its own heading would only repeat the tab */
+#blocks > .blk[data-blk=ws] > .sec-h, #blocks > .blk[data-blk=ws] .sec-h#workspace { display: none; }
+
+/* a phone: the top bar keeps only the marks (Search, Run, the mode switch and the gear), and the filter scrolls sideways */
+@media (max-width: 680px) {
+  header.top .tools { gap: var(--s3); }
+  header.top .tools [data-mode-label], header.top .tools .set-btn { font-size: 0; letter-spacing: 0; }
+  header.top .tools [data-mode-label]::before { content: "◐"; font-size: 16px; }
+  header.top .tools .set-btn .gear { font-size: 13px; }
+  header.top .tools .run-btn #ctlBtnText { font-size: 12px; }
+  .filterbar .chips { flex-wrap: nowrap; overflow-x: auto; }
+  .page-head .lede { max-width: 100%; }
+  /* charts keep readable text and scroll sideways inside their own box instead of widening the page */
+  #blocks .vcard, #blocks .fd-chart, #blocks .hl-tile, #blocks .smpanel, #blocks .dd-b, #blocks table, #app table { max-width: 100%; overflow-x: auto; }
+  #blocks table, #app table { display: block; }
+  .filterbar { max-width: 100vw; } .filterbar .wrap { overflow: hidden; }
+  .tabs { overflow-x: auto; flex-wrap: nowrap; }
+  body { overflow-x: clip; }   /* a last guard: nothing may widen the page past the screen */
+}

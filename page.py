@@ -20,11 +20,9 @@ from sec_crawler import (CHECK_EVERY_MINUTES, FAVICON, FLAGGED_8K, FORMS, FORM_N
                          KEEP_PER_COMPANY, PUBLIC_NEVER, REPORT_AMENDMENTS, SECTORS, SECTOR_OF, days_between,
                          main_owner, shares_text)
 from dashboard import workspace as workspace_view
-from dashboard import terminal as terminal_view   # the Pixel terminal layout
-from dashboard import (big_picture, command_bar, compare as compare_view, controls, coverage as coverage_view,
-                       headlines_view, heatmap as heatmap_view, predictions_view, settings as dashboard_settings, tape as tape_view, themes,
-                       view as findings_view)
-from dashboard.template import TEMPLATE
+from dashboard import (big_picture, compare as compare_view, controls, coverage as coverage_view, crawler as crawler_view,
+                       headlines_view, heatmap as heatmap_view, predictions_view, settings as dashboard_settings, site, site_data,
+                       tape as tape_view, themes, view as findings_view)
 from findings import log as findings_log, rules as findings
 
 
@@ -402,6 +400,67 @@ def stage_item(f):
     return None
 
 
+def source_rows(public):
+    """Each outside source for the Sources and Data pages: what it gives, how the last fetch went, what's saved,
+    and its terms. Only statuses and counts: no FINRA, Tiingo or Finnhub numbers, and no FRED at all."""
+    rows = []
+    def add(name, what, status, detail="", saved="", terms="", private=False):
+        if private and public:
+            return
+        rows.append({"name": name, "what": what, "status": status, "detail": str(detail)[:160], "saved": saved, "terms": terms, "private": private})
+    saved = sc.load_cache(sc.DATA_FILE)
+    fl = saved.get("filings", [])
+    add("SEC EDGAR filings", "10-K, 10-Q, 8-K, Form 4, 144, 13G/13D for each watched company", "ok" if fl else "not fetched", "",
+        f"{len(fl)} filings, newest {max((f['date'] for f in fl), default='none')}", "Public data; under 10 requests a second")
+    ih = sc.load_cache(sc.INSIDER_HISTORY_FILE)
+    add("SEC insider data sets", "Every Form 4 for the last 12 quarters", "ok" if ih.get("quarters") else "not fetched", "",
+        f"{len(ih.get('quarters', []))} quarters, through {ih.get('through', '?')}", "Public data")
+    fr = sc.load_cache(sc.FRAMES_FILE)
+    add("SEC XBRL frames", "Every large company's revenue and margins, to place the watched ones", "ok" if fr.get("quarters") else "not fetched", "",
+        ", ".join(fr.get("quarters", [])), "Public data")
+    h13 = sc.load_cache(sc.HOLDINGS_13F_FILE)
+    add("SEC Form 13F data sets", "Big funds' holdings, newest two quarters", "ok" if h13.get("windows") else "not fetched", "",
+        ", ".join(h13.get("windows", [])), "Public data")
+    news = sc.load_news()
+    okn = sum(1 for v in news.values() if isinstance(v, dict) and v.get("status") == "ok")
+    add("GDELT company news", "Headline counts and titles for each company", "ok" if okn else "not fetched",
+        f"{okn} of {len(news)} companies fetched" if news else "", "last 14 days", "Titles and links only; often refuses requests (HTTP 429)")
+    hl = sc.load_cache(sc.HEADLINES_FILE)
+    for name, st in (hl.get("sources") or {}).items():
+        add(name, {"Fed RSS": "Federal Reserve press releases", "GDELT topics": "Oil, gas, economy and world headlines",
+                   "Finnhub": "Company headlines"}.get(name, "Headlines"), st.get("status", "?"), st.get("detail", ""),
+            "", "Personal use only" if name == "Finnhub" else "Titles and links only", private=name == "Finnhub")
+    en = sc.load_cache(sc.ENERGY_FILE)
+    add("EIA", "Oil and gas prices and stocks", (en.get("status") or {}).get("status", "not fetched"), (en.get("status") or {}).get("detail", ""),
+        "", "Public domain; the key is scrubbed from errors")
+    add("FINRA short volume", "Daily off-exchange short volume", "ok" if sc.load_cache(sc.SHORTS_FILE).get("days") else "not fetched", "",
+        f"{len(sc.load_cache(sc.SHORTS_FILE).get('days', {}))} days", "Personal use only", private=True)
+    add("FINRA short interest", "Shares sold short, twice a month", "ok" if sc.load_cache(sc.SHORT_INTEREST_FILE).get("dates") else "not fetched", "",
+        f"{len(sc.load_cache(sc.SHORT_INTEREST_FILE).get('dates', {}))} settlement dates", "Personal use only", private=True)
+    px = sc.load_cache(sc.PRICES_FILE)
+    add("Tiingo prices", "Five years of daily prices, volume, dividends, splits", (px.get("tiingo_status") or {}).get("status", "not fetched"),
+        (px.get("tiingo_status") or {}).get("detail", ""), f"{len(px.get('closes', {}))} tickers", "Internal Use Only", private=True)
+    add("Finnhub quotes", "Each day's close after the market ends", (px.get("status") or {}).get("status", "not fetched"),
+        (px.get("status") or {}).get("detail", ""), "", "Personal use only", private=True)
+    add("FRED", "Economy numbers on Big picture", "live", "Fetched fresh by --serve each time the page is viewed", "never saved",
+        "Shown with FRED's notice; numbers are never saved", private=True)
+    return rows
+
+
+def check_rows(log_rows, keep=60):
+    """The Daily note: each check day's newly seen findings (the findings log), newest day first."""
+    by_day = {}
+    for r in log_rows or []:
+        if r.get("type") == "finding" and r.get("why_logged") == findings_log.NEW:
+            by_day.setdefault(r["first_seen"], []).append({
+                "t": r["ticker"], "rule": r["rule"], "title": findings_view.RULE_TITLES.get(r["rule"], r["rule"]),
+                "s": r.get("strength"), "d": str(r.get("date") or r["first_seen"])[:10], "text": r.get("sentence", ""),
+                "link": r.get("link", ""), "why": ""})
+        elif r.get("type") == "check":
+            by_day.setdefault(r["date"], [])
+    return [{"day": d, "new": by_day[d]} for d in sorted(by_day, reverse=True)[:keep]]
+
+
 def refresh_tag(seconds):
     """How often the open page reloads to pick up new data. The page's script does the reloading, so it can wait
     while you're using a pop-out window or have a document loaded; the <noscript> tag is the fallback."""
@@ -477,7 +536,7 @@ def write_dashboard(filings, companies, updating=False, public=False):
         # the findings log stays off the public copy (it holds FINRA-based findings too)
         big_html = big_picture.render(found, fstats, filings, sector_of, list(SECTORS),
                                       None if public else findings_log.read_log(sc.FINDINGS_LOG_FILE),
-                                      energy_html, headlines_html, paper_html)
+                                      energy_html, headlines_html, "")   # paper predictions: the League page
     except Exception as ex:
         print(f"Couldn't draw the Big picture: {ex}")
         big_html = f'<div class="sec-h" id="bigPicture"><h2>Big picture</h2><p class="muted">Couldn\'t draw it: {e(str(ex))}</p></div>'
@@ -486,14 +545,6 @@ def write_dashboard(filings, companies, updating=False, public=False):
             found, fstats, companies, sector_of, {} if public else sc.load_cache(sc.PRICES_FILE), public,
             headlines=sc.load_cache(sc.HEADLINES_FILE),
             paper=None if public else sc.predictions.read_log(sc.PREDICTIONS_LOG_FILE)))
-        try:   # the chart pane's data: SEC filings only, plus the SEC insider data sets for older trades
-            ins_all = sc.insider_history.with_history(filings, sc.load_cache(sc.INSIDER_HISTORY_FILE))
-        except Exception as ex:
-            print(f"Couldn't add the SEC insider data sets to the terminal's markers: {ex}")
-            ins_all = filings
-        ws_html += terminal_view.render(public, terminal_view.payload(
-            companies, filings, sector_of, ins_all, found=found, rarity=(fstats or {}).get("rarity"), news=sc.load_cache(sc.NEWS_FILE),
-            log_rows=None if public else findings_log.read_log(sc.FINDINGS_LOG_FILE), public=public))   # the Pixel terminal's chart and dock (dashboard/terminal.py); no findings log on the public copy
     except Exception as ex:
         print(f"Couldn't draw the Workspace: {ex}")
         ws_html = f'<div class="sec-h" id="workspace"><h2>Workspace</h2><p class="muted">Couldn\'t draw it: {e(str(ex))}</p></div>'
@@ -566,44 +617,65 @@ def write_dashboard(filings, companies, updating=False, public=False):
     top_strength = lambda x: max([findings.STRENGTH_RANK[n["strength"]] for n in x["findings"]] or [0])
     rank = lambda x: (not x["new"], -top_strength(x), 0 if x.get("sec") and x["form"] != "8-K" else 1 if x.get("sec") else 2 if x["kind"] == "fin" else 3)
     stage = sorted(stage, key=rank)[:12]
-    page = (TEMPLATE
-            .replace("__REFRESH__", refresh_tag(20) if updating else refresh_tag(CHECK_EVERY_MINUTES * 60) if looping else "")
-            .replace("__FAVICON__", FAVICON)
-            .replace("__TITLE__", f"Crawler ({new_count} new)" if new_count else "Crawler")
-            .replace("__UPDATED__", '<b class="upd">Showing your saved data · checking the SEC for new filings, this page updates itself when done</b>' if updating
-                     else "Updated " + e(time.strftime("%b %d, %I:%M %p")) + (f", refreshes every {CHECK_EVERY_MINUTES} min" if looping else ""))
-            .replace("__HEADLINE__", e(headline))
-            .replace("__NHIGH__", str(sum(1 for x in found if x["strength"] == "high")))
-            .replace("__NCOS__", str(len(tickers)))
-            .replace("__NFILINGS__", str(len(rows)))
-            .replace("__NNEW__", str(new_count))
-            .replace("__CARDS__", "".join(cards))
-            .replace("__CHIPS__", chips)
-            .replace("__FORMCHIPS__", form_chips)
-            .replace("__STAGE__", json.dumps(stage).replace("</", "<\\/"))
-            .replace("__FINDINGS_CSS__", findings_view.CSS)
-            .replace("__PANELS_CSS__", tape_view.CSS + big_picture.CSS + headlines_view.CSS + ("" if public else predictions_view.CSS) + compare_view.CSS + ("" if public else controls.CSS) + heatmap_view.CSS + coverage_view.CSS + command_bar.CSS + workspace_view.CSS)
-            .replace("__RUN_BTN__", "" if public else controls.BUTTON_HTML)    # the public page can't run anything
-            .replace("__RUN_PANEL__", "" if public else controls.PANEL_HTML)
-            .replace("__CMD_BTN__", command_bar.CMD_BTN)
-            .replace("__CMD_HTML__", command_bar.CMD_HTML)
-            .replace("__TAPE__", tape_html)
-            .replace("__SPIDER_COLORS__", themes.SPIDERS_JSON)   # the live crawl's colours (dashboard/themes.py)
-            .replace("__SPIDER_BAR__", themes.SPIDER_BAR)
-            .replace("__BIG_PICTURE__", big_html)
-            .replace("__WORKSPACE__", ws_html)
-            .replace("__COMPARE__", compare_html)
-            .replace("__COVERAGE__", coverage_html)
-            .replace("__SETTINGS_HEAD__", dashboard_settings.HEAD_JS)
-            .replace("__SETTINGS_BTN__", dashboard_settings.BUTTON_HTML)
-            .replace("__SETTINGS_CSS__", dashboard_settings.CSS)
-            .replace("__SETTINGS_JS__", dashboard_settings.JS)
-            .replace("__SETTINGS_PANEL__", dashboard_settings.PANEL_HTML.replace("__PAPER_TOGGLE__", "" if public else dashboard_settings.PAPER_TOGGLE))
-            .replace("__FINDINGS__", findings_html)
-            .replace("__FINDINGS_JS__", findings_view.JS.replace("__FDOCS__", json.dumps(fdocs).replace("</", "<\\/")) + tape_view.JS + headlines_view.JS + compare_view.JS + command_bar.JS + ("" if public else controls.JS + workspace_view.PAPER_JS) + workspace_view.JS)
-            .replace("__ROWS__", "".join(rows) or '<div class="empty">No filings yet.</div>'))
-    # last, so nothing inside the library is mistaken for a placeholder: the chart library (uPlot, MIT, dashboard/vendor/)
-    page = page.replace("__VENDOR__", workspace_view.vendor() + terminal_view.font_css(), 1)   # + the pixel font (OFL)
+    page = site.render({
+        "REFRESH": refresh_tag(20) if updating else refresh_tag(CHECK_EVERY_MINUTES * 60) if looping else "",
+        "FAVICON": FAVICON,
+        "TITLE": f"SEC Crawler ({new_count} new)" if new_count else "SEC Crawler",
+        "UPDATED": '<b class="upd">Checking the SEC for new filings; this page updates itself when done</b>' if updating
+                   else "Updated " + e(time.strftime("%b %d, %I:%M %p")) + (f", every {CHECK_EVERY_MINUTES} min" if looping else ""),
+        "SETTINGS_HEAD": dashboard_settings.HEAD_JS,
+        "CRAWLER_CSS": crawler_view.CSS,
+        "FINDINGS_CSS": findings_view.CSS,
+        "PANELS_CSS": tape_view.CSS + big_picture.CSS + headlines_view.CSS + ("" if public else predictions_view.CSS) + compare_view.CSS
+                      + ("" if public else controls.CSS) + heatmap_view.CSS + coverage_view.CSS + workspace_view.CSS,
+        "SETTINGS_CSS": dashboard_settings.CSS,
+        "RUN_BTN": "" if public else controls.BUTTON_HTML,    # the public page can't run anything
+        "SETTINGS_BTN": dashboard_settings.BUTTON_HTML,
+        "CHIPS": chips,
+        "WORKSPACE": ws_html,
+        "BIG_PICTURE": big_html,
+        "FINDINGS": findings_html,
+        "TAPE": tape_html,
+        "CRAWL": crawler_view.CRAWL_HTML.replace("__SPIDER_BAR__", themes.SPIDER_BAR),
+        "READ": crawler_view.READ_HTML,
+        "CARDS_BLOCK": crawler_view.CARDS_HTML.replace("__CARDS__", "".join(cards)),
+        "COMPARE": compare_html,
+        "FILINGS_BLOCK": crawler_view.FILINGS_HTML.replace("__FORMCHIPS__", form_chips).replace(
+            "__ROWS__", "".join(rows) or '<div class="empty">No filings yet.</div>'),
+        "COVERAGE": coverage_html,
+        "LEAGUE_BLOCK": "" if public else f'<div class="blk" data-blk="league"><div class="sec-h" id="leagueSec"><h2>Paper predictions</h2>'
+                                          f'<p>Logged before the result was known, scored against two plain guesses.</p></div>{paper_html}</div>',
+        "PRICES_LINK": "" if public else '<a href="#data/prices">Prices</a>',
+        "SIM_LINKS": "" if public else '<a href="#sim/paper">Paper account</a><a href="#sim/replay">Replay</a>',
+        "FOOT_SOURCES": "Data from SEC EDGAR and GDELT" if public else "Data from SEC EDGAR, FINRA, GDELT, EIA, Tiingo and Finnhub (personal use)",
+        "SETTINGS_PANEL": dashboard_settings.PANEL_HTML.replace("__PAPER_TOGGLE__", ""),
+        "RUN_PANEL": "" if public else controls.PANEL_HTML,
+        "CRAWLER_JS": crawler_view.JS.replace("__STAGE__", json.dumps(stage).replace("</", "<\\/"))
+                      .replace("__SPIDER_COLORS__", themes.SPIDERS_JSON)
+                      .replace("__FINDINGS_JS__", findings_view.JS.replace("__FDOCS__", json.dumps(fdocs).replace("</", "<\\/"))
+                               + tape_view.JS + headlines_view.JS + compare_view.JS
+                               + ("" if public else controls.JS + workspace_view.PAPER_JS) + workspace_view.JS),
+        "SETTINGS_JS": dashboard_settings.JS,
+        "SITE_DATA": "__SITE_DATA__",   # filled last, below, so nothing inside the data is mistaken for a placeholder
+    })
+    try:   # the new site's own pages: one JSON object (dashboard/site_data.py)
+        extra = {"sources": source_rows(public), "checks": [] if public else check_rows(findings_log.read_log(sc.FINDINGS_LOG_FILE))}
+        if not public:
+            prices = sc.load_cache(sc.PRICES_FILE)
+            study_file = sc.DATA / "event_study.json"
+            extra.update({"prices": prices, "price_coverage": sc.price_source.coverage(prices, tickers),
+                          "study": json.loads(study_file.read_text()) if study_file.exists() else None,
+                          "paper_folder": sc.DATA / "paper"})
+        outside = {**sc.outside_data(public)}
+        site_json = site_data.to_script(site_data.build(found, fstats, filings, companies, sector_of, list(SECTORS), outside, public, extra))
+    except Exception as ex:   # the old sections still show; the new pages say what's missing
+        print(f"Couldn't build the site's data: {ex}")
+        site_json = site_data.to_script({"public": public, "cos": [], "findings": [], "stories": {}, "sources": [], "checks": [],
+                                         "sectors": list(SECTORS), "kinds": {}, "error": str(ex)})
+    # last, so nothing inside the library or the data is mistaken for a placeholder: the chart library (uPlot, MIT,
+    # dashboard/vendor/) and the site's data
+    page = page.replace("__VENDOR__", workspace_view.vendor(), 1)
+    page = page.replace("__SITE_DATA__", site_json, 1)
     if public:
         page = page.replace("Data from SEC EDGAR, FINRA and GDELT.", 'Data from <a href="https://www.sec.gov/search-filings/edgar-application-programming-interfaces">SEC EDGAR</a> and '
                             'news counts from <a href="https://www.gdeltproject.org/">The GDELT Project</a>.')

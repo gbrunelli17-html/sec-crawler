@@ -35,6 +35,15 @@ class NewsFlagsTest(unittest.TestCase):
         self.assertEqual(nf.stories("X", {}, store, private=False), [])
         self.assertEqual(len(nf.stories("X", {}, store, private=True)), 1)
 
+    def test_a_finnhub_copy_of_a_gdelt_story_stays_private(self):
+        # the store merges copies across feeds: a GDELT story can carry a Finnhub copy (older copies have no feed, only the link)
+        store = {"items": {"k": {"title": "Acme news", "source": "Reuters", "link": "https://reuters.example/a", "published": "2026-12-05T10:00:00+00:00",
+                                 "feed": "gdelt", "tickers": ["X"],
+                                 "also": [{"source": "Yahoo", "link": "https://finnhub.io/api/news?id=1", "published": "2026-12-05T11:00:00+00:00"}]}}}
+        public = nf.stories("X", {}, store, private=False)
+        self.assertEqual(public[0]["links"], ["https://reuters.example/a"])
+        self.assertEqual(len(nf.stories("X", {}, store, private=True)[0]["links"]), 2)
+
     def test_8k_with_no_story_is_flagged_when_coverage_is_known(self):
         found = nf.eight_k_without_coverage([eight_k()], news([], DAYS), {}, SECTOR, make, today=date(2026, 12, 11))
         self.assertEqual([f["rule"] for f in found], ["8k_no_coverage"])

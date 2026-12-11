@@ -120,14 +120,10 @@ PANEL_HTML = f"""
   </section>
 
 __THEMES_SETTINGS__
-  <section class="set-grp"><h3>Tabs and layout</h3>
-    {seg("layout", "Layout", [("tabs", "Tabs"), ("page", "One long page"), ("terminal", "Pixel terminal")])}
-    {seg("startTab", "Open on", [("last", "Last tab"), ("ws", "Workspace"), ("big", "Big picture"), ("findings", "Findings"), ("filings", "Filings")])}
-    {toggle("tabCounts", "Show counts on the tabs", "They follow the sector filter.")}
+  <section class="set-grp"><h3>Page</h3>
     {seg("width", "Page width", [("normal", "Normal"), ("wide", "Wide"), ("full", "Full")])}
-    {toggle("motion", "Animations", "Off: nothing slides or fades (the live crawl still moves).")}
-    {toggle("crt", "CRT scanlines", "Pixel terminal only: thin lines over the screen, like an old monitor.")}
-    {toggle("sounds", "8-bit sounds", "Pixel terminal only: short beeps on clicks, Start and the results screen.")}
+    {toggle("motion", "Animations", "Off: nothing slides or fades, and the webs are drawn finished (the live crawl still moves).")}
+    <p class="set-hint">Dark or light: the button in the top bar, or press <kbd>T</kbd>.</p>
   </section>
 
   <section class="set-grp"><h3>Big picture</h3>
@@ -194,17 +190,18 @@ __THEMES_SETTINGS__
 
   <section class="set-grp" id="setKeys"><h3>Keyboard shortcuts</h3>
     <dl class="set-keys">
-      <dt><kbd>1</kbd>–<kbd>9</kbd></dt><dd>Open a tab (or jump to a section), in the order shown</dd>
-      <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Next or previous tab, when a tab has focus</dd>
-      <dt><kbd>R</kbd></dt><dd>Open the Run panel</dd>
-      <dt><kbd>T</kbd></dt><dd>Open Colors</dd>
+      <dt><kbd>1</kbd>–<kbd>5</kbd></dt><dd>Markets, Research, Data, Tools, Crawler</dd>
+      <dt><kbd>H</kbd></dt><dd>Home</dd>
+      <dt><kbd>R</kbd></dt><dd>Open the Run panel (with <code>--serve</code>)</dd>
+      <dt><kbd>T</kbd></dt><dd>Dark or light</dd>
       <dt><kbd>/</kbd></dt><dd>Search the filings</dd>
-      <dt><kbd>⌘K</kbd> or <kbd>Ctrl K</kbd></dt><dd>Jump to a company, section, sector or kind of finding</dd>
+      <dt><kbd>⌘K</kbd> or <kbd>Ctrl K</kbd></dt><dd>Jump to a page or a company</dd>
+      <dt><kbd>j</kbd> <kbd>k</kbd></dt><dd>On a company page: the next or previous company</dd>
       <dt><kbd>Space</kbd></dt><dd>Pause or play the live crawl (when nothing else has focus)</dd>
       <dt><kbd>,</kbd></dt><dd>Open settings</dd>
       <dt><kbd>?</kbd></dt><dd>Show these shortcuts</dd>
       <dt><kbd>Esc</kbd></dt><dd>Close a panel</dd>
-      <dt><kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd></dt><dd>In a pop-out window: bigger, smaller, normal text</dd>__TERM_KEYS__
+      <dt><kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd></dt><dd>In a pop-out window: bigger, smaller, normal text</dd>
     </dl>
   </section>
 
@@ -395,7 +392,7 @@ JS = r"""
   // ---- settings: apply the saved choices and keep them in step with the drawer ----
   const S = window.SETTINGS;
   const BLOCKS = { ws: "Workspace", big: "Big picture", findings: "Findings", tape: "Tape", crawl: "Live crawl", read: "Read a document", companies: "Companies", compare: "Compare", filings: "Filings", coverage: "Coverage" };
-  const ANCHOR = { ws: "#workspace", big: "#bigPicture", findings: "#findings", tape: "#tapeSec", crawl: "#stageWrap", read: "#readDoc", companies: "#companies", compare: "#compareSec", filings: "#filingsSec", coverage: "#coverageSec" };
+  const ANCHOR = { ws: "#workspace", big: "#bigPicture", findings: "#findings", tape: "#tapeSec", crawl: "#stageWrap", read: "#readDoc", companies: "#coCards", compare: "#compareSec", filings: "#filingsSec", coverage: "#coverageSec" };
   const saveSettings = () => { try { localStorage.setItem("crawler.settings", JSON.stringify(S)); } catch (e) {} };
   // tidy what was saved: only sections this page has, each once, and every section somewhere in the order;
   // and only pins for companies still on the watch list (the list in sec_crawler.py can change)
@@ -933,14 +930,9 @@ __TABS_JS__
 __TABS_START__
 """
 
-# the tabs (dashboard/tabs.py) share this file's names, so their code goes inside this file's CSS and JS
-from dashboard import tabs as _tabs   # noqa: E402
+# Big picture's script shares this file's names, so it goes inside this file's JS. The old layouts (tabs, one long
+# page, Pixel terminal) and the 32 colour themes were replaced by the new site (dashboard/site.py, decision 4)
 from dashboard import big_picture as _big   # noqa: E402
-from dashboard import themes as _themes   # noqa: E402
-from dashboard import terminal as _terminal   # noqa: E402
-HEAD_JS = HEAD_JS.replace("__THEMES_HEAD__", _themes.HEAD_JS)
-PANEL_HTML = PANEL_HTML.replace("__THEMES_SETTINGS__", _themes.SETTINGS_HTML).replace("__TERM_KEYS__", _terminal.key_help()) + _themes.POP_HTML
-BUTTON_HTML = _themes.BUTTON_HTML + " " + BUTTON_HTML   # the Colors button sits just before Settings
-CSS = CSS + _themes.CSS
-CSS = CSS + _tabs.CSS + _terminal.CSS
-JS = JS.replace("__TABS_JS__", _tabs.JS + _big.JS + _themes.JS + _terminal.JS).replace("__TABS_START__", _tabs.START_JS)
+HEAD_JS = HEAD_JS.replace("__THEMES_HEAD__", "")
+PANEL_HTML = PANEL_HTML.replace("__THEMES_SETTINGS__", "")
+JS = JS.replace("__TABS_JS__", "  const tabCounts = () => {};   // the old tab counts; the new top bar has none\n" + _big.JS).replace("__TABS_START__", "")

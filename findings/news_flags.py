@@ -47,8 +47,10 @@ def headlines_for(ticker, news, store, private):
             continue
         out.append({"title": i["title"], "outlet": i.get("source", ""), "link": i["link"], "when": i["published"], "feed": i.get("feed", "")})
         for c in i.get("also", []):   # copies the store already merged keep their outlet
+            if hl.is_finnhub(c) and not private:   # a Finnhub copy of a GDELT or Fed story: private page only
+                continue
             out.append({"title": i["title"], "outlet": c.get("source", ""), "link": c["link"], "when": c.get("published", i["published"]),
-                        "feed": i.get("feed", "")})
+                        "feed": "finnhub" if hl.is_finnhub(c) else i.get("feed", "")})
     return sorted(out, key=lambda h: h["when"])
 
 

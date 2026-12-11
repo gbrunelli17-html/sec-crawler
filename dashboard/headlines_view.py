@@ -17,6 +17,7 @@ import re
 from datetime import date, datetime, timedelta, timezone
 
 from dashboard.view import HL, OTHER, mark, scale, svg, text
+from sources import headlines   # is_finnhub: Finnhub copies stay off the public copy
 
 e = html.escape
 SHOW = 60          # newest headlines put on the page from EACH source (Finnhub alone sends ~1,000 a day)
@@ -156,7 +157,7 @@ def public_safe(h):
     """The public copy's version of a headline: no Finnhub items, copies or company tags. None = leave it out."""
     if h.get("feed") == "finnhub" or "finnhub" in h.get("link", "").lower():
         return None
-    return {**h, "tickers": [], "also": [a for a in h.get("also", []) if "finnhub" not in a.get("link", "").lower()]}
+    return {**h, "tickers": [], "also": [a for a in h.get("also", []) if not headlines.is_finnhub(a)]}
 
 
 def pick(store, public=False, now=None):

@@ -20,12 +20,13 @@ from dashboard import view as findings_view
 import sec_crawler
 
 SOURCE = (ROOT / "sec_crawler.py").read_text() + (ROOT / "page.py").read_text()   # the page is built in page.py
-from dashboard import tape, command_bar
-SCRIPTS = {"page template": sec_crawler.TEMPLATE, "findings": findings_view.JS, "settings": ds.JS,
-           "insider tape": tape.JS, "command bar": command_bar.JS}
+from dashboard import tape, crawler, site
+SITE_JS = (ROOT / "dashboard" / "static" / "site.js").read_text()
+SCRIPTS = {"crawler": crawler.JS, "findings": findings_view.JS, "settings": ds.JS, "insider tape": tape.JS, "site": SITE_JS}
 # every bit of HTML the page can contain, as written in the code (scripts make some elements too)
-ALL_HTML = (ds.PANEL_HTML + ds.BUTTON_HTML + (ROOT / "dashboard" / "view.py").read_text() + "".join(SCRIPTS.values())
-            + (ROOT / "dashboard" / "tape.py").read_text() + command_bar.CMD_HTML + command_bar.CMD_BTN)
+ALL_HTML = (site.TEMPLATE + crawler.CRAWL_HTML + crawler.READ_HTML + crawler.CARDS_HTML + crawler.FILINGS_HTML
+            + ds.PANEL_HTML + ds.BUTTON_HTML + (ROOT / "dashboard" / "view.py").read_text() + "".join(SCRIPTS.values())
+            + (ROOT / "dashboard" / "tape.py").read_text() + (ROOT / "dashboard" / "site_data.py").read_text())
 
 
 def setting_names():
@@ -37,9 +38,21 @@ def setting_names():
 
 class TemplateTests(unittest.TestCase):
     def test_every_placeholder_is_filled(self):
-        for name in set(re.findall(r"__([A-Z_]+)__", sec_crawler.TEMPLATE)):
+        """site.render fills each name it's handed; page.py must hand it every one the page has."""
+        handed = set(re.findall(r'^\s*"([A-Z_]+)":', SOURCE, re.M)) | {"DESIGN_CSS", "DESIGN_JS", "LEGACY_TOKENS", "SITE_CSS", "SITE_JS"}
+        for name in set(re.findall(r"__([A-Z_]+)__", site.TEMPLATE)) - {"VENDOR"}:
             with self.subTest(placeholder=name):
-                self.assertIn(f'.replace("__{name}__"', SOURCE)
+                self.assertIn(name, handed)
+        for name in set(re.findall(r"__([A-Z_]+)__", crawler.JS + crawler.CRAWL_HTML + crawler.CARDS_HTML + crawler.FILINGS_HTML)):
+            with self.subTest(crawler_placeholder=name):
+                self.assertIn(f'"__{name}__"', SOURCE)
+
+    def test_site_keys_dont_clash(self):
+        """The site's own keys (1-5, h, t, j, k) are taken first; none may be a key another part already uses."""
+        keys = re.search(r"const KEYS = \{(.*?)\};", SITE_JS).group(1)
+        own = set(re.findall(r'"?(\w)"?:', keys)) | {"t", "j", "k"}
+        others = set(re.findall(r'e\.key === "(\w)"', ds.JS + tape.JS + findings_view.JS))
+        self.assertFalse(own & others - {"j", "k"}, own & others)
 
     def test_every_looked_up_id_exists(self):
         ids_on_page = set(re.findall(r'\bid="([\w-]+)"', ALL_HTML))
@@ -66,12 +79,10 @@ class TemplateTests(unittest.TestCase):
 class ScriptParsesTests(unittest.TestCase):
     def test_page_script_parses(self):
         """Put the page's main script together the way write_dashboard does, then ask Node if it parses."""
-        script = sec_crawler.TEMPLATE.split("<script>\n", 1)[1].split("</script>", 1)[0]
-        script = (script.replace("__STAGE__", "[]")
-                        .replace("__FINDINGS_JS__", findings_view.JS.replace("__FDOCS__", "{}") + tape.JS + command_bar.JS)
-                        .replace("__SETTINGS_JS__", ds.JS))
+        script = (crawler.JS.replace("__STAGE__", "[]").replace("__SPIDER_COLORS__", "{}")
+                            .replace("__FINDINGS_JS__", findings_view.JS.replace("__FDOCS__", "{}") + tape.JS))
         head = ds.HEAD_JS.split("<script>", 1)[1].split("</script>", 1)[0]
-        for name, code in {"main script": script, "head script": head}.items():
+        for name, code in {"crawler script": script, "settings script": ds.JS, "head script": head, "site script": SITE_JS}.items():
             with self.subTest(script=name), tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as fh:
                 fh.write(code)
             out = subprocess.run(["node", "--check", fh.name], capture_output=True, text=True)
