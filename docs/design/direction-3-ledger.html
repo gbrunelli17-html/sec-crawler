@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Direction 3: Evidence ledger (sample data)</title>
+<style>
+/* Direction 3, "evidence ledger": the page is a record. Every entry hangs off a timeline spine at the moment it
+   became public, and every number carries where it came from. The spine is the one bold thing; everything else is
+   quiet. Accent: violet, for the spine and the "public at" stamps. */
+:root {
+  --ui: "Avenir Next", "Segoe UI", "Helvetica Neue", sans-serif;
+  --mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px;
+  --radius: 6px;
+}
+html[data-mode=dark] {
+  --bg: #18161e; --panel: #201d28; --rule: #35303f; --text: #ece9f1; --muted: #aaa4b7; --accent: #a585f0;
+  --accent-soft: #a585f01f; --up: #2bb3a3; --down: #f0703c; --up-text: #3cc2b1; --down-text: #f4865a; --spy: #8d879a; --hair: #6c6679;
+  --shadow: 0 1px 0 #ffffff08 inset;
+}
+html[data-mode=light] {
+  --bg: #f7f6f9; --panel: #ffffff; --rule: #e2dee9; --text: #1d1a24; --muted: #5b556a; --accent: #6b45d8;
+  --accent-soft: #6b45d814; --up: #00897a; --down: #c2501f; --up-text: #007366; --down-text: #ba400e; --spy: #8e889b; --hair: #a39db0;
+  --shadow: 0 1px 2px #1d1a2410;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 var(--ui); -webkit-font-smoothing: antialiased; }
+.num, td.n, .stat b, time { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: .9em; }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.up { color: var(--up-text); } .down { color: var(--down-text); } .flat { color: var(--muted); }
+.stamp { position: fixed; right: 14px; bottom: 14px; z-index: 9; font: 600 13px/1 var(--ui); padding: 8px 12px; border-radius: 999px;
+  border: 1.5px dashed var(--accent); color: var(--accent); background: var(--bg); }
+
+.shell { display: grid; grid-template-columns: 200px minmax(0, 1fr); min-height: 100vh; }
+nav.side { padding: var(--s5) var(--s4); position: sticky; top: 0; height: 100vh; border-right: 1px solid var(--rule); }
+.brand { font-weight: 600; margin: 0 0 var(--s5); display: flex; gap: 8px; align-items: center; }
+.brand::before { content: ""; width: 3px; height: 18px; background: var(--accent); border-radius: 2px; }
+.side ul { list-style: none; margin: 0; padding: 0; }
+.side a, .side span { display: block; padding: 6px 10px; border-radius: var(--radius); color: var(--muted); text-decoration: none; }
+.side span { opacity: .55; }
+.side a[aria-current=page] { color: var(--text); background: var(--accent-soft); }
+.side button { margin-top: var(--s5); font: inherit; color: var(--muted); background: none; border: 1px solid var(--rule); border-radius: var(--radius); padding: 5px 10px; cursor: pointer; }
+
+main { padding: var(--s6) var(--s6) var(--s7); max-width: 1240px; }
+h1 { font-size: 30px; font-weight: 600; line-height: 1.2; margin: 0 0 var(--s2); letter-spacing: -.01em; }
+h1 .num { font-weight: 400; color: var(--muted); font-size: 17px; margin-left: 8px; }
+h2 { font-size: 17px; font-weight: 600; margin: var(--s6) 0 var(--s3); }
+.sub { color: var(--muted); margin: 0 0 var(--s5); max-width: 70ch; }
+.cols { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr); gap: var(--s6); align-items: start; }
+.box { background: var(--panel); border: 1px solid var(--rule); border-radius: var(--radius); padding: var(--s4); box-shadow: var(--shadow); }
+.box + .box { margin-top: var(--s4); }
+.box h2 { margin-top: 0; }
+
+/* provenance: a number and, under it, where it came from */
+.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--s4) var(--s5); }
+.stat { color: var(--muted); font-size: 13.5px; }
+.stat b { display: block; color: var(--text); font-size: 21px; font-weight: 400; }
+.stat b.up { color: var(--up-text); } .stat b.down { color: var(--down-text); }
+.src { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+/* the spine */
+.spine { list-style: none; margin: 0; padding: 0; position: relative; }
+.spine::before { content: ""; position: absolute; left: 132px; top: 4px; bottom: 4px; width: 2px; background: var(--accent); opacity: .55; border-radius: 2px; }
+.spine > li { display: grid; grid-template-columns: 120px 26px minmax(0, 1fr); column-gap: 0; padding: 0 0 var(--s4); }
+.spine time { color: var(--muted); text-align: right; padding-right: var(--s3); font-size: 12.5px; line-height: 1.5; padding-top: 3px; }
+.spine .dot { justify-self: center; margin-top: 7px; width: 12px; height: 12px; border-radius: 50%; background: var(--bg); border: 2px solid var(--accent); }
+.spine .k-buy .dot { border-radius: 0; border: 0; width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent; border-bottom: 12px solid var(--up); background: none; }
+.spine .k-sell .dot { border-radius: 0; border: 0; width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent; border-top: 12px solid var(--down); background: none; }
+.spine .k-filing .dot { border-radius: 2px; border-color: var(--muted); }
+.spine .k-finding .dot { transform: rotate(45deg); border-radius: 2px; background: var(--accent); }
+.spine .body { min-width: 0; }
+.spine .line1 { display: flex; gap: var(--s2); align-items: baseline; flex-wrap: wrap; }
+.spine .who { font-weight: 600; }
+.spine p { margin: 2px 0 0; color: var(--text); }
+.chain { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; font-size: 12.5px; }
+.chain span { border: 1px solid var(--rule); border-radius: 999px; padding: 1px 9px; color: var(--muted); }
+.chain span.fill { border-color: var(--accent); color: var(--accent); }
+
+/* strength: a tag whose fill grows with strength, word always written */
+.str { font-size: 12.5px; font-weight: 600; border-radius: 4px; padding: 0 7px; border: 1.5px solid var(--muted); color: var(--muted); white-space: nowrap; }
+.str[data-s=medium] { border-color: var(--text); color: var(--text); }
+.str[data-s=high] { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+
+.sim { font-size: 12.5px; font-weight: 600; border-radius: 999px; padding: 1px 10px; background: var(--accent-soft); color: var(--accent); vertical-align: middle; }
+.sim.bt { background: none; border: 1.5px dashed var(--muted); color: var(--muted); }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th { text-align: left; color: var(--muted); font-weight: 500; font-size: 13px; padding: 6px 10px 6px 0; border-bottom: 1px solid var(--rule); }
+th.n, td.n { text-align: right; }
+td { padding: 8px 10px 8px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+
+.chart-host { position: relative; }
+.chart .grid { stroke: var(--rule); } .chart .axis { fill: var(--muted); font: 11.5px var(--mono); }
+.chart .line { fill: none; stroke-width: 2; } .chart .endlab { fill: var(--text); font: 600 12.5px var(--ui); }
+.price, .paper { stroke: var(--text); } .spy { stroke: var(--spy); } .bt { stroke: var(--muted); }
+.chart .hair { stroke: var(--hair); }
+.ev-buy path { fill: var(--up); } .ev-sell path { fill: var(--down); } .ev-filing path { fill: none; stroke: var(--muted); stroke-width: 1.5; }
+.ev-news circle { fill: none; stroke: var(--text); stroke-width: 1.5; } .ev-finding path { fill: var(--accent); }
+.tip { position: absolute; z-index: 2; width: 220px; background: var(--panel); border: 1px solid var(--rule); border-radius: var(--radius); padding: 8px 10px; font-size: 13px; pointer-events: none; box-shadow: 0 8px 24px #0000002e; }
+.tip .key { display: inline-block; width: 10px; height: 2px; vertical-align: middle; margin-right: 6px; background: var(--text); }
+.tip .key.spy { background: var(--spy); } .tip .num { float: right; }
+.tip-ev { margin-top: 4px; color: var(--muted); } .tip-sample { margin-top: 6px; color: var(--accent); font-size: 12px; }
+.legend { display: flex; gap: var(--s4); flex-wrap: wrap; color: var(--muted); font-size: 13px; margin-bottom: var(--s2); }
+.legend svg { vertical-align: -2px; margin-right: 5px; }
+
+@media (max-width: 1000px) { .cols { grid-template-columns: 1fr; } }
+@media (max-width: 760px) {
+  .shell { grid-template-columns: minmax(0, 1fr); }
+  nav.side { position: static; height: auto; padding: var(--s3); border-right: 0; border-bottom: 1px solid var(--rule); }
+  .side ul { display: flex; overflow-x: auto; } .side a, .side span { white-space: nowrap; } .side button { margin-top: var(--s2); }
+  .brand { margin-bottom: var(--s2); }
+  main { padding: var(--s4) var(--s3) var(--s7); }
+  .spine::before { left: 11px; } .spine > li { grid-template-columns: 24px minmax(0, 1fr); }
+  .spine time { grid-column: 2; text-align: left; padding: 0; order: -1; } .spine .dot { grid-row: 1 / span 2; grid-column: 1; }
+}
+</style>
+</head>
+<body>
+<div class="stamp" role="note">Sample data: made-up companies and numbers</div>
+<div class="shell">
+  <nav class="side" aria-label="Sections">
+    <p class="brand">SEC Crawler</p>
+    <ul>
+      <li><a href="#overview" data-nav="overview">Overview</a></li>
+      <li><span>Findings</span></li><li><span>News</span></li><li><span>Insiders</span></li>
+      <li><a href="#company" data-nav="company">Companies</a></li>
+      <li><span>Compare</span></li><li><span>Research</span></li>
+      <li><a href="#paper" data-nav="paper">Paper</a></li>
+      <li><span>Crawler</span></li><li><span>Data</span></li>
+    </ul>
+    <button type="button" data-toggle-mode><span data-mode-label>Light mode</span></button>
+  </nav>
+  <main>
+  <!-- OVERVIEW -->
+  <section class="screen" id="scr-overview" aria-label="Overview">
+    <h1>Today's record</h1>
+    <p class="sub">Everything the morning check recorded, in the order it became public. 37 new filings, 4 new findings.</p>
+    <div class="cols">
+      <div class="box"><h2>Since yesterday</h2><ol class="spine" id="ovSpine"></ol></div>
+      <div>
+        <div class="box"><h2>Market</h2><div class="stats">
+          <div class="stat">SPY, yesterday<b class="up">+0.42%</b><span class="src">Tiingo close, Dec 10</span></div>
+          <div class="stat">10-year Treasury<b>4.18%</b><span class="src">FRED, live, never saved</span></div>
+          <div class="stat">Unemployment<b>4.3%</b><span class="src">FRED, November</span></div></div></div>
+        <div class="box"><h2>Paper portfolio <span class="sim">simulated</span></h2><div class="stats" id="ovPaper"></div>
+          <div class="chart-host" id="ovEq" style="margin-top:12px"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- COMPANY -->
+  <section class="screen" id="scr-company" aria-label="Company" hidden>
+    <h1>Corvo Semiconductor <span class="num">CRVO</span></h1>
+    <p class="sub">Chips. Last close <span class="num" id="coLast"></span> <span class="num up">+1.84%</span>. 4 findings in the past year.</p>
+    <div class="box">
+      <div class="legend">
+        <span><svg width="12" height="12"><path d="M6 1L11 11H1Z" fill="var(--up)"/></svg>Insider buy</span>
+        <span><svg width="12" height="12"><path d="M6 11L11 1H1Z" fill="var(--down)"/></svg>Insider sale</span>
+        <span><svg width="12" height="12"><rect x="1.5" y="1.5" width="9" height="9" fill="none" stroke="var(--muted)" stroke-width="1.5"/></svg>Filing</span>
+        <span><svg width="12" height="12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="var(--text)" stroke-width="1.5"/></svg>News</span>
+        <span><svg width="14" height="14"><path d="M7 1L13 7L7 13L1 7Z" fill="var(--accent)"/></svg>Finding</span></div>
+      <div class="chart-host" id="coChart"></div>
+      <div class="stats" style="margin-top:16px">
+        <div class="stat">Volatility, 90 days<b>31.4%</b><span class="src">saved closes</span></div>
+        <div class="stat">Beta vs SPY<b>1.42</b><span class="src">250 shared days</span></div>
+        <div class="stat">Worst drop from a high<b class="down">−18.7%</b><span class="src">Apr 17 to May 30</span></div>
+        <div class="stat">Sharpe, 1 year<b>0.88</b><span class="src">T-bill 3.9%, Dec 10</span></div>
+        <div class="stat">Correlation with Chips<b>0.61</b><span class="src">median of 7 pairs</span></div></div>
+    </div>
+    <h2>Record</h2>
+    <p class="sub">Each entry sits at the time it became public. A simulated trade can only fill at the open after that.</p>
+    <ol class="spine" id="coSpine"></ol>
+  </section>
+
+  <!-- PAPER -->
+  <section class="screen" id="scr-paper" aria-label="Paper" hidden>
+    <h1>Paper portfolio <span class="sim">simulated</span></h1>
+    <p class="sub">Fake money, $100,000 at the start. Strategy v1, written and frozen Dec 11, turns findings into simulated positions with 5 basis points of slippage a side. A test of the findings, not advice.</p>
+    <div class="cols">
+      <div class="box"><h2>Equity vs SPY <span class="sim">simulated</span></h2><div class="chart-host" id="ppChart"></div></div>
+      <div class="box"><h2>Numbers</h2><div class="stats" id="ppStats"></div></div>
+    </div>
+    <h2>Simulated positions</h2>
+    <div class="box"><table id="ppPos"></table></div>
+    <h2>Trade log</h2>
+    <ol class="spine" id="ppLog"></ol>
+    <h2>Backtest <span class="sim bt">simulated, past data</span></h2>
+    <div class="box"><p class="sub" style="margin-bottom:8px">The same rules and timing over 2023 to 2025, on findings replayed with only what was public each day. Separate from the live record above.</p>
+      <div class="chart-host" id="btChart"></div></div>
+  </section>
+  </main>
+</div>
+<script>
+// ---- SAMPLE DATA ONLY: made-up companies and numbers for a design mockup. Nothing here is real. ----
+const SAMPLE = (() => {
+  // a small seeded random-number maker, so every reload draws the same sample lines
+  let s = 20261211;
+  const rnd = () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
+  // weekdays only, from a start date
+  const days = (from, n) => { const out = []; const d = new Date(from + "T12:00:00Z");
+    while (out.length < n) { const w = d.getUTCDay(); if (w && w < 6) out.push(d.toISOString().slice(0, 10)); d.setUTCDate(d.getUTCDate() + 1); }
+    return out; };
+  const walk = (n, start, drift, vol, shocks = {}) => { const v = [start];
+    for (let i = 1; i < n; i++) v.push(v[i - 1] * (1 + drift + vol * gauss() + (shocks[i] || 0))); return v; };
+
+  const dates = days("2025-12-01", 260);
+  const price = walk(260, 84.2, 0.0007, 0.019, { 96: -0.045, 153: 0.03, 171: 0.052 });
+  const spyPx = walk(260, 590, 0.0004, 0.009);
+  const events = [
+    { i: 38, kind: "filing", label: "10-Q accepted 16:31 ET" },
+    { i: 96, kind: "sell", label: "CFO sold 40,000 sh at $79.10 (planned, 10b5-1)" },
+    { i: 104, kind: "filing", label: "Form 144: Director plans to sell 25,000 sh" },
+    { i: 148, kind: "news", label: "News spike: 41 headlines vs 6 a day normally" },
+    { i: 152, kind: "buy", label: "Director bought 12,000 sh at $88.40" },
+    { i: 158, kind: "buy", label: "CEO bought 9,500 sh at $90.05" },
+    { i: 163, kind: "buy", label: "Director bought 6,000 sh at $91.20" },
+    { i: 163, kind: "finding", label: "Insider cluster (high): 3 insiders bought within 3 weeks" },
+    { i: 171, kind: "filing", label: "8-K item 2.02 (results) accepted 16:05 ET" },
+    { i: 171, kind: "news", label: "14 headlines on results day" },
+    { i: 201, kind: "filing", label: "10-Q accepted 17:12 ET" },
+    { i: 202, kind: "finding", label: "Inventory vs revenue (medium)" },
+  ];
+
+  const companies = [
+    ["CRVO", "Corvo Semiconductor", "Chips", +1.84, 4, "high"],
+    ["HLDN", "Halden Rail", "Industrials", -0.62, 3, "high"],
+    ["ONDN", "Ondine Pharma", "Health", -2.31, 3, "medium"],
+    ["BRWT", "Brightwater Bank", "Banks", +0.41, 2, "medium"],
+    ["KSTR", "Kestrel Air", "Industrials", +0.07, 2, "medium"],
+    ["MRSL", "Marisol Foods", "Consumer", -0.18, 1, "low"],
+    ["TLLS", "Tallis Energy", "Energy", +1.12, 1, "low"],
+    ["ARBR", "Arbor Retail", "Consumer", -0.95, 0, null],
+  ].map(([t, name, sector, chg, n, top]) => ({ t, name, sector, chg, n, top }));
+
+  const findings = [
+    { t: "CRVO", s: "high", rule: "Insider cluster", date: "2026-08-14", pub: "Aug 14, 16:48 ET", fill: "Aug 15, 09:30 ET",
+      text: "3 different CRVO insiders bought shares on the open market within 3 weeks, $2.1M in total.",
+      nums: [["Insiders", "3"], ["Total value", "$2.1M"], ["Days first to last", "15"]], src: "Form 4, 0001234567-26-000412" },
+    { t: "HLDN", s: "high", rule: "Large sale", date: "2026-12-09", pub: "Dec 10, 17:02 ET", fill: "Dec 11, 09:30 ET",
+      text: "A Halden Rail director sold $31.2M of stock, 64x the median of the company's 18 earlier insider sales.",
+      nums: [["Sale value", "$31.2M"], ["Times the median", "64x"]], src: "Form 4, 0007654321-26-000088" },
+    { t: "ONDN", s: "medium", rule: "Receivables vs revenue", date: "2026-09-30", pub: "Nov 4, 16:15 ET", fill: "Nov 5, 09:30 ET",
+      text: "Ondine Pharma's receivables grew 41.0% in a year while quarterly revenue grew 3.2%.",
+      nums: [["Receivables growth", "+41.0%"], ["Revenue growth", "+3.2%"]], src: "10-Q, 0001112223-26-000031" },
+    { t: "CRVO", s: "medium", rule: "Inventory vs revenue", date: "2026-09-27", pub: "Oct 22, 17:12 ET", fill: "Oct 23, 09:30 ET",
+      text: "Corvo's inventory grew 38.4% in the year to Sep 27, while quarterly revenue grew 6.1%.",
+      nums: [["Inventory growth", "+38.4%"], ["Revenue growth", "+6.1%"]], src: "10-Q, 0001234567-26-000377" },
+    { t: "BRWT", s: "low", rule: "Risk factor changes", date: "2026-12-08", pub: "Dec 8, 16:40 ET", fill: "Dec 9, 09:30 ET",
+      text: "31% of the sentences in Brightwater Bank's risk factors are new since its last 10-Q.",
+      nums: [["New sentences", "88"], ["Dropped", "12"]], src: "10-Q, 0009998887-26-000154" },
+  ];
+
+  // paper portfolio (simulated, sample): 120 trading days of equity and SPY, both indexed from the same start
+  const pDates = dates.slice(140);
+  const eq = walk(120, 100000, 0.0005, 0.007, { 12: 0.012, 60: -0.02 });
+  const spyEq = pDates.map((_, i) => 100000 * spyPx[140 + i] / spyPx[140]);
+  // backtest (simulated, past data): 3 years, its own dates
+  const bDates = days("2023-01-03", 750);
+  const bt = walk(750, 100000, 0.0003, 0.008);
+  const btSpy = walk(750, 100000, 0.00035, 0.009);
+
+  const positions = [
+    { t: "CRVO", sh: 236, fill: 91.62, last: 0, why: "Insider cluster (high), public Aug 14 16:48 ET", day: "Aug 15" },
+    { t: "KSTR", sh: 410, fill: 48.31, last: 51.07, why: "Insider cluster (medium), public Oct 2 16:20 ET", day: "Oct 3" },
+    { t: "BRWT", sh: 180, fill: 102.90, last: 99.34, why: "First open-market buy (medium), public Nov 6 18:05 ET", day: "Nov 7" },
+  ];
+  positions[0].last = +price[259].toFixed(2);
+  const trades = [
+    { day: "Dec 3, 09:30", t: "TLLS", side: "Close", sh: 300, px: 62.18, cost: 9.33, why: "Held 20 trading days (exit rule 2)", pl: +412.4 },
+    { day: "Nov 7, 09:30", t: "BRWT", side: "Open", sh: 180, px: 102.90, cost: 9.26, why: "First open-market buy by the CFO (medium). Public Nov 6 18:05 ET, so the earliest fill is Nov 7's open.", pl: null },
+    { day: "Oct 31, 09:30", t: "ONDN", side: "Close", sh: 220, px: 70.02, cost: 7.70, why: "Stop: 8% below the fill (exit rule 3)", pl: -1388.6 },
+    { day: "Oct 3, 09:30", t: "KSTR", side: "Open", sh: 410, px: 48.31, cost: 9.90, why: "Insider cluster (medium). Public Oct 2 16:20 ET.", pl: null },
+  ];
+  return { dates, price, spyPx, events, companies, findings, pDates, eq, spyEq, bDates, bt, btSpy, positions, trades };
+})();
+
+// ---- formatting: a sign on every change, a real minus, tabular digits come from CSS ----
+const fmt = {
+  usd: (v, d = 2) => "$" + v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }),
+  signed: (v, d = 2, unit = "%") => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(d) + unit,
+  signedUsd: v => (v > 0 ? "+" : v < 0 ? "−" : "") + "$" + Math.abs(v).toLocaleString("en-US", { maximumFractionDigits: 0 }),
+  day: iso => new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }),
+};
+const dirClass = v => v > 0 ? "up" : v < 0 ? "down" : "flat";
+
+// ---- one small SVG line chart with an optional event lane and a hover readout ----
+// opts: { dates, series: [{ name, values, cls, dash }], events, height, yRight, money, labelEnds }
+function lineChart(host, opts) {
+  const draw = () => {
+    const W = Math.max(280, host.clientWidth), H = opts.height || 240, lane = opts.events ? 30 : 0;
+    // with names at the line ends, the y labels move to the left so the two never collide
+    const yRight = opts.yRight ?? !opts.labelEnds;
+    const m = { t: 10, r: yRight ? 52 : (opts.labelEnds ? 70 : 12), b: 22 + lane, l: yRight ? 8 : 56 };
+    opts = { ...opts, yRight };
+    const n = opts.dates.length, all = opts.series.flatMap(s => s.values);
+    let lo = Math.min(...all), hi = Math.max(...all); const pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
+    const x = i => m.l + (W - m.l - m.r) * i / (n - 1), y = v => m.t + (H - m.t - m.b) * (1 - (v - lo) / (hi - lo));
+    const NS = "http://www.w3.org/2000/svg", el = (tag, a) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); return e; };
+    const svg = el("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, class: "chart", role: "img",
+      "aria-label": opts.label || "Line chart (sample data)" });
+    // recessive grid and y labels
+    for (let k = 0; k <= 3; k++) {
+      const v = lo + (hi - lo) * (k + 0.5) / 4, yy = y(v);
+      svg.append(el("line", { x1: m.l, x2: W - m.r, y1: yy, y2: yy, class: "grid" }));
+      const t = el("text", { x: opts.yRight === false ? m.l - 6 : W - m.r + 6, y: yy + 4, class: "axis",
+        "text-anchor": opts.yRight === false ? "end" : "start" });
+      t.textContent = opts.money ? "$" + Math.round(v / 1000) + "k" : v.toFixed(0); svg.append(t);
+    }
+    // month ticks along the bottom
+    let last = "";
+    opts.dates.forEach((d, i) => { const mo = d.slice(0, 7); if (mo !== last && i > 3) {
+      const every = n > 400 ? 6 : 2; if (+d.slice(5, 7) % every === 1 || every === 1) {
+        const t = el("text", { x: x(i), y: H - m.b + 15, class: "axis", "text-anchor": "middle" });
+        t.textContent = new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", year: n > 400 ? "2-digit" : undefined, timeZone: "UTC" });
+        svg.append(t); } } last = mo; });
+    // lines
+    const ends = [];
+    opts.series.forEach(s => {
+      const dPath = s.values.map((v, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1)).join("");
+      svg.append(el("path", { d: dPath, class: "line " + s.cls, ...(s.dash ? { "stroke-dasharray": s.dash } : {}) }));
+      if (opts.labelEnds) { const t = el("text", { x: W - m.r + 8, y: y(s.values[n - 1]) + 4, class: "endlab" });
+        t.textContent = s.name; svg.append(t); ends.push(t); }
+    });
+    // end names closer than 14px are pushed apart, so both stay readable
+    ends.sort((a, b) => a.getAttribute("y") - b.getAttribute("y"));
+    for (let k = 1; k < ends.length; k++) { const prev = +ends[k - 1].getAttribute("y"), cur = +ends[k].getAttribute("y");
+      if (cur - prev < 14) ends[k].setAttribute("y", prev + 14); }
+    // event lane: shape AND colour say what each mark is
+    if (opts.events) {
+      const ly = H - lane + 8;
+      svg.append(el("line", { x1: m.l, x2: W - m.r, y1: ly - 12, y2: ly - 12, class: "grid" }));
+      const seen = {};
+      opts.events.forEach(e => {
+        const k = seen[e.i] = (seen[e.i] || 0) + 1;   // two marks on one day sit side by side, not on top of each other
+        const cx = x(e.i) + (k - 1) * 13, g = el("g", { class: "ev ev-" + e.kind });
+        const shape = { buy: `M${cx} ${ly - 6}L${cx + 6} ${ly + 5}L${cx - 6} ${ly + 5}Z`,
+          sell: `M${cx} ${ly + 6}L${cx + 6} ${ly - 5}L${cx - 6} ${ly - 5}Z`,
+          filing: `M${cx - 5} ${ly - 5}h10v10h-10Z`, news: null, finding: `M${cx} ${ly - 7}L${cx + 7} ${ly}L${cx} ${ly + 7}L${cx - 7} ${ly}Z` }[e.kind];
+        g.append(shape ? el("path", { d: shape }) : el("circle", { cx, cy: ly, r: 5 }));
+        svg.append(g);
+      });
+    }
+    // hover: a crosshair and a readout in text colours
+    const hair = el("line", { y1: m.t, y2: H - m.b, class: "hair", visibility: "hidden" }); svg.append(hair);
+    const hit = el("rect", { x: m.l, y: 0, width: W - m.l - m.r, height: H, fill: "transparent" }); svg.append(hit);
+    host.replaceChildren(svg);
+    const tip = document.createElement("div"); tip.className = "tip"; tip.hidden = true; host.append(tip);
+    hit.addEventListener("mousemove", ev => {
+      const r = svg.getBoundingClientRect(), i = Math.max(0, Math.min(n - 1, Math.round((ev.clientX - r.left - m.l) / (W - m.l - m.r) * (n - 1))));
+      hair.setAttribute("x1", x(i)); hair.setAttribute("x2", x(i)); hair.setAttribute("visibility", "visible");
+      const evs = (opts.events || []).filter(e => Math.abs(e.i - i) <= 1);
+      tip.innerHTML = `<b>${fmt.day(opts.dates[i])}</b>` + opts.series.map(s =>
+        `<div><span class="key ${s.cls}"></span>${s.name} <span class="num">${opts.money ? fmt.usd(s.values[i], 0) : s.values[i].toFixed(2)}</span></div>`).join("") +
+        evs.map(e => `<div class="tip-ev">${e.label}</div>`).join("") + `<div class="tip-sample">Sample data</div>`;
+      tip.hidden = false; const tx = x(i) + 14; tip.style.left = (tx + 220 > W ? x(i) - 234 : tx) + "px"; tip.style.top = "8px";
+    });
+    hit.addEventListener("mouseleave", () => { hair.setAttribute("visibility", "hidden"); tip.hidden = true; });
+  };
+  draw(); new ResizeObserver(() => { clearTimeout(host._t); host._t = setTimeout(draw, 60); }).observe(host);
+}
+
+// ---- screens, the dark/light switch (remembered), and the sample-data stamp ----
+function boot(storeKey) {
+  const root = document.documentElement;
+  root.dataset.mode = new URLSearchParams(location.search).get("mode") || localStorage.getItem(storeKey) || "dark";   // ?mode=light for screenshots
+  document.querySelectorAll("[data-toggle-mode]").forEach(b => b.addEventListener("click", () => {
+    root.dataset.mode = root.dataset.mode === "dark" ? "light" : "dark"; localStorage.setItem(storeKey, root.dataset.mode);
+    document.querySelectorAll("[data-mode-label]").forEach(s => s.textContent = root.dataset.mode === "dark" ? "Light mode" : "Dark mode");
+  }));
+  document.querySelectorAll("[data-mode-label]").forEach(s => s.textContent = root.dataset.mode === "dark" ? "Light mode" : "Dark mode");
+  const show = () => {
+    const want = (location.hash || "#overview").slice(1);
+    const screen = document.getElementById("scr-" + want) ? want : "overview";
+    document.querySelectorAll(".screen").forEach(s => s.hidden = s.id !== "scr-" + screen);
+    document.querySelectorAll("[data-nav]").forEach(a => a.setAttribute("aria-current", a.dataset.nav === screen ? "page" : "false"));
+    window.dispatchEvent(new Event("resize"));
+  };
+  window.addEventListener("hashchange", show); show();
+}
+
+(() => {
+  const S = SAMPLE, $ = id => document.getElementById(id);
+  const strength = s => `<span class="str" data-s="${s}">${s}</span>`;
+  const fEntry = f => `<li class="k-finding"><time>${f.pub.replace(",", "").replace(" ET", "")}</time><span class="dot"></span><div class="body">
+    <div class="line1">${strength(f.s)}<span class="who">${f.t}</span><span class="flat">${f.rule}</span></div><p>${f.text}</p>
+    <div class="chain"><span>${f.src}</span><span>accepted ${f.pub}</span><span class="fill">earliest fill ${f.fill}</span></div></div></li>`;
+  $("ovSpine").innerHTML = [
+    `<li class="k-sell"><time>Dec 10 17:02</time><span class="dot"></span><div class="body"><div class="line1"><span class="who">HLDN</span><span class="flat">Form 4</span></div><p>A director sold 412,000 shares, $31.2M.</p></div></li>`,
+    fEntry(S.findings[1]),
+    `<li class="k-filing"><time>Dec 8 16:40</time><span class="dot"></span><div class="body"><div class="line1"><span class="who">BRWT</span><span class="flat">10-Q</span></div><p>Quarter ended Oct 31. 41 pages read, every number matched.</p></div></li>`,
+    fEntry(S.findings[4]),
+    `<li class="k-filing"><time>Dec 8 08:01</time><span class="dot"></span><div class="body"><div class="line1"><span class="who">TLLS</span><span class="flat">8-K</span></div><p>Item 5.02: an officer is leaving.</p></div></li>`].join("");
+  const ev = (t, k, who, form, text) => `<li class="k-${k}"><time>${t}</time><span class="dot"></span><div class="body"><div class="line1"><span class="who">${who}</span><span class="flat">${form}</span></div><p>${text}</p></div></li>`;
+  $("coSpine").innerHTML = [ev("Oct 22 17:12", "filing", "10-Q", "quarter ended Sep 27", "64 pages read, every number matched."),
+    fEntry(S.findings[3]), ev("Aug 21 16:05", "filing", "8-K", "item 2.02", "Results for the quarter. 14 headlines the same day."),
+    fEntry(S.findings[0]), ev("Aug 14 16:48", "buy", "Director", "Form 4", "Bought 6,000 shares at $91.20 on Aug 12."),
+    ev("Aug 6 17:30", "buy", "CEO", "Form 4", "Bought 9,500 shares at $90.05 on Aug 4.")].join("");
+  const eqEnd = S.eq.at(-1), spyEnd = S.spyEq.at(-1);
+  const st = (k, v, c, src) => `<div class="stat">${k}<b class="${c}">${v}</b><span class="src">${src}</span></div>`;
+  $("ovPaper").innerHTML = st("Equity", fmt.usd(eqEnd, 0), "", "simulated, Dec 10 close") + st("Since start", fmt.signed((eqEnd / 1e5 - 1) * 100), dirClass(eqEnd - 1e5), "Jun 15 to Dec 10") + st("SPY, same days", fmt.signed((spyEnd / 1e5 - 1) * 100), dirClass(spyEnd - 1e5), "Tiingo closes");
+  $("ppStats").innerHTML = $("ovPaper").innerHTML + st("Sharpe", "0.71", "", "daily, T-bill 3.9%") + st("Max drawdown", "−4.9%", "down", "Sep 2 to Sep 19") + st("Trades", "14", "", "9 closed, 3 open");
+  $("coLast").textContent = fmt.usd(S.price.at(-1));
+  $("ppPos").innerHTML = `<thead><tr><th>Ticker</th><th>Filled</th><th class="n">Shares</th><th class="n">Fill</th><th class="n">Last</th><th class="n">Simulated P/L</th><th>Because</th></tr></thead><tbody>` +
+    S.positions.map(p => { const pl = (p.last - p.fill) * p.sh; return `<tr><td>${p.t}</td><td class="num">${p.day} 09:30</td><td class="n">${p.sh}</td><td class="n">${fmt.usd(p.fill)}</td><td class="n">${fmt.usd(p.last)}</td><td class="n ${dirClass(pl)}">${fmt.signedUsd(pl)}</td><td>${p.why}</td></tr>`; }).join("") + `</tbody>`;
+  $("ppLog").innerHTML = S.trades.map(t => `<li class="k-${t.side === "Open" ? "buy" : "filing"}"><time>${t.day}</time><span class="dot"></span><div class="body"><div class="line1"><span class="who">${t.side} ${t.sh} ${t.t}</span><span class="num">at ${fmt.usd(t.px)}, costs ${fmt.usd(t.cost)}</span>${t.pl === null ? "" : `<span class="num ${dirClass(t.pl)}">${fmt.signedUsd(t.pl)}</span>`}</div><p>${t.why}</p></div></li>`).join("");
+  lineChart($("coChart"), { dates: S.dates, series: [{ name: "CRVO", values: S.price, cls: "price" }], events: S.events, height: 290, label: "CRVO daily close with marks (sample data)" });
+  lineChart($("ovEq"), { dates: S.pDates, series: [{ name: "Paper", values: S.eq, cls: "paper" }, { name: "SPY", values: S.spyEq, cls: "spy" }], height: 170, money: true, labelEnds: true, label: "Simulated paper equity vs SPY (sample data)" });
+  lineChart($("ppChart"), { dates: S.pDates, series: [{ name: "Paper", values: S.eq, cls: "paper" }, { name: "SPY", values: S.spyEq, cls: "spy" }], height: 260, money: true, labelEnds: true, label: "Simulated paper equity vs SPY (sample data)" });
+  lineChart($("btChart"), { dates: S.bDates, series: [{ name: "Backtest", values: S.bt, cls: "bt", dash: "6 4" }, { name: "SPY", values: S.btSpy, cls: "spy" }], height: 220, money: true, labelEnds: true, label: "Backtest vs SPY (simulated, sample data)" });
+  boot("mock-d3-mode");
+})();
+</script>
+</body>
+</html>
