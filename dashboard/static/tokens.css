@@ -1,0 +1,27 @@
+/* dashboard/static/tokens.css: every colour, size and space the new page uses, in one place (docs/design-system.md).
+   Change a value here and the whole page follows. Two modes, picked by <html data-mode="dark|light">.
+   tests/test_design_tokens.py checks every text colour against its background in both modes (WCAG AA). */
+:root {
+  --font: "Inter", "SF Pro Text", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  /* spacing: one scale, used for every gap and margin */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 40px; --s7: 64px; --s8: 112px;
+  --page: 1328px;   /* the widest a page's content gets */
+}
+html[data-mode=dark] {
+  /* the night sky: pure black, near-white text, silver headlines */
+  --bg: #000000; --text: #f2f3f3; --silver: #bfc3c6; --muted: #a3a8aa; --faint: #80858a;
+  --rule: rgb(255 255 255 / .12); --rule2: rgb(255 255 255 / .2); --panel: rgb(8 9 11 / .78);
+  /* data colours (CLAUDE.md): up/buys teal, down/sales orange, high findings amber. -text shades are for words */
+  --up: #2bb3a3; --down: #f0703c; --up-text: #3cc2b1; --down-text: #f4865a; --amber: #f0b45a;
+  --spy: #8d9396;   /* the index line in charts: a gray, never a data colour */
+  /* the web: silk colour as "r g b" (so it can take an alpha), and how much it glows */
+  --silk: 226 230 238; --glow: 8; --cell: 255 255 255;
+}
+html[data-mode=light] {
+  --bg: #f3f4f5; --text: #111518; --silver: #3f454b; --muted: #545a60; --faint: #666c72;
+  --rule: rgb(0 0 0 / .12); --rule2: rgb(0 0 0 / .22); --panel: rgb(255 255 255 / .85);
+  --up: #00897a; --down: #c2501f; --up-text: #007366; --down-text: #ba400e; --amber: #8f5d00;
+  --spy: #78808c;
+  --silk: 34 38 44; --glow: 0; --cell: 0 0 0;
+}
