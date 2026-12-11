@@ -8,7 +8,7 @@ tests the crawler's own findings. **Paper money only. No brokerage, no real orde
 
 ---
 
-## 0. Decisions (all six decided 2026-12-11: each as recommended)
+## 0. Decisions (all six decided 2026-12-11: each as recommended; a seventh on the look)
 
 Some of the brief clashes with the current hard rules in `CLAUDE.md`, or with what the data can actually support.
 These are the owner's calls, not mine. My recommendation comes first in each.
@@ -47,6 +47,27 @@ These are the owner's calls, not mine. My recommendation comes first in each.
    and the accounting rules (XBRL). Rules built on short-lived sources (GDELT's 3 months, FINRA, 13F with two
    quarters, risk-factor text) stay "live only" and will say "too small" for a long time. That's honest, and the
    report will say it.
+
+7. **The look (owner, 2026-12-11).** The owner picked direction 4, "the web" (`docs/design/direction-4-web.html`),
+   which follows a reference site closely (`docs/design/reference-study.md`; its name stays out of the repo). This
+   changes decision 4 in one way: **a thin top bar with sections replaces the sidebar.** The rest of decision 4
+   stands (one layout, dark/light, the Pixel arcade pieces go). Inter is vendored (SIL OFL).
+
+### The order from here (owner, 2026-12-11)
+"Develop the tools and add the crawler back, then get rid of old stuff, then update GitHub completely."
+
+1. **Step B, design system:** direction 4's tokens, Inter, and the web drawing as shared pieces in `dashboard/`.
+2. **Step C, the new site from real data:** the four hubs and their pages, plus a fifth section, **Crawler**:
+   the live crawl with the spider, Read a document, the filings list, the pop-out and the Run panel (the hard
+   rule's five things, restyled, never dropped). Pages whose tool isn't built yet say so ("comes in Stage 4"),
+   never sample numbers.
+3. **Stages 2 to 6, the tools:** prices, news finder, stats (Lab), event study, paper account and replay, league.
+   Each fills its page in the new site.
+4. **Clean-up:** the old shell goes (tabs, one long page, Pixel terminal, 32 themes, their tests), after the
+   feature inventory is ticked off. README, CLAUDE.md and screenshots updated.
+5. **Stage 7 (daily routine)** and `docs/quant-report.md`.
+6. **GitHub:** the `quant` branch pushed and merged into `main` by the owner (the brief: never push to main or
+   force push myself; the owner pushes with `!`).
 
 ---
 
