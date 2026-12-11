@@ -309,6 +309,9 @@ def company_info(ticker, cik):
         filings.append({
             "ticker": ticker, "company": data["name"], "form": form,
             "date": rec["filingDate"][i], "period": col("reportDate", i),
+            # when the SEC accepted it (e.g. "2026-12-10T17:02:11.000Z"): when it became public, to the second.
+            # The event study and paper trading use it so nothing is "traded" before the filing was out (timing.py)
+            "accepted": col("acceptanceDateTime", i),
             "accession": acc, "link": f"{folder}/{doc}", "folder": folder,
             "doc": doc, "items": col("items", i), "new": False, **({"amend": amend} if form in ("13G", "13D", "4") else {}),
         })
@@ -883,6 +886,9 @@ def run_check(ciks):
             companies[ticker] = info
             facts = None
             since = last_ok.get(ticker)
+            for f in filings:   # filings saved before acceptance times were kept get theirs now (no extra request)
+                if f.get("accepted") and f["accession"] in known and not known[f["accession"]].get("accepted"):
+                    known[f["accession"]]["accepted"] = f["accepted"]
             keep = pick_filings(filings, since, form4_since)
             # Form 4s added only to fill the gap after the insider data sets are older news, not new filings
             backfill = {f["accession"] for f in keep} - {f["accession"] for f in pick_filings(filings, since)}

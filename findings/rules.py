@@ -787,7 +787,22 @@ def build_findings(filings, sector_of, flagged_items, companies=None, news=None,
         found += extra
     except Exception as e:
         print(f"Findings rule 'convergence' failed and was skipped: {e}")
+    add_public_at(found, insiders)
     return rank(found), stats
+
+
+def add_public_at(found, filings):
+    """Give each finding `public_at`: when the newest filing behind it was public (timing.py). A finding's `date`
+    stays the event's date; public_at is what the event study and paper trading may act on. A finding with no
+    filing behind it (news, short volume, ...) is public at the end of its own date."""
+    import timing
+    by_acc = {f["accession"]: f for f in filings}
+    for x in found:
+        docs = [by_acc[a] for a in x.get("docs") or [] if a in by_acc]
+        when = timing.public_at(docs) if docs else None
+        if when is None and x.get("date"):
+            when = timing.end_of_day(str(x["date"]))
+        x["public_at"] = when.isoformat() if when else None
 
 
 ACCOUNTING_RULES = {"receivables_vs_revenue": "Receivables vs revenue", "inventory_vs_revenue": "Inventory vs revenue",
