@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Direction 4: The web (sample data)</title>
 <style>
-/* Direction 4, "the web": the owner's reference site's structure and feel (a black night sky, one font, huge silver
-   headlines, hairlines, almost no colour, one glowing object per section), with a spider's web where that site has
-   planets. Our own code and words; Inter is vendored (SIL OFL, dashboard/vendor/Inter-OFL.txt). */
+/* Direction 4, "the web", full version: the reference site's whole structure (hubs, tools, simulators, data agents),
+   rebuilt for our own data, in our own code and words, with a spider's web where it has planets.
+   Inter is vendored (SIL OFL, dashboard/vendor/Inter-OFL.txt). */
 @font-face { font-family: "Inter"; src: url("../../dashboard/vendor/InterVariable.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
 :root {
   --font: "Inter", "SF Pro Text", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
@@ -15,79 +15,105 @@
   --page: 1328px;
 }
 html[data-mode=dark] {
-  --bg: #000; --text: #f2f3f3; --silver: #bfc3c6; --muted: #a3a8aa; --rule: rgb(255 255 255 / .12); --rule2: rgb(255 255 255 / .2);
+  --bg: #000; --text: #f2f3f3; --silver: #bfc3c6; --muted: #a3a8aa; --faint: #80858a; --rule: rgb(255 255 255 / .12); --rule2: rgb(255 255 255 / .2);
   --up: #2bb3a3; --down: #f0703c; --up-text: #3cc2b1; --down-text: #f4865a; --amber: #f0b45a;
-  --silk: 226 230 238; --glow: 8; --panel: rgb(10 11 13 / .72); --spy: #8d9396;
+  --silk: 226 230 238; --glow: 8; --panel: rgb(8 9 11 / .78); --spy: #8d9396; --cell: 255 255 255;
 }
 html[data-mode=light] {
-  --bg: #f3f4f5; --text: #111518; --silver: #3f454b; --muted: #545a60; --rule: rgb(0 0 0 / .12); --rule2: rgb(0 0 0 / .22);
+  --bg: #f3f4f5; --text: #111518; --silver: #3f454b; --muted: #545a60; --faint: #666c72; --rule: rgb(0 0 0 / .12); --rule2: rgb(0 0 0 / .22);
   --up: #00897a; --down: #c2501f; --up-text: #007366; --down-text: #ba400e; --amber: #8f5d00;
-  --silk: 34 38 44; --glow: 0; --panel: rgb(255 255 255 / .8); --spy: #8b93a1;
+  --silk: 34 38 44; --glow: 0; --panel: rgb(255 255 255 / .85); --spy: #8b93a1; --cell: 0 0 0;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html { scroll-behavior: smooth; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 400 17px/1.55 var(--font); letter-spacing: .003em;
   font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
 a { color: inherit; }
+button { font: inherit; color: inherit; }
 :focus-visible { outline: 1.5px solid var(--text); outline-offset: 3px; }
 .up { color: var(--up-text); } .down { color: var(--down-text); } .flat { color: var(--muted); }
-#sky { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+#sky { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -2; pointer-events: none; }
 html[data-mode=light] #sky { display: none; }
-.stamp { position: fixed; left: 50%; transform: translateX(-50%); bottom: 14px; z-index: 30; font-size: 12.5px; letter-spacing: .16em; text-transform: uppercase;
-  color: var(--text); background: var(--bg); border: 1px solid var(--rule2); padding: 7px 14px; }
+.stamp { position: fixed; left: 50%; transform: translateX(-50%); bottom: 14px; z-index: 30; font-size: 12px; letter-spacing: .16em; text-transform: uppercase;
+  color: var(--text); background: var(--bg); border: 1px solid var(--rule2); padding: 6px 13px; white-space: nowrap; }
 .wrap { max-width: var(--page); margin: 0 auto; padding: 0 var(--s6); }
 
-/* top bar */
-header.top { position: sticky; top: 0; z-index: 20; background: linear-gradient(var(--bg) 60%, transparent); }
+/* ---------- top bar ---------- */
+header.top { position: sticky; top: 0; z-index: 20; background: linear-gradient(var(--bg) 62%, transparent); }
 header.top .wrap { display: flex; align-items: center; gap: var(--s6); height: 64px; }
 .mark { display: flex; align-items: center; gap: 10px; text-decoration: none; font-size: 13px; letter-spacing: .3em; text-transform: uppercase; white-space: nowrap; }
 .mark svg { width: 20px; height: 20px; }
 nav.main { display: flex; gap: var(--s5); flex: 1; justify-content: center; }
-nav.main a, nav.main span { font-size: 13px; letter-spacing: .02em; color: var(--muted); text-decoration: none; white-space: nowrap; }
-nav.main span { opacity: .5; cursor: default; }
-nav.main a[aria-current=page] { color: var(--text); }
+nav.main a { font-size: 13px; letter-spacing: .02em; color: var(--muted); text-decoration: none; white-space: nowrap; }
+nav.main a:hover, nav.main a[aria-current=page] { color: var(--text); }
 .tools { display: flex; gap: var(--s5); align-items: center; }
-.tools button { white-space: nowrap; font: inherit; font-size: 13px; color: var(--text); background: none; border: 0; padding: 0; cursor: pointer; letter-spacing: .18em; text-transform: uppercase; }
+.tools button { white-space: nowrap; background: none; border: 0; padding: 0; cursor: pointer; font-size: 13px; letter-spacing: .18em; text-transform: uppercase; }
 .tools .search { letter-spacing: .02em; text-transform: none; display: flex; gap: 8px; align-items: center; }
-.tools kbd { font: inherit; font-size: 11.5px; color: var(--muted); border: 1px solid var(--rule2); padding: 0 5px; }
+kbd { font: inherit; font-size: 11.5px; color: var(--muted); border: 1px solid var(--rule2); padding: 0 5px; }
 
-/* type */
+/* ---------- type ---------- */
 .display { font-weight: 700; letter-spacing: -.04em; line-height: .98; color: var(--silver); margin: 0; }
-.d1 { font-size: clamp(48px, 7.4vw, 104px); } .d2 { font-size: clamp(40px, 5vw, 72px); } .d3 { font-size: 34px; letter-spacing: -.025em; }
+.d0 { font-size: clamp(52px, 8.4vw, 124px); } .d1 { font-size: clamp(46px, 6.4vw, 92px); } .d2 { font-size: clamp(36px, 4.6vw, 64px); }
 h3 { font-size: 22px; font-weight: 600; letter-spacing: -.02em; color: var(--silver); margin: 0 0 var(--s3); }
-.lede { font-size: 19px; color: var(--muted); max-width: 56ch; margin: var(--s4) 0 0; }
+.lede { font-size: 19px; color: var(--muted); max-width: 58ch; margin: var(--s4) 0 0; }
+.center { text-align: center; } .center .lede { margin-left: auto; margin-right: auto; }
 .src { font-size: 13px; color: var(--muted); margin-top: var(--s3); }
-.note { font-size: 13px; color: var(--muted); }
-.act { display: inline-flex; align-items: center; gap: 14px; font-size: 13px; letter-spacing: .2em; text-transform: uppercase; text-decoration: none; color: var(--text); background: none; border: 0; padding: 0; cursor: pointer; font-family: inherit; }
-.act::after { content: ""; width: 44px; height: 1px; background: currentColor; }
+.note { font-size: 13.5px; color: var(--muted); }
+.cap { font-size: 12px; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); }
+.act { display: inline-flex; align-items: center; gap: 14px; font-size: 13px; letter-spacing: .2em; text-transform: uppercase; text-decoration: none; color: var(--text); background: none; border: 0; padding: 0; cursor: pointer; }
+.act::after { content: ""; width: 44px; height: 1px; background: currentColor; transition: width .2s; }
+.act:hover::after { width: 64px; }
 .acts { display: flex; gap: var(--s6); flex-wrap: wrap; margin-top: var(--s6); }
+.words .w { display: inline-block; opacity: 0; transform: translateY(.18em); animation: word .7s forwards; }
+@keyframes word { to { opacity: 1; transform: none; } }
+.page-head { padding: var(--s7) 0 var(--s6); }
+.crumb { font-size: 14px; color: var(--muted); margin: var(--s6) 0 var(--s4); } .crumb a { color: var(--text); }
+.private { display: inline-block; font-size: 11.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--rule2); padding: 1px 7px; vertical-align: 2px; }
+.sim { display: inline-block; font-size: 12px; letter-spacing: .18em; text-transform: uppercase; color: var(--amber); border: 1px solid var(--amber); padding: 2px 8px; }
+.sim.bt { color: var(--muted); border: 1px dashed var(--muted); }
+.legal { font-size: 13px; color: var(--faint); margin-top: var(--s2); }
 
-/* hero scenes */
-.scene { position: relative; min-height: calc(100vh - 64px); display: grid; align-items: center; }
-.scene .web { position: absolute; inset: 0; width: 100%; height: 100%; }
-.scene .copy { position: relative; z-index: 1; max-width: 640px; }
+/* ---------- home: scroll story ---------- */
+#storyWeb { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+.scene { position: relative; min-height: 100vh; display: grid; align-items: center; }
+.scene .copy { max-width: 620px; }
+.scene .kicker { font-size: 13px; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); margin-bottom: var(--s4); }
 .ladder { position: fixed; right: 22px; top: 50%; transform: translateY(-50%); display: grid; gap: 12px; z-index: 15; }
-.ladder a { display: block; width: 10px; height: 1px; background: var(--muted); justify-self: end; }
-.ladder a[aria-current=true] { width: 22px; background: var(--text); }
+.ladder a { display: block; width: 10px; height: 1px; background: var(--muted); justify-self: end; transition: width .2s; }
+.ladder a[aria-current=true] { width: 24px; background: var(--text); }
+.closing { min-height: 70vh; display: grid; place-items: center; text-align: center; }
 
-/* panels: no boxes, just hairlines, like the reference */
+/* ---------- hubs: sub-pages as big words around a glowing line, a web in the corner ---------- */
+.hub { position: relative; height: calc(100vh - 64px); min-height: 620px; overflow: hidden; }
+.hub canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hub .title { position: absolute; left: 50%; top: 9%; transform: translateX(-50%); text-align: center; z-index: 2; width: 90%; }
+.hub .title p { color: var(--muted); font-size: 16px; margin: var(--s3) 0 0; }
+.hub .sub { position: absolute; z-index: 2; text-decoration: none; transform: translate(-50%, -50%); text-align: center; }
+.hub .sub b { text-shadow: 0 0 14px var(--bg), 0 0 28px var(--bg); display: block; font-size: clamp(24px, 2.7vw, 40px); font-weight: 600; letter-spacing: -.03em; color: var(--silver); white-space: nowrap; transition: color .2s; }
+.hub .sub span { display: block; font-size: 13.5px; color: var(--muted); opacity: 0; transition: opacity .2s; white-space: nowrap; }
+.hub .sub:hover b, .hub .sub:focus-visible b { color: var(--text); } .hub .sub:hover span, .hub .sub:focus-visible span { opacity: 1; }
+.hub .sub.later b { color: var(--faint); } .hub .sub.later { cursor: default; }
+.hub-list { display: none; }
+
+/* ---------- panels and rows (no boxes: hairlines) ---------- */
 .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 var(--s6); }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--s6); }
+.grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 var(--s5); }
 .pnl { border-top: 1px solid var(--rule); padding: var(--s5) 0 var(--s6); min-width: 0; }
 .pnl .fig { font-size: 26px; font-weight: 500; letter-spacing: -.01em; margin: 2px 0 6px; }
+.pnl .fig small { font-size: 16px; font-weight: 400; }
 .pnl p { margin: 0; color: var(--muted); font-size: 15px; }
-.mini { display: block; width: 100%; height: 64px; margin-top: var(--s4); }
+.mini { display: block; width: 100%; height: 64px; margin-top: var(--s4); overflow: visible; }
 .mini .l { fill: none; stroke: var(--text); stroke-width: 1.5; } .mini .l2 { fill: none; stroke: var(--spy); stroke-width: 1.5; stroke-dasharray: 3 3; }
 .mini .b-up { fill: var(--up); } .mini .b-down { fill: var(--down); } .mini .b { fill: var(--muted); } .mini .base { stroke: var(--rule2); }
-.section-head { display: flex; justify-content: space-between; align-items: end; gap: var(--s5); margin: var(--s8) 0 var(--s5); }
+.section-head { display: flex; justify-content: space-between; align-items: end; gap: var(--s5); margin: var(--s8) 0 var(--s5); flex-wrap: wrap; }
 .filters { display: flex; gap: var(--s5); flex-wrap: wrap; font-size: 15px; color: var(--muted); }
 .filters b { font-weight: 400; color: var(--muted); margin-left: 6px; }
-.filters [aria-pressed=true] { color: var(--text); }
-.filters button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
-
-/* lists and tables */
+.filters button { background: none; border: 0; padding: 0 0 4px; cursor: pointer; color: var(--muted); border-bottom: 1px solid transparent; }
+.filters [aria-pressed=true] { color: var(--text); border-bottom-color: var(--text); }
 .rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
 .rows li { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; gap: var(--s5); padding: 18px 0; border-bottom: 1px solid var(--rule); align-items: baseline; }
+.rows li.click { cursor: pointer; } .rows li.click:hover .t { text-decoration: underline; text-underline-offset: 4px; }
 .rows .d { color: var(--muted); font-size: 15px; font-weight: 600; }
 .rows .t { font-weight: 600; color: var(--text); }
 .rows .arrow { color: var(--muted); }
@@ -95,14 +121,24 @@ h3 { font-size: 22px; font-weight: 600; letter-spacing: -.02em; color: var(--sil
 .month > h4 { margin: 18px 0; font-size: 26px; font-weight: 500; letter-spacing: -.02em; color: var(--silver); }
 .month .rows { border-top: 0; }
 table { width: 100%; border-collapse: collapse; font-size: 16px; }
-th { text-align: left; font-weight: 400; font-size: 13.5px; color: var(--muted); padding: 12px 10px 12px 0; border-bottom: 1px solid var(--rule2); cursor: pointer; white-space: nowrap; }
+th { text-align: left; font-weight: 400; font-size: 13.5px; color: var(--muted); padding: 12px 12px 12px 0; border-bottom: 1px solid var(--rule2); white-space: nowrap; }
 th.n, td.n { text-align: right; }
-td { padding: 15px 10px 15px 0; border-bottom: 1px solid var(--rule); }
+th[data-sort] { cursor: pointer; } th[data-sort]:hover { color: var(--text); }
+td { padding: 15px 12px 15px 0; border-bottom: 1px solid var(--rule); vertical-align: middle; }
 td .tk { color: var(--muted); font-size: 13px; margin-left: 8px; }
-tbody tr { cursor: pointer; } tbody tr:hover td { background: rgb(var(--silk) / .04); }
+td .sub { display: block; font-size: 13px; color: var(--muted); }
+tbody tr.click { cursor: pointer; } tbody tr.click:hover td { background: rgb(var(--silk) / .04); }
+tr.far td:first-child { box-shadow: inset 3px 0 0 var(--amber); padding-left: 14px; }
 .idx { color: var(--muted); width: 48px; }
 .searchbox { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--rule2); max-width: 640px; padding: 12px 4px; color: var(--muted); }
 .searchbox input { flex: 1; font: inherit; font-size: 18px; color: var(--text); background: none; border: 0; outline: none; }
+.group-head { display: flex; justify-content: space-between; align-items: baseline; margin: var(--s6) 0 var(--s2); }
+.group-head h4 { margin: 0; font-size: 19px; font-weight: 600; color: var(--silver); letter-spacing: -.01em; }
+.group-head a { font-size: 12.5px; letter-spacing: .18em; text-transform: uppercase; text-decoration: none; color: var(--muted); }
+
+/* against-its-own-history bar: a track, the 3-year range, a tick for normal, a dot for now */
+.hist { display: block; width: 160px; height: 14px; }
+.hist .trk { stroke: var(--rule2); } .hist .nrm { stroke: var(--muted); } .hist .now { fill: var(--text); } .hist .now.far { fill: var(--amber); }
 
 /* strength: three short bars and the word; high is the one warm accent */
 .str { display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; color: var(--muted); white-space: nowrap; }
@@ -113,33 +149,50 @@ tbody tr { cursor: pointer; } tbody tr:hover td { background: rgb(var(--silk) / 
 .str[data-s=high] { color: var(--amber); }
 .str[data-s=high] i::before, .str[data-s=high] i b, .str[data-s=high] i::after { background: var(--amber); }
 
-/* company page */
-.crumb { font-size: 14px; color: var(--muted); margin: var(--s6) 0 var(--s4); } .crumb a { color: var(--text); }
-.co-top { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: var(--s6); align-items: start; }
+/* ---------- strip of figures (data agents, today) ---------- */
+.strip { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); border-top: 1px solid var(--rule); }
+.strip > a { padding: var(--s3) var(--s3) var(--s3) 0; text-decoration: none; min-width: 0; }
+.strip > a + a { padding-left: var(--s3); border-left: 1px solid var(--rule); }
+.strip .lab { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.strip .lab i { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
+.strip b { display: block; font-size: 22px; font-weight: 500; letter-spacing: -.01em; margin-top: 2px; white-space: nowrap; }
+.strip small { display: block; font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.strip .mini { height: 30px; margin-top: 6px; }
+.counts { display: flex; flex-wrap: wrap; gap: var(--s6); margin-top: var(--s5); }
+.counts a { text-decoration: none; } .counts b { display: block; font-size: 34px; font-weight: 500; letter-spacing: -.02em; } .counts span { font-size: 13.5px; color: var(--muted); }
+
+/* ---------- company page ---------- */
+.co-top { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: var(--s6); align-items: start; }
 .price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 14px; margin-top: var(--s5); }
 .price .big { font-size: 44px; font-weight: 500; letter-spacing: -.02em; }
 .price .live { font-size: 13.5px; color: var(--muted); }
 .price .live::before { content: ""; display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--muted); margin-right: 7px; vertical-align: middle; }
-.tabs { display: flex; gap: var(--s6); border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); margin: var(--s7) 0 var(--s6); overflow-x: auto; }
-.tabs button { font: inherit; font-size: 16px; font-weight: 500; color: var(--muted); background: none; border: 0; padding: 14px 0; cursor: pointer; white-space: nowrap; }
-.tabs button[aria-selected=true] { color: var(--text); }
-.two { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: var(--s7); align-items: start; }
+.tabs { display: flex; gap: var(--s6); border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); margin: var(--s7) 0 var(--s6); overflow-x: auto; scrollbar-width: none; }
+.tabs a { font-size: 16px; font-weight: 500; color: var(--muted); text-decoration: none; padding: 14px 0; white-space: nowrap; border-bottom: 1px solid transparent; margin-bottom: -1px; }
+.tabs a[aria-selected=true] { color: var(--text); border-bottom-color: var(--text); }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: var(--s7); align-items: start; }
+.block { margin-bottom: var(--s7); }
+.block > .note:first-of-type { margin: 0 0 var(--s4); }
 .kf { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--rule2); }
 .kf > div { padding: 16px 0 18px; border-bottom: 1px solid var(--rule); }
 .kf > div:nth-child(odd) { padding-right: var(--s4); }
 .kf span { display: block; font-size: 13.5px; color: var(--muted); } .kf b { display: block; font-size: 22px; font-weight: 400; margin: 4px 0 2px; } .kf em { font-style: normal; font-size: 14px; color: var(--muted); }
 .peer { margin: 0 0 var(--s4); }
 .peer .lab { display: flex; justify-content: space-between; font-size: 13.5px; color: var(--muted); margin-bottom: 6px; }
-.peer svg { display: block; width: 100%; height: 18px; }
+.peer svg { display: block; width: 100%; height: 18px; overflow: visible; }
 .peer .dot { fill: none; stroke: var(--muted); stroke-width: 1.2; } .peer .me { fill: var(--text); stroke: var(--bg); stroke-width: 2; } .peer .med { stroke: var(--muted); stroke-dasharray: 2 2; }
 .chain { display: flex; flex-wrap: wrap; gap: 10px 18px; margin-top: 8px; font-size: 13.5px; color: var(--muted); }
 .chain b { font-weight: 500; color: var(--text); }
+.memo { max-width: 68ch; font-size: 17px; }
+.memo h4 { font-size: 15px; font-weight: 600; margin: var(--s5) 0 var(--s2); color: var(--silver); }
+.memo pre { font: 13.5px/1.6 ui-monospace, "SF Mono", Menlo, monospace; color: var(--muted); white-space: pre-wrap; border-left: 1px solid var(--rule2); padding-left: var(--s4); margin: 0; }
+.ahead li .when { font-variant-numeric: tabular-nums; }
 
-/* charts (shared lineChart) */
+/* ---------- charts (shared lineChart) ---------- */
 .chart-host { position: relative; }
 .chart .grid { stroke: var(--rule); } .chart .axis { fill: var(--muted); font: 12px var(--font); }
 .chart .line { fill: none; stroke-width: 1.6; } .chart .endlab { fill: var(--text); font: 500 13px var(--font); }
-.price-l, .price, .paper { stroke: var(--text); } .spy { stroke: var(--spy); } .bt { stroke: var(--muted); }
+.price, .paper { stroke: var(--text); } .spy { stroke: var(--spy); } .bt { stroke: var(--muted); }
 .chart .hair { stroke: var(--rule2); }
 .ev-buy path { fill: var(--up); } .ev-sell path { fill: var(--down); } .ev-filing path { fill: none; stroke: var(--muted); stroke-width: 1.4; }
 .ev-news circle { fill: none; stroke: var(--text); stroke-width: 1.4; } .ev-finding path { fill: var(--text); }
@@ -149,59 +202,143 @@ tbody tr { cursor: pointer; } tbody tr:hover td { background: rgb(var(--silk) / 
 .tip-ev { margin-top: 4px; color: var(--muted); } .tip-sample { margin-top: 6px; font-size: 11.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
 .legend { display: flex; gap: var(--s5); flex-wrap: wrap; font-size: 13.5px; color: var(--muted); margin-bottom: var(--s3); }
 .legend svg { vertical-align: -1px; margin-right: 6px; }
+.svgc { display: block; width: 100%; max-width: 900px; overflow: visible; }
+.svgc .grid { stroke: var(--rule); } .svgc .zero { stroke: var(--rule2); } .svgc .axis { fill: var(--muted); font: 12px var(--font); }
+.svgc .lbl { fill: var(--text); font: 14px var(--font); } .svgc .lbl.m { fill: var(--muted); }
+.svgc .ci { stroke: var(--text); stroke-width: 1.5; } .svgc .pt { fill: var(--text); } .svgc .band { fill: rgb(var(--silk) / .12); }
+.svgc .ln { fill: none; stroke: var(--text); stroke-width: 1.6; } .svgc .ln2 { fill: none; stroke: var(--spy); stroke-width: 1.4; stroke-dasharray: 4 4; }
+.svgc .uw { fill: rgb(240 112 60 / .22); stroke: var(--down); stroke-width: 1.2; }
 
-/* paper terminal */
-.term { border-top: 1px solid var(--rule2); margin-top: var(--s5); }
-.term-bar { display: flex; flex-wrap: wrap; gap: var(--s3) var(--s6); align-items: baseline; padding: 14px 0; border-bottom: 1px solid var(--rule); font-size: 14px; color: var(--muted); }
-.term-bar .k { color: var(--text); }
-.sim { font-size: 12.5px; letter-spacing: .18em; text-transform: uppercase; color: var(--amber); border: 1px solid var(--amber); padding: 2px 8px; }
-.sim.bt { color: var(--muted); border: 1px dashed var(--muted); }
-.term-grid { display: grid; grid-template-columns: 280px minmax(0, 1fr) 300px; border-bottom: 1px solid var(--rule); }
-.term-grid > section { padding: var(--s4) var(--s5) var(--s5); min-width: 0; }
+/* ---------- dashboards wall ---------- */
+.wall-stage { perspective: 1700px; margin: var(--s5) auto 0; max-width: 1080px; }
+.wall { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; transform: rotateX(16deg) scale(.96); transform-origin: 50% 30%; transition: transform .6s; }
+.wall-stage:hover .wall { transform: none; }
+.dash { position: relative; padding: 14px 16px 16px; background: var(--panel); min-width: 0; text-decoration: none; display: block; }
+.dash::before, .dash::after { content: ""; position: absolute; width: 12px; height: 12px; border: 1px solid var(--rule2); }
+.dash::before { left: -1px; top: -1px; border-right: 0; border-bottom: 0; } .dash::after { right: -1px; bottom: -1px; border-left: 0; border-top: 0; }
+.dash .cap { font-size: 11px; } .dash .fig { font-size: 19px; font-weight: 500; margin: 4px 0 8px; }
+.dash .mini { height: 78px; margin-top: 0; }
+.heat { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; font-size: 11.5px; }
+.heat span { padding: 5px 6px; color: var(--text); line-height: 1.25; }
+.hbars { font-size: 12px; display: grid; gap: 3px; }
+.hbars div { display: grid; grid-template-columns: 78px 1fr 66px; align-items: center; gap: 8px; color: var(--muted); }
+.hbars i { display: block; height: 7px; } .hbars em { font-style: normal; text-align: right; white-space: nowrap; }
+.matrix { display: grid; gap: 2px; font-size: 11.5px; }
+.matrix span { padding: 4px 0; text-align: center; color: var(--text); }
+.matrix .h { color: var(--muted); background: none !important; }
+
+/* ---------- calendar ---------- */
+.count { font-size: clamp(30px, 3vw, 40px); font-weight: 500; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.week { display: grid; grid-template-columns: repeat(5, 1fr); border-top: 1px solid var(--rule); margin-top: var(--s6); }
+.week button { background: none; border: 0; border-top: 1px solid transparent; margin-top: -1px; padding: 14px 0 18px; cursor: pointer; text-align: center; color: var(--muted); }
+.week button b { display: block; font-size: 40px; font-weight: 400; color: var(--muted); }
+.week button[aria-pressed=true] { border-top-color: var(--text); color: var(--text); } .week button[aria-pressed=true] b { color: var(--text); }
+.cal li { grid-template-columns: 130px minmax(0, 1fr) 140px; }
+.imp { display: inline-flex; gap: 3px; margin-right: 12px; vertical-align: 2px; } .imp i { width: 7px; height: 7px; border-radius: 50%; background: var(--rule2); } .imp i.on { background: var(--text); }
+
+/* ---------- data agents ---------- */
+.agents { position: relative; height: min(76vh, 720px); margin-top: -40px; }
+.agents canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.agent { position: absolute; transform: translate(-50%, -100%); text-decoration: none; text-align: left; padding-left: 34px; }
+.agent .cap { font-size: 10.5px; display: block; } .agent b { font-size: 15px; font-weight: 500; }
+.src-table td:first-child { white-space: nowrap; }
+.dot-t { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; vertical-align: 1px; }
+
+/* ---------- lab ---------- */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips button { border: 1px solid var(--rule2); background: none; padding: 5px 12px; font-size: 14px; cursor: pointer; color: var(--muted); }
+.chips button[aria-pressed=true] { color: var(--bg); background: var(--text); border-color: var(--text); }
+.field { display: grid; gap: 6px; margin-bottom: var(--s4); }
+.field label { font-size: 13.5px; color: var(--muted); }
+.field input, .field select { font: inherit; font-size: 18px; color: var(--text); background: none; border: 0; border-bottom: 1px solid var(--rule2); padding: 6px 0; outline: none; width: 100%; }
+.field input:focus { border-bottom-color: var(--text); }
+.outs { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--rule2); }
+.outs > div { padding: 16px 0; border-bottom: 1px solid var(--rule); } .outs span { display: block; font-size: 13.5px; color: var(--muted); } .outs b { font-size: 26px; font-weight: 500; }
+
+/* ---------- simulators: the terminal ---------- */
+.term { border: 1px solid var(--rule2); background: var(--panel); font-size: 14px; }
+.term-top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s5); padding: 9px 14px; border-bottom: 1px solid var(--rule); }
+.term-top .name { font-weight: 600; } .term-top .grow { flex: 1; }
+.seg { display: inline-flex; border: 1px solid var(--rule2); } .seg button { background: none; border: 0; padding: 3px 10px; cursor: pointer; color: var(--muted); font-size: 13px; }
+.seg button + button { border-left: 1px solid var(--rule2); } .seg button[aria-pressed=true] { background: var(--text); color: var(--bg); }
+.cmd { display: flex; gap: 10px; align-items: center; padding: 7px 14px; border-bottom: 1px solid var(--rule); color: var(--muted); font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 13px; }
+.cmd input { flex: 1; background: none; border: 0; outline: none; color: var(--text); font: inherit; }
+.term-grid { display: grid; grid-template-columns: 230px minmax(0, 1fr) 290px; }
+.term-grid > section { padding: 12px 14px; min-width: 0; }
 .term-grid > section + section { border-left: 1px solid var(--rule); }
-.term h4 { margin: 0 0 var(--s3); font-size: 13px; font-weight: 500; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
-.pend { list-style: none; margin: 0; padding: 0; font-size: 14.5px; }
-.pend li { padding: 10px 0; border-bottom: 1px solid var(--rule); }
-.pend .w { color: var(--muted); font-size: 13px; }
-.rules { margin: 0; padding: 0; list-style: none; font-size: 14.5px; }
-.rules li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--rule); }
-.rules li span:first-child { color: var(--muted); }
-.subtabs { display: flex; gap: var(--s5); padding: 12px 0; border-bottom: 1px solid var(--rule); }
-.subtabs button { font: inherit; font-size: 13px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); background: none; border: 0; padding: 0; cursor: pointer; }
+.term h4 { margin: 0 0 8px; font-size: 11.5px; font-weight: 500; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); display: flex; justify-content: space-between; }
+.term h4 em { font-style: normal; letter-spacing: 0; text-transform: none; }
+.wl { list-style: none; margin: 0 0 14px; padding: 0; } .wl li { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid var(--rule); cursor: pointer; }
+.wl li[aria-selected=true] { color: var(--text); font-weight: 600; }
+.kv { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; font-size: 13.5px; margin-bottom: 14px; } .kv span:nth-child(odd) { color: var(--muted); }
+.chart-tools { display: flex; gap: 14px; align-items: center; font-size: 13px; color: var(--muted); margin-bottom: 6px; flex-wrap: wrap; }
+.chart-tools button { background: none; border: 0; padding: 0; cursor: pointer; color: var(--muted); } .chart-tools button[aria-pressed=true] { color: var(--text); text-decoration: underline; text-underline-offset: 4px; }
+.pend { list-style: none; margin: 0; padding: 0; font-size: 13.5px; } .pend li { padding: 8px 0; border-bottom: 1px solid var(--rule); } .pend .w { color: var(--muted); font-size: 12.5px; }
+.rules { margin: 0; padding: 0; list-style: none; font-size: 13.5px; }
+.rules li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--rule); } .rules li span:first-child { color: var(--muted); }
+.subtabs { display: flex; gap: var(--s5); padding: 9px 14px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); align-items: center; }
+.subtabs button { background: none; border: 0; padding: 0; font-size: 12px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); cursor: pointer; }
 .subtabs button[aria-selected=true] { color: var(--text); }
-.keys { display: flex; flex-wrap: wrap; gap: 6px 22px; padding: 12px 0; font-size: 13px; color: var(--muted); border-top: 1px solid var(--rule); margin-top: var(--s5); }
-.keys kbd { font: inherit; color: var(--text); border: 1px solid var(--rule2); padding: 0 5px; margin-right: 5px; }
+.term table { font-size: 14px; } .term td, .term th { padding: 9px 12px 9px 14px; }
+.keys { display: flex; flex-wrap: wrap; gap: 6px 20px; padding: 8px 14px; font-size: 12.5px; color: var(--muted); border-top: 1px solid var(--rule); }
+.keys kbd { color: var(--text); margin-right: 5px; }
+.why-box { font-size: 13px; color: var(--muted); border-top: 1px solid var(--rule); padding-top: 10px; margin-top: 10px; }
+.overlay-msg { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; background: rgb(0 0 0 / .55); z-index: 3; }
+html[data-mode=light] .overlay-msg { background: rgb(243 244 245 / .8); }
+.overlay-msg h2 { font-size: 34px; letter-spacing: -.03em; margin: 0 0 8px; }
+.btn { display: inline-block; background: var(--text); color: var(--bg); border: 0; padding: 10px 22px; font-weight: 600; cursor: pointer; font-size: 15px; }
+.btn.ghost { background: none; color: var(--text); border: 1px solid var(--rule2); }
 
-/* the companies web */
-.webtip { position: absolute; z-index: 6; pointer-events: none; background: var(--bg); border: 1px solid var(--rule2); padding: 9px 12px; font-size: 13.5px; min-width: 180px; }
-.webtip b { font-weight: 600; } .webtip div { color: var(--muted); }
+/* ---------- league ---------- */
+.rank { font-size: 26px; font-weight: 500; color: var(--muted); width: 56px; }
+.too-small { color: var(--faint); font-size: 14px; }
 
-/* search palette */
+/* ---------- palette ---------- */
 .pal { position: fixed; inset: 0; z-index: 40; background: rgb(0 0 0 / .55); display: grid; justify-items: center; align-items: start; padding-top: 12vh; }
-.pal-box { width: min(560px, 92vw); background: var(--bg); border: 1px solid var(--rule2); }
+.pal-box { width: min(600px, 92vw); background: var(--bg); border: 1px solid var(--rule2); }
 .pal-in { display: flex; gap: 10px; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--rule); color: var(--muted); }
 .pal-in input { flex: 1; font: inherit; font-size: 17px; color: var(--text); background: none; border: 0; outline: none; }
-.pal ul { list-style: none; margin: 0; padding: 6px; max-height: 50vh; overflow: auto; }
+.pal ul { list-style: none; margin: 0; padding: 6px; max-height: 52vh; overflow: auto; }
 .pal li.g { font-size: 12.5px; color: var(--muted); padding: 10px 10px 4px; }
-.pal li.r { display: flex; justify-content: space-between; padding: 9px 10px; cursor: pointer; }
+.pal li.r { display: flex; justify-content: space-between; gap: 12px; padding: 9px 10px; cursor: pointer; }
 .pal li.r[aria-selected=true] { background: rgb(var(--silk) / .08); }
-.pal li.r span { color: var(--muted); font-size: 13.5px; }
+.pal li.r span { color: var(--muted); font-size: 13.5px; white-space: nowrap; }
 .pal-foot { font-size: 12.5px; color: var(--muted); padding: 8px 16px; border-top: 1px solid var(--rule); }
 
+/* ---------- footer ---------- */
 footer.foot { border-top: 1px solid var(--rule); margin-top: var(--s8); padding: var(--s6) 0 var(--s8); font-size: 14px; color: var(--muted); }
-footer .wrap { display: flex; justify-content: space-between; gap: var(--s5); flex-wrap: wrap; }
+.foot-cols { display: grid; grid-template-columns: 1.4fr repeat(4, 1fr); gap: var(--s5); }
+.foot-cols h5 { margin: 0 0 10px; font-size: 13px; font-weight: 500; color: var(--text); }
+.foot-cols a { display: block; text-decoration: none; padding: 3px 0; } .foot-cols a:hover { color: var(--text); }
+.foot-legal { display: flex; justify-content: space-between; gap: var(--s5); flex-wrap: wrap; margin-top: var(--s6); padding-top: var(--s4); border-top: 1px solid var(--rule); }
 
 @media (max-width: 1100px) {
-  nav.main { display: none; } .grid3 { grid-template-columns: 1fr 1fr; } .two, .co-top { grid-template-columns: minmax(0, 1fr); }
+  nav.main { display: none; } .grid3, .grid4 { grid-template-columns: 1fr 1fr; } .two, .co-top { grid-template-columns: minmax(0, 1fr); }
   .term-grid { grid-template-columns: minmax(0, 1fr); } .term-grid > section + section { border-left: 0; border-top: 1px solid var(--rule); }
-  .month { grid-template-columns: minmax(0, 1fr); }
+  .month { grid-template-columns: minmax(0, 1fr); } .strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .strip > a:nth-child(5) { border-left: 0; padding-left: 0; } .foot-cols { grid-template-columns: 1fr 1fr; }
+  .wall { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 680px) {
-  .wrap { padding: 0 var(--s4); } .grid3 { grid-template-columns: minmax(0, 1fr); } .ladder { display: none; }
-  .tools .search span { display: none; } .rows li { grid-template-columns: 70px minmax(0, 1fr); } .rows .arrow { display: none; }
-  .hide-sm { display: none; } .stamp { white-space: nowrap; font-size: 10.5px; letter-spacing: .1em; padding: 6px 10px; } .tools { gap: var(--s4); } .mark { letter-spacing: .16em; } .tools button { letter-spacing: .08em; } header.top .wrap { gap: var(--s4); } .scene { min-height: 82vh; align-items: end; padding-bottom: var(--s7); }
+  body { font-size: 16px; }
+  .wrap { padding: 0 var(--s4); } .grid3, .grid2, .grid4 { grid-template-columns: minmax(0, 1fr); } .ladder { display: none; }
+  .mark { letter-spacing: .16em; } .tools { gap: var(--s4); } .tools button { letter-spacing: .08em; } header.top .wrap { gap: var(--s4); }
+  .tools .search span { display: none; } .rows li, .cal li { grid-template-columns: 70px minmax(0, 1fr); } .rows .arrow, .cal li > :last-child { display: none; }
+  .hide-sm { display: none; } .stamp { font-size: 10.5px; letter-spacing: .1em; padding: 5px 10px; }
+  .scene { min-height: 88vh; align-items: end; padding-bottom: var(--s7); }
+  .hub { height: auto; min-height: 0; overflow: visible; } .hub canvas { height: 300px; position: relative; display: block; }
+  .hub .title { position: relative; left: auto; top: auto; transform: none; width: auto; padding: var(--s6) 0 0; }
+  .hub .sub { display: none; } .hub-list { display: block; padding: 0 var(--s4); }
+  .strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } .strip > a:nth-child(odd) { border-left: 0; padding-left: 0; }
+  .wall { grid-template-columns: minmax(0, 1fr); transform: none; } .outs { grid-template-columns: 1fr 1fr; }
+  .agents { height: 440px; margin-top: var(--s4); } .agent { padding-left: 0; transform: translate(-50%, -130%); } .agent .cap { display: none; } .agent b { font-size: 12px; white-space: nowrap; }
+  .foot-cols { grid-template-columns: 1fr; } .week button b { font-size: 26px; }
+  table { font-size: 14.5px; } .co-top canvas { display: none; }
 }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+@media (prefers-reduced-motion: reduce) {
+  .words .w { animation: none; opacity: 1; transform: none; } .wall { transition: none; } .act::after { transition: none; }
+}
+
 </style>
 </head>
 <body>
@@ -209,15 +346,13 @@ footer .wrap { display: flex; justify-content: space-between; gap: var(--s5); fl
 <div class="stamp" role="note">Sample data: made-up companies and numbers</div>
 
 <header class="top"><div class="wrap">
-  <a class="mark" href="#overview" aria-label="SEC Crawler, overview">
+  <a class="mark" href="#home" aria-label="SEC Crawler, home">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true">
       <circle cx="12" cy="13" r="3.2"/><circle cx="12" cy="8.4" r="1.8"/>
       <path d="M9.2 11.5 4 8M9 13 3 13M9.2 14.6 4 18.5M14.8 11.5 20 8M15 13 21 13M14.8 14.6 20 18.5M12 6.6V2"/></svg>
     SEC Crawler</a>
   <nav class="main" aria-label="Sections">
-    <a href="#overview" data-nav="overview">Overview</a><span>Findings</span><span>News</span><span>Insiders</span>
-    <a href="#companies" data-nav="companies">Companies</a><span>Compare</span><span>Research</span>
-    <a href="#paper" data-nav="paper">Paper</a><span>Crawler</span><span>Data</span>
+    <a href="#markets" data-nav="markets">Markets</a><a href="#research" data-nav="research">Research</a><a href="#data" data-nav="data">Data</a><a href="#tools" data-nav="tools">Tools</a>
   </nav>
   <div class="tools">
     <button type="button" class="search" id="openPal" aria-label="Search, Command K"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><span>Search</span><kbd>⌘K</kbd></button>
@@ -225,140 +360,21 @@ footer .wrap { display: flex; justify-content: space-between; gap: var(--s5); fl
   </div>
 </div></header>
 
-<main>
-<!-- OVERVIEW -->
-<section class="screen" id="scr-overview" aria-label="Overview">
-  <nav class="ladder" aria-label="Parts of this page">
-    <a href="#ov-today" aria-label="Today" aria-current="true"></a><a href="#ov-panels" aria-label="At a glance"></a><a href="#ov-checks" aria-label="Recent checks"></a>
-  </nav>
-  <div class="scene" id="ov-today">
-    <canvas class="web" id="heroWeb" aria-hidden="true"></canvas>
-    <div class="wrap" style="width:100%"><div class="copy">
-      <h1 class="display d1">What stood out, filed today.</h1>
-      <p class="lede">The 07:02 check read 37 new filings from 21 companies. Four findings appeared for the first time, one of them high.</p>
-      <div class="acts"><a class="act" href="#ov-panels">See today</a><a class="act" href="#paper">Paper account</a></div>
-    </div></div>
+<main id="app"></main>
+
+<footer class="foot"><div class="wrap">
+  <div class="foot-cols">
+    <div><a class="mark" href="#home" style="margin-bottom:12px">SEC Crawler</a><p style="margin:0;max-width:32ch">Research on what 61 large US companies file with the SEC. Runs on this computer.</p></div>
+    <div><h5>Markets</h5><a href="#today">Today</a><a href="#dashboards">Dashboards</a><a href="#calendar">Calendar</a><a href="#companies">Companies</a><a href="#bigpicture">Big picture</a></div>
+    <div><h5>Research</h5><a href="#notes">Daily note</a><a href="#library">Findings library</a><a href="#chart">Chart of the day</a><a href="#study">Event study</a><a href="#reader">Filing reader</a><a href="#insiders">Insider history</a></div>
+    <div><h5>Data</h5><a href="#data">All sources</a><a href="#data/filings">Filings</a><a href="#data/insiders">Insiders</a><a href="#data/funds">Funds</a><a href="#data/shorts">Short selling</a><a href="#data/attention">Attention</a></div>
+    <div><h5>Tools</h5><a href="#lab/risk">Risk and correlation</a><a href="#lab/drawdown">Drawdown</a><a href="#lab/size">Position size</a><a href="#sim/paper">Paper account</a><a href="#sim/replay">Replay</a><a href="#league">League</a></div>
   </div>
-
-  <div class="wrap" id="ov-panels">
-    <div class="section-head"><h2 class="display d2">At a glance</h2><span class="note">Each panel says where its figure comes from.</span></div>
-    <div class="grid3" id="panels"></div>
-  </div>
-
-  <div class="wrap" id="ov-checks">
-    <div class="section-head"><h2 class="display d2">Recent checks</h2><span class="note">What each check found for the first time.</span></div>
-    <div class="chart-host" id="checkLine"></div>
-    <div class="month"><h4>December 2026</h4><ul class="rows" id="checkRows"></ul></div>
-  </div>
-</section>
-
-<!-- COMPANIES -->
-<section class="screen" id="scr-companies" aria-label="Companies" hidden>
-  <div class="wrap">
-    <div style="text-align:center;margin-top:var(--s6)"><h1 class="display d1">Companies</h1>
-      <p class="lede" style="margin:var(--s4) auto 0">The watchlist as a web: one thread per sector, one drop per company. The more findings a company has, the nearer the centre it sits.</p></div>
-    <div class="chart-host" style="height:min(70vh,640px);margin-top:var(--s5)"><canvas class="web" id="coWeb" style="width:100%;height:100%;display:block" aria-label="Companies by sector, sample data"></canvas></div>
-    <div class="legend" style="justify-content:center"><span><svg width="10" height="10"><circle cx="5" cy="5" r="4" fill="var(--up)"/></svg>Up on the day, with a + in its label</span><span><svg width="10" height="10"><circle cx="5" cy="5" r="4" fill="var(--down)"/></svg>Down, with a −</span><span>Nearer the centre: more findings</span></div>
-    <div class="searchbox" style="margin-top:var(--s7)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="coSearch" placeholder="Search by ticker or name" aria-label="Search companies"><span class="note">Enter</span></div>
-    <div class="filters" id="secFilters" style="margin:var(--s6) 0 var(--s3)"></div>
-    <p class="note" id="coCount"></p>
-    <table id="coTable"></table>
-  </div>
-</section>
-
-<!-- COMPANY -->
-<section class="screen" id="scr-company" aria-label="Company" hidden>
-  <div class="wrap">
-    <p class="crumb"><a href="#companies">Companies</a> / Chips</p>
-    <div class="co-top"><div>
-      <h1 class="display d1">Corvo Semiconductor</h1>
-      <div class="price"><span class="big" id="coLast"></span><span class="up">+1.37 (+1.84%) on the day</span><span class="live">CRVO, close of Dec 10. Tiingo, private copy only.</span></div>
-      <p class="lede">Chips. Revenue of $9.42bn in the year to Sep 27, up 6.1%, with an operating margin of 21.4%. Four findings in the past year, the strongest high.</p>
-      <div class="acts"><button class="act" type="button">Pin</button><a class="act" href="#companies">Compare</a><button class="act" type="button">Read its latest filing</button></div>
-    </div>
-    <canvas class="web" id="coMini" style="width:100%;height:260px" aria-hidden="true"></canvas></div>
-    <div class="tabs" role="tablist"><button role="tab" aria-selected="true">Overview</button><button role="tab" aria-selected="false">Findings</button><button role="tab" aria-selected="false">Price and risk</button><button role="tab" aria-selected="false">Filings</button><button role="tab" aria-selected="false">Insiders</button><button role="tab" aria-selected="false">Owners</button><button role="tab" aria-selected="false">News</button><button role="tab" aria-selected="false">Numbers</button></div>
-    <div class="two">
-      <div>
-        <h3>The past year, with what was filed</h3>
-        <p class="note" style="margin:0 0 var(--s4)">Daily close. Under it, the day each filing, insider trade, news spike and finding became public.</p>
-        <div class="legend">
-          <span><svg width="11" height="11"><path d="M5.5 1L10 10H1Z" fill="var(--up)"/></svg>Insider buy</span>
-          <span><svg width="11" height="11"><path d="M5.5 10L10 1H1Z" fill="var(--down)"/></svg>Insider sale</span>
-          <span><svg width="11" height="11"><rect x="1" y="1" width="9" height="9" fill="none" stroke="var(--muted)" stroke-width="1.4"/></svg>Filing</span>
-          <span><svg width="11" height="11"><circle cx="5.5" cy="5.5" r="4" fill="none" stroke="var(--text)" stroke-width="1.4"/></svg>News</span>
-          <span><svg width="12" height="12"><path d="M6 0L12 6L6 12L0 6Z" fill="var(--text)"/></svg>Finding</span></div>
-        <div class="chart-host" id="coChart"></div>
-        <p class="src">Tiingo daily closes to Dec 10, 2026. Filing times are the SEC's acceptance times.</p>
-
-        <h3 style="margin-top:var(--s7)">Against its sector</h3>
-        <p class="note" style="margin:0 0 var(--s4)">Corvo (filled) against the other 6 chip companies on the watchlist. The dashed tick is the middle.</p>
-        <div id="peers"></div>
-        <p class="src">SEC XBRL, latest 10-Q. Findings from the crawler's rules.</p>
-
-        <h3 style="margin-top:var(--s7)">Findings</h3>
-        <ul class="rows" id="coFind"></ul>
-      </div>
-      <aside>
-        <h3>Key figures</h3>
-        <div class="kf">
-          <div><span>Revenue growth</span><b class="up">+6.1%</b><em>Quarter to Sep 27</em></div>
-          <div><span>Operating margin</span><b>21.4%</b><em>Down from 24.0%</em></div>
-          <div><span>Volatility, 90 days</span><b>31.4%</b><em>SPY moved 14.8%</em></div>
-          <div><span>Beta to SPY</span><b>1.42</b><em>250 shared days</em></div>
-          <div><span>Deepest fall, 1 year</span><b class="down">−18.7%</b><em>Apr 17 to May 30</em></div>
-          <div><span>Insider trades, 12 months</span><b>3 buys, 1 sale</b><em>Net +$1.1M</em></div>
-        </div>
-        <p class="src">Prices: Tiingo, private. Numbers: SEC XBRL. Risk: worked out from saved closes (docs/quant-math.md).</p>
-        <p class="note" style="margin-top:var(--s5)">Says what happened. Not investment advice.</p>
-      </aside>
-    </div>
-  </div>
-</section>
-
-<!-- PAPER -->
-<section class="screen" id="scr-paper" aria-label="Paper" hidden>
-  <div class="wrap">
-    <div class="section-head" style="margin-top:var(--s6)"><div><h1 class="display d1">Paper account</h1>
-      <p class="lede">$100,000 of fake money and a strategy written down in advance. It tests whether the crawler's findings were followed by anything, against SPY. No broker, no orders, ever.</p></div></div>
-    <div class="term">
-      <div class="term-bar"><span class="sim">Simulated</span><span>Strategy <span class="k">v1</span>, frozen Dec 11</span><span>Equity <span class="k" id="tEq"></span></span><span>Since start <span id="tSince"></span></span><span>SPY, same days <span id="tSpy"></span></span><span>Sharpe <span class="k">0.71</span></span><span>Deepest fall <span class="down">−4.9%</span></span></div>
-      <div class="term-grid">
-        <section><h4>Waiting for the open</h4>
-          <ul class="pend">
-            <li><b>HLDN</b>, not traded<div class="w">Large sale (high). Public Dec 10, 17:02 ET. The strategy only acts on insider buys and clusters (rule 1).</div></li>
-            <li><b>BRWT</b>, not traded<div class="w">Risk factor changes (low). Not a rule the strategy uses.</div></li>
-            <li><b>KSTR</b>, open 120 sh at Dec 11's open<div class="w">Insider cluster (medium). Public Dec 10, 18:31 ET, so the earliest fill is 09:30 ET today.</div></li>
-          </ul></section>
-        <section><h4>Equity and SPY, both from $100,000</h4><div class="chart-host" id="ppChart"></div></section>
-        <section><h4>The rules</h4>
-          <ul class="rules">
-            <li><span>Opens on</span><span>insider cluster, first buy</span></li>
-            <li><span>Earliest fill</span><span>next open after public</span></li>
-            <li><span>Size</span><span>5% of equity</span></li>
-            <li><span>Most in one company</span><span>10%</span></li>
-            <li><span>Most in one sector</span><span>25%</span></li>
-            <li><span>Exit</span><span>20 trading days, or −8%</span></li>
-            <li><span>Costs</span><span>5 bp slippage a side</span></li>
-          </ul></section>
-      </div>
-      <div class="subtabs" role="tablist"><button role="tab" aria-selected="true">Positions</button><button role="tab" aria-selected="false">Fills</button><button role="tab" aria-selected="false">Journal</button></div>
-      <table id="ppPos"></table>
-      <h3 style="margin-top:var(--s6)">Journal</h3>
-      <ul class="rows" id="ppLog"></ul>
-      <div class="keys"><span><kbd>⌘K</kbd>search</span><span><kbd>g</kbd><kbd>p</kbd>paper</span><span><kbd>j</kbd><kbd>k</kbd>move</span><span><kbd>b</kbd>backtest</span><span><kbd>?</kbd>all keys</span></div>
-    </div>
-    <div class="section-head"><h2 class="display d2">Backtest</h2><span class="sim bt">Simulated, past data</span></div>
-    <p class="note" style="margin-top:-8px">The same rules and timing over 2023 to 2025, on findings replayed with only what was public each day. Kept apart from the live account above.</p>
-    <div class="chart-host" id="btChart" style="margin-top:var(--s4)"></div>
-  </div>
-</section>
-</main>
-
-<footer class="foot"><div class="wrap"><span>SEC Crawler. Research on what large companies file with the SEC.</span><span>Says what happened. Not investment advice. Paper results are simulated.</span></div></footer>
+  <div class="foot-legal"><span>Says what happened. Not investment advice. Paper results are simulated.</span><span><a href="#method">Methodology</a> &nbsp; <a href="#sources">Sources</a></span></div>
+</div></footer>
 
 <div class="pal" id="pal" hidden><div class="pal-box" role="dialog" aria-label="Search">
-  <div class="pal-in"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="palIn" placeholder="Company, finding or section" aria-label="Search"><span class="note">Esc</span></div>
+  <div class="pal-in"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="palIn" placeholder="Company, finding, note or page" aria-label="Search"><span class="note">Esc</span></div>
   <ul id="palList" role="listbox"></ul><div class="pal-foot">↑ ↓ to move. Enter to open.</div></div></div>
 
 <script>
@@ -552,202 +568,842 @@ function boot(storeKey) {
   window.addEventListener("hashchange", show); show();
 }
 
-(() => {
-  const S = SAMPLE, $ = id => document.getElementById(id);
+// ===================== core: sample data, the web, small charts, pages =====================
+const S = SAMPLE, $ = (q, r = document) => r.querySelector(q), $$ = (q, r = document) => [...r.querySelectorAll(q)];
+const STILL = new URLSearchParams(location.search).has("still");   // screenshots: draw everything finished
+const REDUCE = STILL || matchMedia("(prefers-reduced-motion: reduce)").matches;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-  // ---- more made-up companies, so the web has enough drops (sample data) ----
+// ---- more made-up companies, so lists and webs have enough rows (SAMPLE DATA) ----
+const SECTORS = ["Chips", "Software", "Banks", "Insurance", "Health", "Consumer", "Retail", "Industrials", "Energy", "Media", "Autos"];
+const CO = (() => {
   let seed = 7; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const SECTORS = ["Chips", "Software", "Banks", "Insurance", "Health", "Consumer", "Retail", "Industrials", "Energy", "Media", "Autos"];
   const ROOTS = ["Alder", "Brook", "Cinder", "Dunmore", "Ember", "Fallow", "Granite", "Harbor", "Ivory", "Juniper", "Kiln", "Lumen", "Meridian",
     "Northgate", "Orchard", "Pallas", "Quarry", "Rook", "Sable", "Thistle", "Umber", "Vale", "Wren", "Yarrow", "Ashby", "Bellweather", "Crane",
-    "Delphine", "Eastmere", "Foxglove", "Gilder", "Hollis", "Inkwell", "Jessamy", "Kestrel", "Larch", "Mossway", "Nettle", "Osprey", "Peregrine",
-    "Quill", "Rowan", "Sorrel", "Tamsin", "Upland", "Verity", "Willow", "Yew", "Zephyr", "Briar", "Coral", "Drift", "Elm"];
+    "Delphine", "Eastmere", "Foxglove", "Gilder", "Hollis", "Inkwell", "Jessamy", "Larch", "Mossway", "Nettle", "Osprey", "Peregrine",
+    "Quill", "Rowan", "Sorrel", "Tamsin", "Upland", "Verity", "Willow", "Yew", "Zephyr", "Briar", "Coral", "Drift", "Elm", "Fennel"];
   const KIND = { Chips: "Semiconductor", Software: "Systems", Banks: "Bancorp", Insurance: "Mutual", Health: "Therapeutics", Consumer: "Brands",
     Retail: "Stores", Industrials: "Works", Energy: "Resources", Media: "Studios", Autos: "Motors" };
-  const CO = [{ t: "CRVO", name: "Corvo Semiconductor", sector: "Chips", chg: 1.84, n: 4, top: "high" }];
-  ROOTS.forEach((root, i) => { const sec = SECTORS[i % SECTORS.length]; const n = Math.floor(r() * r() * 7);
-    CO.push({ t: (root.slice(0, 3) + KIND[sec][0]).toUpperCase(), name: root + " " + KIND[sec], sector: sec, chg: +((r() - .48) * 4.2).toFixed(2), n,
-      top: n ? (n > 3 ? "high" : n > 1 ? "medium" : "low") : null, close: +(20 + r() * 380).toFixed(2) }); });
-  CO[0].close = +S.price.at(-1).toFixed(2);
-
-  // ---- the night sky: still stars, drawn once ----
-  const sky = $("sky");
-  const drawSky = () => { const d = devicePixelRatio || 1; sky.width = innerWidth * d; sky.height = innerHeight * d; const c = sky.getContext("2d"); c.scale(d, d);
-    let s2 = 42; const q = () => (s2 = (s2 * 48271) % 2147483647) / 2147483647;
-    const g = c.createRadialGradient(innerWidth * .7, innerHeight * .4, 0, innerWidth * .7, innerHeight * .4, innerWidth * .6);
-    g.addColorStop(0, "rgba(120,124,132,.10)"); g.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = g; c.fillRect(0, 0, innerWidth, innerHeight);
-    for (let i = 0; i < 420; i++) { const x = q() * innerWidth, y = q() * innerHeight, big = q() > .985;
-      c.fillStyle = `rgba(235,238,242,${(big ? .9 : .15 + q() * .45).toFixed(2)})`; c.beginPath(); c.arc(x, y, big ? 1.4 : q() * .9 + .2, 0, 7); c.fill(); } };
-  drawSky(); addEventListener("resize", drawSky);
-
-  // ---- the web: spokes from a hub, a capture spiral that sags between them, threads to the edges ----
-  // opts: spokes (count), rings, cx/cy/R as fractions of the canvas, labels (one per spoke), drops [{spoke, at (0-1 from hub), colour, data}]
-  function web(canvas, opts) {
-    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches || new URLSearchParams(location.search).has("still");   // ?still for screenshots
-    let hits = [], start = null;
-    const paint = t => {
-      const d = devicePixelRatio || 1, W = canvas.clientWidth, H = canvas.clientHeight;
-      if (!W || !H) return;
-      canvas.width = W * d; canvas.height = H * d; const c = canvas.getContext("2d"); c.scale(d, d);
-      const css = getComputedStyle(document.documentElement), silk = css.getPropertyValue("--silk").trim(), glow = +css.getPropertyValue("--glow");
-      const cx = W * (opts.cx ?? .5), cy = H * (opts.cy ?? .5), R = Math.min(W, H) * (opts.R ?? .42) * (opts.labels && W < 560 ? .68 : 1), n = opts.spokes;
-      let s3 = opts.seed || 3; const q = () => (s3 = (s3 * 48271) % 2147483647) / 2147483647;
-      const ang = [...Array(n)].map((_, i) => -Math.PI / 2 + i * 2 * Math.PI / n + (q() - .5) * .18);
-      const len = ang.map(() => R * (.9 + q() * .12));
-      const at = (i, f) => [cx + Math.cos(ang[i]) * len[i] * f, cy + Math.sin(ang[i]) * len[i] * f];
-      c.lineCap = "round"; c.shadowColor = `rgb(${silk} / .9)`; c.shadowBlur = glow;
-      const spokesT = Math.min(1, t / .35), spiralT = Math.max(0, (t - .3) / .7);
-      // anchor threads to the edges, then the spokes
-      c.strokeStyle = `rgb(${silk} / .22)`; c.lineWidth = .8;
-      [0, Math.floor(n / 3), Math.floor(2 * n / 3)].forEach(i => { const [x, y] = at(i, 1); const ex = cx + Math.cos(ang[i]) * R * 3, ey = cy + Math.sin(ang[i]) * R * 3;
-        c.beginPath(); c.moveTo(x, y); c.lineTo(x + (ex - x) * spokesT, y + (ey - y) * spokesT); c.stroke(); });
-      c.strokeStyle = `rgb(${silk} / .55)`; c.lineWidth = 1.1;
-      ang.forEach((_, i) => { const [x, y] = at(i, spokesT); c.beginPath(); c.moveTo(cx, cy); c.lineTo(x, y); c.stroke(); });
-      // capture spiral: one long thread, each segment sagging toward the hub like real silk
-      const turns = opts.rings || 9, steps = turns * n, shown = Math.floor(steps * spiralT);
-      c.strokeStyle = `rgb(${silk} / .42)`; c.lineWidth = .75; c.beginPath();
-      for (let k = 0; k <= shown; k++) { const i = k % n, f = .16 + .8 * (k / steps); const [x, y] = at(i, f);
-        if (!k) { c.moveTo(x, y); continue; }
-        const j = (k - 1) % n, fp = .16 + .8 * ((k - 1) / steps), [px, py] = at(j, fp);
-        const mx = (x + px) / 2, my = (y + py) / 2, sag = .1; c.quadraticCurveTo(mx + (cx - mx) * sag, my + (cy - my) * sag, x, y); }
-      c.stroke();
-      // the hub
-      c.fillStyle = `rgb(${silk} / .8)`; c.beginPath(); c.arc(cx, cy, 2.2, 0, 7); c.fill();
-      // labels at the spoke ends
-      c.shadowBlur = 0;
-      if (opts.labels && t >= 1) { c.font = "12.5px " + css.getPropertyValue("--font"); c.fillStyle = css.getPropertyValue("--muted");
-        opts.labels.forEach((lab, i) => { const [x, y] = at(i, 1.09); c.textAlign = Math.abs(Math.cos(ang[i])) < .2 ? "center" : Math.cos(ang[i]) > 0 ? "left" : "right"; c.fillText(lab, x, y + 4); }); }
-      // dew drops: shape is the same, colour says up or down, and the hover label carries the sign
-      hits = [];
-      if (opts.drops && t >= 1) opts.drops.forEach(dp => { const [x, y] = at(dp.spoke, dp.at);
-        c.shadowColor = dp.colour; c.shadowBlur = glow ? 10 : 0; c.fillStyle = dp.colour; c.beginPath(); c.arc(x, y, dp.r || 4.5, 0, 7); c.fill();
-        c.shadowBlur = 0; c.strokeStyle = css.getPropertyValue("--bg"); c.lineWidth = 1.5; c.stroke(); hits.push({ x, y, dp }); });
-    };
-    const loop = now => { if (start === null) start = now; const t = reduce ? 1 : Math.min(1, (now - start) / 2200); paint(t); if (t < 1) requestAnimationFrame(loop); };
-    const run = () => { start = null; requestAnimationFrame(loop); };
-    new ResizeObserver(() => paint(1)).observe(canvas);
-    new MutationObserver(() => paint(1)).observe(document.documentElement, { attributes: true, attributeFilter: ["data-mode"] });
-    if (opts.onHover) {
-      canvas.addEventListener("mousemove", ev => { const b = canvas.getBoundingClientRect(), x = ev.clientX - b.left, y = ev.clientY - b.top;
-        let best = null, bd = 12; hits.forEach(h => { const dd = Math.hypot(h.x - x, h.y - y); if (dd < bd) { bd = dd; best = h; } }); opts.onHover(best, x, y); });
-      canvas.addEventListener("mouseleave", () => opts.onHover(null));
-      canvas.addEventListener("click", () => { if (canvas._hit) location.hash = "#company"; });
-    }
-    return run;
-  }
-  const replay = {};
-  replay.hero = web($("heroWeb"), { spokes: 17, rings: 12, cx: .72, cy: .5, R: .4, seed: 11 });
-  replay.mini = web($("coMini"), { spokes: 11, rings: 7, cx: .5, cy: .5, R: .44, seed: 5 });
-
-  // the companies web
-  const tipEl = document.createElement("div"); tipEl.className = "webtip"; tipEl.hidden = true; $("coWeb").parentElement.append(tipEl);
-  const maxN = Math.max(...CO.map(c => c.n));
-  const perSector = {};
-  const drops = CO.map(c => { const i = SECTORS.indexOf(c.sector), k = perSector[c.sector] = (perSector[c.sector] || 0) + 1;
-    return { spoke: i, at: Math.min(.97, .3 + .66 * (1 - c.n / maxN) + (k % 3) * .035), colour: c.chg >= 0 ? "#2bb3a3" : "#f0703c", r: c.t === "CRVO" ? 6 : 4.5, data: c }; });
-  replay.co = web($("coWeb"), { spokes: SECTORS.length, rings: 10, R: .4, seed: 9, labels: SECTORS.map(s => `${s} ${CO.filter(c => c.sector === s).length}`), drops,
-    onHover: (h, x, y) => { $("coWeb")._hit = h; $("coWeb").style.cursor = h ? "pointer" : "default"; if (!h) { tipEl.hidden = true; return; }
-      const c = h.dp.data; tipEl.innerHTML = `<b>${c.name}</b> ${c.t}<div><span class="${dirClass(c.chg)}">${fmt.signed(c.chg)}</span> on the day</div><div>${c.n} finding${c.n === 1 ? "" : "s"}${c.top ? ", strongest " + c.top : ""}</div><div style="font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;margin-top:4px">Sample data</div>`;
-      tipEl.hidden = false; tipEl.style.left = Math.min(x + 16, $("coWeb").clientWidth - 200) + "px"; tipEl.style.top = (y + 12) + "px"; } });
-
-  // ---- overview panels: a title, one figure, one sentence, a small chart, a source ----
-  const spark = (vals, cls, vals2) => { const W = 300, H = 64, lo = Math.min(...vals, ...(vals2 || vals)), hi = Math.max(...vals, ...(vals2 || vals));
-    const path = v => v.map((y, i) => (i ? "L" : "M") + (i / (v.length - 1) * W).toFixed(1) + " " + (H - 4 - (y - lo) / (hi - lo || 1) * (H - 8)).toFixed(1)).join("");
-    return `<svg class="mini" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path class="${cls}" d="${path(vals)}" vector-effect="non-scaling-stroke"/>${vals2 ? `<path class="l2" d="${path(vals2)}" vector-effect="non-scaling-stroke"/>` : ""}</svg>`; };
-  const bars = (vals, signed) => { const W = 300, H = 64, m = Math.max(...vals.map(Math.abs)), bw = W / vals.length;
-    return `<svg class="mini" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><line class="base" x1="0" x2="${W}" y1="${signed ? H / 2 : H - .5}" y2="${signed ? H / 2 : H - .5}"/>` +
-      vals.map((v, i) => { const h = Math.abs(v) / m * (signed ? H / 2 - 4 : H - 6), x = i * bw + 2, y = signed ? (v >= 0 ? H / 2 - h : H / 2) : H - h;
-        return `<rect class="${signed ? (v >= 0 ? "b-up" : "b-down") : "b"}" x="${x}" y="${y}" width="${bw - 4}" height="${h}"/>`; }).join("") + `</svg>`; };
-  const eqEnd = S.eq.at(-1), spyEnd = S.spyEq.at(-1);
-  $("panels").innerHTML = [
-    `<div class="pnl"><h3>Newest high finding</h3><div class="fig">Halden Rail <span class="str" data-s="high"><i><b></b></i>high</span></div><p>A director sold $31.2M of stock, 64x the median of the company's 18 earlier insider sales.</p>${bars([1.1, .4, 2.3, .8, 1.6, .5, 31.2])}<p class="src">SEC Form 4, accepted Dec 10, 17:02 ET. Bars: its saved sales, $M.</p></div>`,
-    `<div class="pnl"><h3>Findings this week</h3><div class="fig">9 <span class="up" style="font-size:17px">+3 on last week</span></div><p>Most from insider trades (4) and quarterly numbers (3). One high, three medium.</p>${bars([1, 3, 0, 2, 3])}<p class="src">Findings log, Mon Dec 7 to Thu Dec 11.</p></div>`,
-    `<div class="pnl"><h3>SPY</h3><div class="fig">$604.31 <span class="up" style="font-size:17px">+0.42%</span></div><p>Up 3 of the last 5 sessions. The watchlist's middle company rose 0.31%.</p>${spark(S.spyPx.slice(-90), "l")}<p class="src">Tiingo close, Dec 10. Private copy only.</p></div>`,
-    `<div class="pnl"><h3>Insiders, 30 days</h3><div class="fig">Net sold <span class="down" style="font-size:17px">−$84.6M</span></div><p>11 open-market buys and 37 sales across 19 companies. Sales outweighed buys in 9 of 11 sectors.</p>${bars([2, -5, 1, -9, -3, 4, -6, -2, -8, 1, -4, -7], true)}<p class="src">SEC Form 4s, by week. Buys teal and up, sales orange and down.</p></div>`,
-    `<div class="pnl"><h3>10-year Treasury</h3><div class="fig">4.18% <span class="down" style="font-size:17px">−0.03 pt</span></div><p>Fetched from FRED when this page opened. Never saved, so there is no history line here.</p><p class="src" style="margin-top:var(--s5)">This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.</p></div>`,
-    `<div class="pnl"><h3>Paper account <span class="sim" style="margin-left:6px">Simulated</span></h3><div class="fig">${fmt.usd(eqEnd, 0)} <span class="${dirClass(eqEnd - 1e5)}" style="font-size:17px">${fmt.signed((eqEnd / 1e5 - 1) * 100)}</span></div><p>SPY ${fmt.signed((spyEnd / 1e5 - 1) * 100)} over the same days. Three simulated positions open.</p>${spark(S.eq, "l", S.spyEq)}<p class="src">Solid: the account. Dashed: SPY. Fake money.</p></div>`,
-  ].join("");
-  const checks = [["Dec 11", "4 new findings: a $31.2M director sale at Halden Rail (high), risk factors rewritten at Brightwater Bank"],
-    ["Dec 10", "2 new findings: Corvo's inventory against revenue moved from low to medium"], ["Dec 9", "No new findings. 22 filings read, every number matched"],
-    ["Dec 8", "3 new findings: an insider cluster at Kestrel Air, a first open-market buy at Brightwater Bank"], ["Dec 7", "1 new finding: Ondine Pharma's receivables"]];
-  $("checkRows").innerHTML = checks.map(([d, t]) => `<li><span class="d">${d}</span><span class="t">${t}</span><span class="arrow">→</span></li>`).join("");
-  lineChart($("checkLine"), { dates: S.dates.slice(-60), series: [{ name: "SPY", values: S.spyPx.slice(-60), cls: "price" }], height: 200,
-    events: [{ i: 55, kind: "finding", label: "Dec 7: 1 new finding" }, { i: 56, kind: "finding", label: "Dec 8: 3 new findings" }, { i: 58, kind: "finding", label: "Dec 10: 2 new findings" }, { i: 59, kind: "finding", label: "Dec 11: 4 new findings" }],
-    label: "SPY with each check's new findings marked (sample data)" });
-
-  // ---- companies list ----
-  let secOn = "All";
-  const drawTable = () => { const qv = $("coSearch").value.trim().toLowerCase();
-    const rows = CO.filter(c => (secOn === "All" || c.sector === secOn) && (!qv || c.t.toLowerCase().includes(qv) || c.name.toLowerCase().includes(qv)))
-      .sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
-    $("coCount").textContent = `Showing ${rows.length} of ${CO.length} companies, most findings first`;
-    $("coTable").innerHTML = `<thead><tr><th></th><th>Company</th><th class="hide-sm">Sector</th><th class="n">Close</th><th class="n">Day</th><th class="n">Findings</th><th class="hide-sm">Strongest</th></tr></thead><tbody>` +
-      rows.slice(0, 14).map((c, i) => `<tr onclick="location.hash='#company'"><td class="idx">${i + 1}</td><td>${c.name}<span class="tk">${c.t}</span></td><td class="hide-sm">${c.sector}</td><td class="n">${fmt.usd(c.close)}</td><td class="n ${dirClass(c.chg)}">${fmt.signed(c.chg)}</td><td class="n">${c.n}</td><td class="hide-sm">${c.top ? `<span class="str" data-s="${c.top}"><i><b></b></i>${c.top}</span>` : `<span class="note">none</span>`}</td></tr>`).join("") + `</tbody>`; };
-  $("secFilters").innerHTML = ["All", ...SECTORS].map(s => `<button type="button" aria-pressed="${s === "All"}" data-s="${s}">${s === "All" ? "All sectors" : s}<b>${s === "All" ? CO.length : CO.filter(c => c.sector === s).length}</b></button>`).join("");
-  $("secFilters").addEventListener("click", ev => { const b = ev.target.closest("button"); if (!b) return; secOn = b.dataset.s;
-    $("secFilters").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); drawTable(); });
-  $("coSearch").addEventListener("input", drawTable); drawTable();
-
-  // ---- company page ----
-  $("coLast").textContent = fmt.usd(S.price.at(-1));
-  lineChart($("coChart"), { dates: S.dates, series: [{ name: "CRVO", values: S.price, cls: "price" }], events: S.events, height: 300, label: "CRVO daily close with marks (sample data)" });
-  // positions in % of the row's width, so dots stay round at any width
-  const peerRow = (label, note, vals, me) => { const lo = Math.min(...vals, me), hi = Math.max(...vals, me), x = v => (1.5 + (v - lo) / (hi - lo || 1) * 97).toFixed(2) + "%";
-    const sorted = [...vals, me].sort((a, b) => a - b), med = sorted[Math.floor(sorted.length / 2)];
-    return `<div class="peer"><div class="lab"><span>${label}</span><span>${note}</span></div><svg width="100%" height="18" aria-hidden="true"><line class="med" x1="${x(med)}" x2="${x(med)}" y1="0" y2="18"/>${vals.map(v => `<circle class="dot" cx="${x(v)}" cy="9" r="5"/>`).join("")}<circle class="me" cx="${x(me)}" cy="9" r="6"/></svg></div>`; };
-  $("peers").innerHTML = peerRow("Revenue growth, latest quarter", "Corvo +6.1%", [44.7, 12.3, 18.0, -8.4, 31.2, 9.9], 6.1) + peerRow("Operating margin", "Corvo 21.4%", [13.1, 66.9, 28.0, 33.4, 18.2, 24.6], 21.4) +
-    peerRow("Findings, 12 months", "Corvo 4", [2, 1, 3, 0, 1, 2], 4) + peerRow("Insider buying minus selling, 12 months", "Corvo +$1.1M", [-12, -40, -3, 0.4, -8, -22], 1.1);
-  $("coFind").innerHTML = S.findings.filter(f => f.t === "CRVO").map(f => `<li style="grid-template-columns:110px minmax(0,1fr)"><span class="d">${f.date.slice(5).replace("-", "/")}</span><div><span class="str" data-s="${f.s}"><i><b></b></i>${f.s}</span> <span class="t" style="margin-left:8px">${f.rule}</span><div style="margin-top:4px">${f.text}</div><div class="chain"><span>${f.src}</span><span>Public <b>${f.pub}</b></span><span>Earliest simulated fill <b>${f.fill}</b></span></div></div></li>`).join("");
-
-  // ---- paper ----
-  $("tEq").textContent = fmt.usd(eqEnd, 0);
-  $("tSince").innerHTML = `<span class="${dirClass(eqEnd - 1e5)}">${fmt.signed((eqEnd / 1e5 - 1) * 100)}</span>`;
-  $("tSpy").innerHTML = `<span class="${dirClass(spyEnd - 1e5)}">${fmt.signed((spyEnd / 1e5 - 1) * 100)}</span>`;
-  lineChart($("ppChart"), { dates: S.pDates, series: [{ name: "Account", values: S.eq, cls: "paper" }, { name: "SPY", values: S.spyEq, cls: "spy", dash: "4 4" }], height: 250, money: true, labelEnds: true, label: "Simulated equity vs SPY (sample data)" });
-  lineChart($("btChart"), { dates: S.bDates, series: [{ name: "Backtest", values: S.bt, cls: "bt", dash: "6 4" }, { name: "SPY", values: S.btSpy, cls: "spy" }], height: 240, money: true, labelEnds: true, label: "Backtest vs SPY (simulated, sample data)" });
-  $("ppPos").innerHTML = `<thead><tr><th>Company</th><th class="hide-sm">Filled</th><th class="n">Shares</th><th class="n">Fill</th><th class="n">Last</th><th class="n">Simulated P/L</th><th class="hide-sm">Because</th></tr></thead><tbody>` +
-    S.positions.map(p => { const pl = (p.last - p.fill) * p.sh; return `<tr><td>${p.t}</td><td class="hide-sm">${p.day}, 09:30 ET</td><td class="n">${p.sh}</td><td class="n">${fmt.usd(p.fill)}</td><td class="n">${fmt.usd(p.last)}</td><td class="n ${dirClass(pl)}">${fmt.signedUsd(pl)}</td><td class="hide-sm">${p.why}</td></tr>`; }).join("") + `</tbody>`;
-  $("ppLog").innerHTML = S.trades.map(t => `<li><span class="d">${t.day.split(",")[0]}</span><div><span class="t">${t.side} ${t.sh} ${t.t} at ${fmt.usd(t.px)}</span>${t.pl === null ? "" : ` <span class="${dirClass(t.pl)}">${fmt.signedUsd(t.pl)}</span>`}<div class="note" style="font-size:15px;margin-top:2px">${t.why} Costs ${fmt.usd(t.cost)}.</div></div><span class="arrow">→</span></li>`).join("");
-
-  // ---- the parts ladder on the overview ----
-  const ladder = [...document.querySelectorAll(".ladder a")];
-  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) ladder.forEach(a => a.setAttribute("aria-current", a.getAttribute("href") === "#" + e.target.id)); }), { rootMargin: "-45% 0px -45% 0px" });
-  ["ov-today", "ov-panels", "ov-checks"].forEach(id => io.observe($(id)));
-  ladder.forEach(a => a.addEventListener("click", ev => { ev.preventDefault(); $(a.getAttribute("href").slice(1)).scrollIntoView(); }));
-
-  // ---- search palette (⌘K): results grouped by kind ----
-  const ITEMS = [...CO.map(c => ({ g: "Companies", label: c.name, right: c.t, go: "#company" })),
-    ...S.findings.map(f => ({ g: "Findings", label: f.text.slice(0, 64) + "…", right: f.t, go: "#company" })),
-    ...[["Overview", "#overview"], ["Companies", "#companies"], ["Paper account", "#paper"]].map(([l, h]) => ({ g: "Sections", label: l, right: "", go: h }))];
-  let sel = 0, shown = [];
-  const drawPal = () => { const qv = $("palIn").value.trim().toLowerCase();
-    shown = ITEMS.filter(it => !qv || (it.label + " " + it.right).toLowerCase().includes(qv)).slice(0, 12); sel = Math.min(sel, shown.length - 1);
-    let last = ""; $("palList").innerHTML = shown.map((it, i) => { const head = it.g !== last ? `<li class="g">${it.g}</li>` : ""; last = it.g;
-      return head + `<li class="r" role="option" data-i="${i}" aria-selected="${i === sel}">${it.label}<span>${it.right}</span></li>`; }).join("") || `<li class="g">Nothing matches. Try a ticker.</li>`; };
-  const openPal = on => { $("pal").hidden = !on; if (on) { $("palIn").value = ""; sel = 0; drawPal(); $("palIn").focus(); } };
-  $("openPal").addEventListener("click", () => openPal(true));
-  $("pal").addEventListener("click", ev => { const li = ev.target.closest("li.r"); if (li) { location.hash = shown[+li.dataset.i].go; openPal(false); } else if (ev.target.id === "pal") openPal(false); });
-  $("palIn").addEventListener("input", () => { sel = 0; drawPal(); });
-  addEventListener("keydown", ev => {
-    if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === "k") { ev.preventDefault(); openPal($("pal").hidden); return; }
-    if ($("pal").hidden) return;
-    if (ev.key === "Escape") openPal(false);
-    else if (ev.key === "ArrowDown") { ev.preventDefault(); sel = Math.min(sel + 1, shown.length - 1); drawPal(); }
-    else if (ev.key === "ArrowUp") { ev.preventDefault(); sel = Math.max(sel - 1, 0); drawPal(); }
-    else if (ev.key === "Enter" && shown[sel]) { location.hash = shown[sel].go; openPal(false); }
-  });
-
-  // screens: the shared boot() also shows #company, which isn't in the top bar (it lives under Companies)
-  boot("mock-d4-mode");
-  const navFix = () => { const h = (location.hash || "#overview").slice(1), part = h.startsWith("ov-");
-    const on = part ? "overview" : h === "company" ? "companies" : h;
-    document.querySelectorAll("[data-nav]").forEach(a => a.setAttribute("aria-current", a.dataset.nav === on ? "page" : "false"));
-    $("pal").hidden = true;
-    if (part) { $(h).scrollIntoView(); return; }   // a part of the overview: scroll to it, don't redraw
-    scrollTo(0, 0);
-    if (h === "overview") replay.hero(); if (h === "companies") replay.co(); if (h === "company") replay.mini(); };
-  addEventListener("hashchange", navFix); navFix();
+  const list = S.companies.map(c => ({ ...c, sector: c.sector === "Consumer" && c.t === "ARBR" ? "Retail" : c.sector }));
+  ROOTS.forEach((root, i) => { const sec = SECTORS[i % SECTORS.length]; const n = Math.floor(r() * r() * 6);
+    list.push({ t: (root.slice(0, 3) + KIND[sec][0]).toUpperCase(), name: root + " " + KIND[sec], sector: sec, chg: +((r() - .48) * 4.2).toFixed(2), n,
+      top: n ? (n > 3 ? "high" : n > 1 ? "medium" : "low") : null }); });
+  list.forEach((c, i) => { c.close = c.t === "CRVO" ? +S.price.at(-1).toFixed(2) : +(18 + ((i * 7919) % 380) + ((i * 31) % 100) / 100).toFixed(2);
+    c.ins = Math.round(((i * 2654435761) % 1000) / 10 - 60) / 10; c.shortv = 30 + ((i * 37) % 31); c.shortAvg = 32 + ((i * 53) % 25); c.news = +(0.5 + ((i * 13) % 20) / 10).toFixed(1); });
+  return list;
 })();
+const coBy = t => CO.find(c => c.t === t) || CO[0];
+
+// one seeded price line per ticker (SAMPLE), 260 weekdays like SAMPLE.dates
+const SERIES = {};
+function series(t) {
+  if (t === "CRVO") return S.price; if (t === "SPY") return S.spyPx; if (SERIES[t]) return SERIES[t];
+  let h = 0; for (const ch of t) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  let s = h || 1; const rnd = () => (s = (s * 48271) % 2147483647) / 2147483647;
+  const beta = .5 + rnd() * 1.2, own = .008 + rnd() * .014, v = [30 + rnd() * 120];
+  for (let i = 1; i < 260; i++) { const m = S.spyPx[i] / S.spyPx[i - 1] - 1, g = Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
+    v.push(v[i - 1] * (1 + beta * m + own * g)); }
+  return SERIES[t] = v;
+}
+const rets = v => v.slice(1).map((x, i) => x / v[i] - 1);
+const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
+const sd = a => { const m = mean(a); return Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / (a.length - 1)); };
+const corr = (a, b) => { const ma = mean(a), mb = mean(b); let n = 0, da = 0, db = 0;
+  for (let i = 0; i < a.length; i++) { n += (a[i] - ma) * (b[i] - mb); da += (a[i] - ma) ** 2; db += (b[i] - mb) ** 2; } return n / Math.sqrt(da * db); };
+
+// ---- tiny chart pieces (SVG strings) ----
+const spark = (vals, cls = "l", vals2, H = 64) => { const W = 300, all = vals.concat(vals2 || []), lo = Math.min(...all), hi = Math.max(...all);
+  const path = v => v.map((y, i) => (i ? "L" : "M") + (i / (v.length - 1) * W).toFixed(1) + " " + (H - 3 - (y - lo) / (hi - lo || 1) * (H - 6)).toFixed(1)).join("");
+  return `<svg class="mini" style="height:${H}px" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path class="${cls}" d="${path(vals)}" vector-effect="non-scaling-stroke"/>${vals2 ? `<path class="l2" d="${path(vals2)}" vector-effect="non-scaling-stroke"/>` : ""}</svg>`; };
+const bars = (vals, signed, H = 64) => { const W = 300, m = Math.max(...vals.map(Math.abs)) || 1, bw = W / vals.length;
+  return `<svg class="mini" style="height:${H}px" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><line class="base" x1="0" x2="${W}" y1="${signed ? H / 2 : H - .5}" y2="${signed ? H / 2 : H - .5}" vector-effect="non-scaling-stroke"/>` +
+    vals.map((v, i) => { const h = Math.max(1, Math.abs(v) / m * (signed ? H / 2 - 3 : H - 4)), x = i * bw + bw * .12, y = signed ? (v >= 0 ? H / 2 - h : H / 2) : H - h;
+      return `<rect class="${signed ? (v >= 0 ? "b-up" : "b-down") : "b"}" x="${x}" y="${y}" width="${bw * .76}" height="${h}"/>`; }).join("") + `</svg>`; };
+// where today sits against its own past: the track is the 3-year range, the tick its normal, the dot today
+const histBar = (lo, hi, normal, now, far) => { const x = v => 4 + (v - lo) / (hi - lo || 1) * 152;
+  return `<svg class="hist" viewBox="0 0 160 14" aria-hidden="true"><line class="trk" x1="4" x2="156" y1="7" y2="7"/><line class="nrm" x1="${x(normal)}" x2="${x(normal)}" y1="2" y2="12"/><circle class="now ${far ? "far" : ""}" cx="${x(now)}" cy="7" r="4"/></svg>`; };
+const strength = s => s ? `<span class="str" data-s="${s}"><i><b></b></i>${s}</span>` : `<span class="note">none</span>`;
+const words = text => `<span class="words">${text.split(" ").map((w, i) => `<span class="w" style="animation-delay:${REDUCE ? 0 : i * 70}ms">${w}</span>`).join(" ")}</span>`;
+const legal = (src, extra = "") => `<p class="src">${src}</p><p class="legal">${extra ? extra + " " : ""}Says what happened. Not investment advice.</p>`;
+// a heat colour: teal for up, orange for down, stronger with size (the sign is always in the text too)
+const heat = (v, max) => `background:color-mix(in srgb, var(${v >= 0 ? "--up" : "--down"}) ${Math.round(18 + 62 * Math.min(1, Math.abs(v) / max))}%, var(--bg))`;
+
+// ===================== the web =====================
+// Draws one orb web. o: cx, cy, R (px), spokes, rings, rot (radians), tilt (1 = flat face-on, 0.3 = lying down),
+// tint ("r g b" silk colour), seed, t (0-1, how much is spun), labels (one per spoke), drops [{spoke, at, colour, r}],
+// alpha (fade). Returns the drops' screen positions, for hover.
+function drawWeb(c, o) {
+  const css = getComputedStyle(document.documentElement), glow = +css.getPropertyValue("--glow"), silk = o.tint || css.getPropertyValue("--silk").trim();
+  const n = o.spokes, t = o.t ?? 1, A = o.alpha ?? 1, tilt = o.tilt ?? 1, rot = o.rot || 0;
+  let s3 = o.seed || 3; const q = () => (s3 = (s3 * 48271) % 2147483647) / 2147483647;
+  const ang = [...Array(n)].map((_, i) => -Math.PI / 2 + rot + i * 2 * Math.PI / n + (q() - .5) * .18), len = ang.map(() => o.R * (.9 + q() * .12));
+  const at = (i, f) => [o.cx + Math.cos(ang[i]) * len[i] * f, o.cy + Math.sin(ang[i]) * len[i] * f * tilt];
+  c.save(); c.lineCap = "round"; c.shadowColor = `rgb(${silk} / ${.9 * A})`; c.shadowBlur = glow;
+  const spokesT = Math.min(1, t / .35), spiralT = Math.max(0, (t - .3) / .7);
+  // anchor threads out to the edges
+  c.strokeStyle = `rgb(${silk} / ${.22 * A})`; c.lineWidth = .8;
+  [0, Math.floor(n / 3), Math.floor(2 * n / 3)].forEach(i => { const [x, y] = at(i, 1), [ex, ey] = at(i, 3.2);
+    c.beginPath(); c.moveTo(x, y); c.lineTo(x + (ex - x) * spokesT, y + (ey - y) * spokesT); c.stroke(); });
+  c.strokeStyle = `rgb(${silk} / ${.55 * A})`; c.lineWidth = 1.1;
+  ang.forEach((_, i) => { const [x, y] = at(i, spokesT); c.beginPath(); c.moveTo(o.cx, o.cy); c.lineTo(x, y); c.stroke(); });
+  // the capture spiral: one thread, each span sagging toward the hub like real silk
+  const turns = o.rings || 9, steps = turns * n, shown = Math.floor(steps * spiralT);
+  c.strokeStyle = `rgb(${silk} / ${.42 * A})`; c.lineWidth = .75; c.beginPath();
+  for (let k = 0; k <= shown; k++) { const [x, y] = at(k % n, .16 + .8 * (k / steps));
+    if (!k) { c.moveTo(x, y); continue; }
+    const [px, py] = at((k - 1) % n, .16 + .8 * ((k - 1) / steps)), mx = (x + px) / 2, my = (y + py) / 2;
+    c.quadraticCurveTo(mx + (o.cx - mx) * .1, my + (o.cy - my) * .1, x, y); }
+  c.stroke();
+  c.fillStyle = `rgb(${silk} / ${.85 * A})`; c.beginPath(); c.arc(o.cx, o.cy, 2.2, 0, 7); c.fill();
+  c.shadowBlur = 0;
+  if (o.labels && t >= 1) { c.font = "12.5px " + css.getPropertyValue("--font"); c.fillStyle = css.getPropertyValue("--muted"); c.globalAlpha = A;
+    o.labels.forEach((lab, i) => { const [x, y] = at(i, 1.1); c.textAlign = Math.abs(Math.cos(ang[i])) < .2 ? "center" : Math.cos(ang[i]) > 0 ? "left" : "right"; c.fillText(lab, x, y + 4); });
+    c.globalAlpha = 1; }
+  const hits = [];
+  if (o.drops && t >= 1) o.drops.forEach(dp => { const [x, y] = at(dp.spoke % n, dp.at);
+    c.globalAlpha = A; c.shadowColor = dp.colour; c.shadowBlur = glow ? 10 : 0; c.fillStyle = dp.colour; c.beginPath(); c.arc(x, y, dp.r || 4.5, 0, 7); c.fill();
+    c.shadowBlur = 0; c.strokeStyle = css.getPropertyValue("--bg"); c.lineWidth = 1.5; c.stroke(); c.globalAlpha = 1; hits.push({ x, y, dp }); });
+  c.restore();
+  return { hits, at };
+}
+// a canvas sized to its box (sharp on retina); returns the 2-D context and size
+function fit(canvas) { const d = devicePixelRatio || 1, W = canvas.clientWidth, H = canvas.clientHeight;
+  canvas.width = W * d; canvas.height = H * d; const c = canvas.getContext("2d"); c.scale(d, d); return { c, W, H }; }
+// spin a drawing in over ~2 s (or at once if motion is reduced), redraw on resize and on dark/light
+function spin(canvas, paint, ms = 2200) {
+  let start = null, alive = true;
+  const frame = now => { if (!alive || !canvas.isConnected) return; if (start === null) start = now;
+    const t = REDUCE ? 1 : Math.min(1, (now - start) / ms); const g = fit(canvas); if (g.W) paint(g.c, g.W, g.H, t); if (t < 1) requestAnimationFrame(frame); };
+  requestAnimationFrame(frame);
+  const redo = () => { if (!canvas.isConnected) return; const g = fit(canvas); if (g.W) paint(g.c, g.W, g.H, 1); };
+  new ResizeObserver(redo).observe(canvas);
+  new MutationObserver(redo).observe(document.documentElement, { attributes: true, attributeFilter: ["data-mode"] });
+  return { stop: () => alive = false, redo };
+}
+// a glowing line across a hub (the "market line" the sub-pages sit around)
+function glowLine(c, vals, x0, x1, yMid, amp, silk, glow) {
+  const lo = Math.min(...vals), hi = Math.max(...vals);
+  c.save(); c.shadowColor = `rgb(${silk})`; c.shadowBlur = glow * 2; c.strokeStyle = `rgb(${silk} / .75)`; c.lineWidth = 1.4; c.beginPath();
+  vals.forEach((v, i) => { const x = x0 + (x1 - x0) * i / (vals.length - 1), y = yMid + amp / 2 - (v - lo) / (hi - lo) * amp; i ? c.lineTo(x, y) : c.moveTo(x, y); });
+  c.stroke(); c.restore();
+}
+
+// ===================== the night sky (drawn once) =====================
+function drawSky() { const sky = $("#sky"), { c, W, H } = fit(sky);
+  let s2 = 42; const q = () => (s2 = (s2 * 48271) % 2147483647) / 2147483647;
+  [[.72, .38, .55, "120,124,132", .11], [.18, .8, .4, "110,104,130", .07]].forEach(([x, y, r, col, a]) => {
+    const g = c.createRadialGradient(W * x, H * y, 0, W * x, H * y, W * r); g.addColorStop(0, `rgba(${col},${a})`); g.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = g; c.fillRect(0, 0, W, H); });
+  for (let i = 0; i < 460; i++) { const x = q() * W, y = q() * H, big = q() > .985;
+    c.fillStyle = `rgba(235,238,242,${(big ? .9 : .14 + q() * .45).toFixed(2)})`; c.beginPath(); c.arc(x, y, big ? 1.4 : q() * .9 + .2, 0, 7); c.fill(); } }
+
+// ===================== pages =====================
+// Each page is a function returning { html, after } where `after` draws charts once the HTML is on the page.
+// The address says which page: #markets, #company/CRVO/insiders, #lab/risk ...
+const PAGES = {}, HUB_OF = {};
+function page(path, hub, fn) { PAGES[path] = fn; HUB_OF[path] = hub; }
+let current = null;
+function route() {
+  const parts = (location.hash.slice(1) || "home").split("/"); let path = parts[0], arg = parts.slice(1);
+  if (["lab", "sim", "data"].includes(path) && arg[0] && PAGES[path + "/" + arg[0]]) { path = path + "/" + arg[0]; arg = arg.slice(1); }
+  const fn = PAGES[path] || PAGES.home; if (current?.stop) current.stop();
+  const out = fn(...arg); $("#app").innerHTML = out.html; current = out;
+  $$("[data-nav]").forEach(a => a.setAttribute("aria-current", a.dataset.nav === HUB_OF[PAGES[path] ? path : "home"] ? "page" : "false"));
+  $("#pal").hidden = true; if (!out.keepScroll) scrollTo(0, 0);
+  document.title = (out.title ? out.title + ": " : "") + "SEC Crawler (sample data)";
+  out.after?.();
+}
+// lineChart (shared) draws once its box has a width, so call it after the page is placed
+const later = fn => requestAnimationFrame(() => requestAnimationFrame(fn));
+
+// ===================== home: a scroll story, the web changing shape from scene to scene =====================
+const SCENES = [
+  { id: "intro", kicker: "", h: "Read what companies file. See what stood out.", p: "A research tool that reads the SEC filings, insider trades and outside data of 61 large US companies every morning, and says plainly what changed.", go: [["Start with today", "#today"], ["How it works", "#method"]],
+    web: { cx: .7, cy: .52, R: .42, rot: 0, tilt: 1, tint: null } },
+  { id: "markets", kicker: "Markets", h: "Every company, on one web.", p: "Today's measures against their own past, nine dashboards, a calendar of what's due, and a page for each company.", go: [["Open Markets", "#markets"]],
+    web: { cx: .28, cy: .5, R: .36, rot: .5, tilt: .92, tint: "226 230 238", drops: 1 } },
+  { id: "research", kicker: "Research", h: "Each morning's check, written up.", p: "The daily note, every finding by month, the chart of the day, and the event study: what usually followed each kind of finding.", go: [["Open Research", "#research"]],
+    web: { cx: .72, cy: .55, R: .34, rot: 1.1, tilt: .8, tint: "200 190 245", line: 1 } },
+  { id: "data", kicker: "Data", h: "Eight sources. One picture.", p: "SEC filings, insiders, fund holdings, short selling, news attention, energy, the Fed and prices: what each one says today, and what it is allowed to say.", go: [["Open Data", "#data"]],
+    web: { cx: .5, cy: .7, R: .5, rot: 1.6, tilt: .34, tint: "235 214 170", agents: 1 } },
+  { id: "tools", kicker: "Tools", h: "Test an idea without risking a cent.", p: "A lab of calculators on the watchlist's own prices, a simulated paper account run by written rules, and a replay of the past at any speed.", go: [["Open Tools", "#tools"]],
+    web: { cx: .72, cy: .5, R: .38, rot: 2.3, tilt: 1, tint: "170 205 245" } },
+];
+const AGENTS = [
+  { id: "filings", n: "01", name: "Filings", tint: "230 233 238", fig: "37", sub: "new filings today", src: "SEC EDGAR", spark: [22, 31, 18, 40, 27, 35, 37] },
+  { id: "insiders", n: "02", name: "Insiders", tint: "232 196 122", fig: "−$84.6M", sub: "sold net, 30 days", src: "SEC Form 4", spark: [-12, -30, -8, -51, -60, -72, -84.6] },
+  { id: "funds", n: "03", name: "Funds", tint: "180 162 255", fig: "1,914", sub: "funds holding the watchlist", src: "SEC 13F", spark: [1820, 1850, 1872, 1880, 1901, 1914] },
+  { id: "shorts", n: "04", name: "Short selling", tint: "240 163 191", fig: "47%", sub: "of volume sold short", src: "FINRA", private: true, spark: [44, 46, 45, 49, 51, 48, 47] },
+  { id: "attention", n: "05", name: "Attention", tint: "149 200 255", fig: "3.1×", sub: "Halden Rail, against normal", src: "GDELT", spark: [1, 1.1, .9, 1.2, 1, 2.4, 3.1] },
+  { id: "energy", n: "06", name: "Energy", tint: "217 203 176", fig: "$71.84", sub: "WTI crude, a barrel", src: "EIA", spark: [74, 73.2, 72.5, 73.9, 72.1, 71.84] },
+  { id: "fed", n: "07", name: "The Fed", tint: "211 181 245", fig: "4.18%", sub: "10-year Treasury", src: "FRED, Fed RSS", live: true, spark: null },
+  { id: "prices", n: "08", name: "Prices", tint: "191 195 198", fig: "61", sub: "companies, daily closes", src: "Tiingo", private: true, spark: S.spyPx.slice(-30) },
+];
+const lerp = (a, b, f) => a + (b - a) * f;
+const mixTint = (a, b, f) => { const A = (a || "226 230 238").split(" ").map(Number), B = (b || "226 230 238").split(" ").map(Number); return A.map((x, i) => Math.round(lerp(x, B[i], f))).join(" "); };
+
+page("home", "home", () => {
+  const html = `<canvas id="storyWeb" aria-hidden="true"></canvas>
+  <nav class="ladder" aria-label="Scenes">${SCENES.map((s, i) => `<a href="#home" data-scene="${i}" aria-label="${s.kicker || "Start"}"></a>`).join("")}</nav>
+  ${SCENES.map((s, i) => `<section class="scene" id="scene-${s.id}" data-i="${i}"><div class="wrap" style="width:100%"><div class="copy" style="${i % 2 && i !== 3 ? "margin-left:auto" : ""}">
+    ${s.kicker ? `<div class="kicker">${s.kicker}</div>` : ""}<h${i ? 2 : 1} class="display ${i ? "d1" : "d0"}">${i ? s.h : words(s.h)}</h${i ? 2 : 1}>
+    <p class="lede">${s.p}</p><div class="acts">${s.go.map(([l, h]) => `<a class="act" href="${h}">${l}</a>`).join("")}</div></div></div></section>`).join("")}
+  <section class="closing"><div><h2 class="display d1">Says what happened.<br>Never what to do.</h2>
+    <div class="acts" style="justify-content:center"><a class="act" href="#method">Methodology</a><a class="act" href="#sources">Sources</a></div></div></section>`;
+  let raf = 0, alive = true;
+  const companies = CO.map((c, k) => ({ spoke: k % 16, at: .3 + ((k * 37) % 60) / 100, colour: c.chg >= 0 ? "#2bb3a3" : "#f0703c", r: 3.4 }));
+  const paint = () => { raf = 0; if (!alive) return; const cv = $("#storyWeb"); if (!cv) return; const { c, W, H } = fit(cv);
+    // which scene the middle of the screen is in, and how far toward the next
+    const secs = $$(".scene"), mid = scrollY + innerHeight / 2; let i = 0, f = 0;
+    secs.forEach((s, k) => { if (s.offsetTop <= mid) i = k; });
+    const a = secs[i], next = secs[i + 1]; if (next) f = Math.max(0, Math.min(1, (mid - a.offsetTop - a.offsetHeight * .5) / (a.offsetHeight * .6)));
+    const A = SCENES[i].web, B = (SCENES[i + 1] || SCENES[i]).web, m = k => lerp(A[k] ?? 0, B[k] ?? 0, f);
+    const css = getComputedStyle(document.documentElement), glow = +css.getPropertyValue("--glow"), light = document.documentElement.dataset.mode === "light";
+    const tint = light ? null : mixTint(A.tint, B.tint, f);
+    const o = { cx: W * m("cx"), cy: H * m("cy"), R: Math.min(W, H) * m("R"), rot: m("rot"), tilt: m("tilt"), spokes: 16, rings: 11, seed: 11, tint };
+    if (innerWidth < 680) { o.cx = W * .5; o.cy = H * .3; o.R = W * .42; }
+    const dropsA = m("drops"), lineA = m("line"), agentsA = m("agents");
+    drawWeb(c, { ...o, drops: dropsA > .05 ? companies : null, alpha: 1 });
+    if (dropsA < 1 && dropsA > .05) { /* drops fade in with the scene */ }
+    if (lineA > .02) { c.globalAlpha = lineA; glowLine(c, S.spyPx.slice(-120), o.cx - o.R * 1.6, o.cx + o.R * 1.6, o.cy, o.R * .9, tint || css.getPropertyValue("--silk").trim(), glow); c.globalAlpha = 1; }
+    if (agentsA > .02) AGENTS.forEach((ag, k) => { const ax = o.cx + (k - 3.5) * o.R * .38, ay = o.cy - o.R * (.95 + (k % 3) * .16);
+      c.globalAlpha = agentsA; c.strokeStyle = `rgb(${light ? "60 64 70" : ag.tint} / .35)`; c.lineWidth = 1;
+      for (let j = 0; j < 3; j++) { const sp = (k * 2 + j * 5) % 16, fr = .3 + j * .22, ang = -Math.PI / 2 + o.rot + sp * Math.PI / 8;
+        c.beginPath(); c.moveTo(ax, ay); c.lineTo(o.cx + Math.cos(ang) * o.R * fr, o.cy + Math.sin(ang) * o.R * fr * o.tilt); c.stroke(); }
+      c.shadowColor = `rgb(${ag.tint})`; c.shadowBlur = glow * 1.6; c.fillStyle = `rgb(${light ? "40 44 50" : ag.tint})`; c.beginPath(); c.arc(ax, ay, 3.5, 0, 7); c.fill(); c.shadowBlur = 0;
+      c.strokeStyle = `rgb(${light ? "40 44 50" : ag.tint} / .6)`; c.beginPath(); c.ellipse(ax, ay, 11, 4, -.3, 0, 7); c.stroke(); c.globalAlpha = 1; });
+    $$(".ladder a").forEach((l, k) => l.setAttribute("aria-current", k === (f > .5 && next ? i + 1 : i)));
+  };
+  const onScroll = () => { if (!raf) raf = requestAnimationFrame(paint); };
+  return { title: "", html, stop: () => { alive = false; removeEventListener("scroll", onScroll); removeEventListener("resize", onScroll); },
+    after: () => { addEventListener("scroll", onScroll, { passive: true }); addEventListener("resize", onScroll);
+      const sy = +new URLSearchParams(location.search).get("scroll"); if (sy) scrollTo(0, sy * innerHeight);   // ?scroll=2 opens at the third scene (screenshots)
+      paint();
+      new MutationObserver(onScroll).observe(document.documentElement, { attributes: true, attributeFilter: ["data-mode"] });
+      $$(".ladder a").forEach(l => l.addEventListener("click", e => { e.preventDefault(); $$(".scene")[+l.dataset.scene].scrollIntoView({ behavior: REDUCE ? "auto" : "smooth" }); })); } };
+});
+
+// ===================== hubs: the section's pages as big words around a glowing line, a web in the corner =====================
+const HUBS = {
+  markets: { title: "Markets", line: "The watchlist today, and everything around it.", tint: "226 230 238", corner: [.9, .92], seed: 5, vals: S.spyPx.slice(-160),
+    subs: [["Today", "#today", "Every measure against its own past", 20, 42], ["Dashboards", "#dashboards", "Nine panels, one figure each", 50, 44], ["Calendar", "#calendar", "Filings due, the Fed, our checks", 79, 41],
+      ["Companies", "#companies", "61 companies on one web", 18, 64], ["Big picture", "#bigpicture", "Oil, gas, rates and headlines", 50, 76], ["Compare", "#lab/compare", "Two companies side by side", 80, 66]] },
+  research: { title: "Research", line: "What each check found, and what usually came after.", tint: "200 190 245", corner: [.08, .95], seed: 8, vals: S.price.slice(-160),
+    subs: [["Daily note", "#notes", "Each morning's check, written up", 20, 42], ["Findings library", "#library", "Every finding, by month", 50, 44], ["Chart of the day", "#chart", "One chart, one sentence", 80, 41],
+      ["Event study", "#study", "What followed each kind of finding", 23, 66], ["Filing reader", "#reader", "Drop a filing, see what changed", 52, 77], ["Insider history", "#insiders", "12 quarters of insider trades", 80, 65]] },
+  tools: { title: "Tools", line: "Calculators on the watchlist's own prices, and simulators with fake money.", tint: "170 205 245", corner: [.92, .1], seed: 13, vals: S.bt.slice(-200),
+    subs: [["Risk and correlation", "#lab/risk", "Which companies move together", 21, 40], ["Drawdown and volatility", "#lab/drawdown", "How far and how often it fell", 52, 46], ["Position size", "#lab/size", "How the paper strategy sizes", 81, 40],
+      ["Paper account", "#sim/paper", "The rules-run simulated account", 19, 66], ["Replay", "#sim/replay", "Watch the backtest at any speed", 48, 77], ["League", "#league", "Every rule against plain guesses", 78, 66],
+      ["Compare", "#lab/compare", "Two companies from 100", 50, 62]] },
+};
+function hubPage(key) {
+  const h = HUBS[key];
+  const html = `<section class="hub"><canvas id="hubCv" aria-hidden="true"></canvas>
+    <div class="title"><h1 class="display d1">${h.title}</h1><p>${h.line}</p></div>
+    ${h.subs.map(([n, href, d, x, y]) => `<a class="sub" href="${href}" style="left:${x}%;top:${y}%"><b>${n}</b><span>${d}</span></a>`).join("")}</section>
+    <div class="hub-list"><ul class="rows">${h.subs.map(([n, href, d]) => `<li class="click" onclick="location.hash='${href}'"><span class="t">${n}</span><span class="note">${d}</span></li>`).join("")}</ul></div>`;
+  let sp;
+  return { title: h.title, html, stop: () => sp?.stop(), after: () => {
+    sp = spin($("#hubCv"), (c, W, H, t) => { const css = getComputedStyle(document.documentElement), light = document.documentElement.dataset.mode === "light";
+      const silk = light ? css.getPropertyValue("--silk").trim() : h.tint, glow = +css.getPropertyValue("--glow");
+      const small = W < 680;
+      c.globalAlpha = Math.min(1, t * 1.6); glowLine(c, h.vals, W * .04, W * .96, small ? H * .55 : H * .52, small ? H * .4 : H * .3, silk, glow); c.globalAlpha = 1;
+      drawWeb(c, { cx: W * h.corner[0], cy: H * h.corner[1], R: Math.min(W, H) * (small ? .5 : .42), spokes: 14, rings: 10, seed: h.seed, t, tint: light ? null : h.tint, rot: .3 }); }); } };
+}
+page("markets", "markets", () => hubPage("markets"));
+page("research", "research", () => hubPage("research"));
+page("tools", "tools", () => hubPage("tools"));
+
+// ===================== Today: every measure against its own past =====================
+const MEASURES = [
+  { g: "How insiders are trading", go: "#insiders", rows: [
+    ["Insiders, net, all 61 companies", "SEC Form 4, 30 days", "−$84.6M", "sold", -84.6, [-260, 40, -60, -84.6], "below 81% of months, 3 years", "Dec 10", false],
+    ["Open-market buys", "SEC Form 4, 30 days", "11", "+4 on the 30 days before", 11, [0, 30, 8, 11], "near its normal", "Dec 10", false],
+    ["Largest single sale", "Halden Rail director", "$31.2M", "64× the company's median", 31.2, [0, 35, 4, 31.2], "top 2% of sales, 3 years", "Dec 10", true]] },
+  { g: "What is sold short", go: "#data/shorts", priv: true, rows: [
+    ["Short volume, watchlist median", "FINRA, share of the session's volume", "47%", "+2.1 pts on the session before", 47, [38, 56, 46, 47], "its 30-session average is 45%", "Dec 10", false],
+    ["Halden Rail, short volume", "FINRA, share of the session's volume", "63%", "+17.4 pts", 63, [30, 66, 44, 63], "19 pts over its 30-session average", "Dec 10", true],
+    ["Short interest, watchlist median", "FINRA, settlement Nov 28", "2.9%", "of shares, −0.1 pts", 2.9, [1.8, 4.2, 3, 2.9], "near its normal", "Dec 9", false]] },
+  { g: "What people are reading", go: "#data/attention", rows: [
+    ["Halden Rail, news", "GDELT, articles a day", "41", "3.1× its normal day", 41, [2, 45, 13, 41], "highest day in a year", "Dec 10", true],
+    ["Watchlist, news", "GDELT, articles a day, all 61", "612", "−4.0% on the day", 612, [400, 900, 640, 612], "near its normal", "Dec 10", false]] },
+  { g: "Energy and the Fed", go: "#bigpicture", rows: [
+    ["WTI crude", "EIA, dollars a barrel", "$71.84", "−0.62 on the week", 71.84, [62, 88, 74, 71.84], "below 64% of weeks, 3 years", "Dec 5", false],
+    ["Gas in storage", "EIA, billion cubic feet", "3,612", "−2.8% on the 5-year average", 3612, [3200, 4000, 3716, 3612], "near its normal", "Dec 5", false],
+    ["10-year Treasury", "FRED, fetched when you open the page", "4.18%", "−0.03 pts", 4.18, [3.6, 4.9, 4.2, 4.18], "near its normal", "today", false]] },
+];
+page("today", "markets", () => {
+  const far = MEASURES.flatMap(g => g.rows).filter(r => r[8]).length, all = MEASURES.flatMap(g => g.rows).length;
+  const html = `<div class="wrap"><div class="page-head center"><h1 class="display d1">Today</h1>
+    <p class="lede">The watchlist on Dec 11, 2026, after the 07:02 check. Each figure carries its own date. Nothing here is a forecast.</p>
+    <div class="counts" style="justify-content:center">${[["9", "findings this week", "#library"], ["37", "new filings", "#notes"], [far + " of " + all, "measures far from normal", "#today"], ["3", "simulated positions", "#sim/paper"], ["4", "notes this week", "#notes"]]
+      .map(([b, s, h]) => `<a href="${h}"><b>${b}</b><span>${s}</span></a>`).join("")}</div></div>
+    <p class="note">A bar at the left marks a measure far from its own normal: in the top or bottom 5% of its 3 years, 3 times its normal day, or 15 points off its 30-session average.</p>
+    <table><thead><tr><th>Measure</th><th class="n">Latest</th><th class="hide-sm">Change</th><th class="hide-sm">Against its own history</th><th class="hide-sm">90 days</th><th class="n">As of</th></tr></thead>
+    ${MEASURES.map(g => `<tbody><tr><td colspan="6" style="border-bottom:0;padding-top:var(--s6)"><div class="group-head" style="margin:0"><h4>${g.g} ${g.priv ? `<span class="private">Private copy only</span>` : ""}</h4><a href="${g.go}">More &nbsp;→</a></div></td></tr>
+      ${g.rows.map(([m, src, latest, chg, now, [lo, hi, nrm], hist, asOf, isFar], k) => `<tr class="${isFar ? "far" : ""}"><td>${m}<span class="sub">${src}</span></td><td class="n" style="font-size:19px">${latest}</td>
+        <td class="hide-sm ${/^−|^-/.test(chg) ? "down" : /^\+/.test(chg) ? "up" : ""}" style="font-size:15px">${chg}</td><td class="hide-sm">${histBar(lo, hi, nrm, now, isFar)}<span class="sub">${hist}</span></td>
+        <td class="hide-sm" style="width:150px">${g.g === "Energy and the Fed" && k === 2 ? `<span class="note">not saved</span>` : spark(series(CO[(m.length * 7 + k * 5) % CO.length].t).slice(-90), "l", null, 28)}</td><td class="n note">${asOf}</td></tr>`).join("")}</tbody>`).join("")}</table>
+    <p class="src">Short selling: FINRA, private copy only. The 10-year Treasury is fetched from FRED when this page opens and never saved, so it has no 90-day line. This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.</p>
+    <div class="section-head"><h2 class="display d2">The most active companies</h2><a class="act" href="#companies">All 61</a></div>
+    <table><thead><tr><th>Company</th><th class="n">Insiders, net, 45 days</th><th class="n hide-sm">Trades</th><th class="hide-sm">Sold short</th><th class="n hide-sm">News</th><th class="n">Findings</th></tr></thead><tbody>
+    ${CO.slice(0, 7).map(c => `<tr class="click" onclick="location.hash='#company/${c.t}'"><td>${c.name}<span class="tk">${c.t}</span></td><td class="n ${dirClass(c.ins)}">${fmt.signed(c.ins, 1, "M").replace(/^([+−])/, "$1$")}</td><td class="n hide-sm">${3 + (c.t.charCodeAt(1) % 9)}</td>
+      <td class="hide-sm">${histBar(0, 100, c.shortAvg, c.shortv, Math.abs(c.shortv - c.shortAvg) > 15)}<span class="sub">${c.shortv}%, average ${c.shortAvg}%</span></td><td class="n hide-sm">${c.news}×</td><td class="n">${c.n}</td></tr>`).join("")}</tbody></table>
+    <p class="src">Sold short: share of the last session's volume (FINRA, private), the tick its 30-session average. News: GDELT articles, times the company's normal day.</p>
+    <div class="section-head"><h2 class="display d2">In research</h2><a class="act" href="#research">Research</a></div>
+    <ul class="rows">${NOTES.slice(0, 4).map(nn => `<li class="click" onclick="location.hash='#notes/${nn.id}'"><span class="d">${nn.d}</span><span class="t">${nn.h}</span><span class="arrow">→</span></li>`).join("")}</ul></div>`;
+  return { title: "Today", html };
+});
+
+// ===================== Dashboards: a wall of one-figure panels =====================
+const sectorMoves = SECTORS.map(s => { const cs = CO.filter(c => c.sector === s); return [s, +(mean(cs.map(c => c.chg))).toFixed(2)]; }).sort((a, b) => b[1] - a[1]);
+const DASHES = [
+  { k: "Sector heatmap", fig: () => { const [s, v] = sectorMoves[0]; return `${s} <span class="${dirClass(v)}">${fmt.signed(v)}</span>`; },
+    body: () => `<div class="heat">${sectorMoves.slice(0, 8).map(([s, v]) => `<span style="${heat(v, 1.5)}">${s}<br>${fmt.signed(v)}</span>`).join("")}</div>`, src: "Tiingo closes, Dec 10, private", s: "The 11 sectors' average move on the day, made from each company's close." },
+  { k: "Findings by week", fig: () => "9 this week", body: () => bars([3, 5, 2, 6, 4, 7, 3, 5, 6, 9], false, 78), src: "Findings log", s: "New findings each week for ten weeks. This week has the most." },
+  { k: "Insiders by sector", fig: () => `Net <span class="down">−$84.6M</span>`, body: () => `<div class="hbars">${[["Industrials", -31.9], ["Chips", -22.4], ["Software", -18.1], ["Banks", 4.2], ["Health", -9.7]].map(([s, v]) => `<div>${s}<i style="width:${Math.abs(v) / 32 * 100}%;background:var(${v < 0 ? "--down" : "--up"});${v < 0 ? "" : ""}"></i><em class="${dirClass(v)}">${fmt.signed(v, 1, "M").replace(/^([+−])/, "$1$")}</em></div>`).join("")}</div>`, src: "SEC Form 4, 30 days", s: "Sales outweighed buys in 9 of 11 sectors." },
+  { k: "Short volume", fig: () => "47% <small class=\"note\">median</small>", body: () => spark(S.spyPx.slice(-60).map((v, i) => 45 + Math.sin(i / 4) * 3 + (i % 7) / 3), "l", null, 78), src: "FINRA, private", s: "The watchlist's median share of volume sold short, 60 sessions." },
+  { k: "Oil and gas", fig: () => `WTI $71.84 <span class="down">−0.9%</span>`, body: () => spark([74, 73.4, 75.1, 74.2, 72.8, 73.5, 72.1, 71.84, 72.4, 71.84], "l", [3.1, 3.0, 3.2, 3.3, 3.25, 3.1, 3.05, 3.0, 3.2, 3.15].map(v => v * 23), 78), src: "EIA, weekly", s: "Crude (solid) and Henry Hub gas (dashed), indexed, ten weeks." },
+  { k: "News attention", fig: () => "Halden 3.1×", body: () => spark([1, 1.1, .9, 1, 1.2, .95, 1.1, 1, 2.4, 3.1], "l", null, 78), src: "GDELT", s: "Halden Rail's articles a day against its normal." },
+  { k: "Fund holdings", fig: () => `+38 <small class="note">funds added</small>`, body: () => bars([12, -4, 9, 6, -2, 8, 5], true, 78), src: "SEC 13F, Q3 2026", s: "Funds that opened or closed a stake, by sector, last quarter." },
+  { k: "Watchlist breadth", fig: () => { const up = CO.filter(c => c.chg > 0).length; return `${up} up, ${CO.length - up} down`; }, body: () => bars([4, -6, 9, 12, -3, -8, 5, 14, -2, 6, 8, -11, 3, 7], true, 78), src: "Tiingo, private", s: "Companies up minus companies down, each session for 14 sessions." },
+  { k: "Moves together", fig: () => "CRVO and LUMS 0.71", body: () => { const ts = ["CRVO", "LUMS", "HLDN", "BRWT"], R = ts.map(t => rets(series(t)));
+      return `<div class="matrix" style="grid-template-columns:40px repeat(4,1fr)"><span class="h"></span>${ts.map(t => `<span class="h">${t}</span>`).join("")}${ts.map((t, i) => `<span class="h">${t}</span>` + ts.map((u, j) => { const v = i === j ? 1 : corr(R[i], R[j]); return `<span style="background:rgb(var(--cell) / ${(.05 + .3 * Math.max(0, v)).toFixed(2)})">${v.toFixed(2).replace("-", "−")}</span>`; }).join("")).join("")}</div>`; }, src: "Tiingo, 250 sessions, private", s: "How closely four companies' daily moves went together." },
+];
+page("dashboards", "markets", () => {
+  const html = `<div class="wrap"><div class="page-head center"><h1 class="display d1">Dashboards</h1><p class="lede">Nine panels. Each one shows one figure, says what happened, and names its source.</p></div>
+    <div class="wall-stage"><div class="wall">${DASHES.map(d => `<a class="dash" href="#dashboards/${encodeURIComponent(d.k)}"><div class="cap">${d.k}</div><div class="fig">${d.fig()}</div>${d.body()}</a>`).join("")}</div></div>
+    <p class="note center" style="margin-top:var(--s5)">Hover the wall to straighten it.</p>
+    <div class="section-head"><h2 class="display d2">All dashboards</h2></div>
+    <div class="grid3">${DASHES.map(d => `<div class="pnl"><h3>${d.k}</h3><div class="fig">${d.fig()}</div><p>${d.s}</p>${d.body()}${legal(d.src)}</div>`).join("")}</div></div>`;
+  return { title: "Dashboards", html };
+});
+
+// ===================== Calendar: what's due, with a countdown =====================
+const CAL = { 14: [["07:00", "Our check", "The crawler's daily check", 1, "check"], ["16:05", "Earnings", "Tallis Energy, 10-Q expected (40 days after Oct 31)", 2, "filing"]],
+  15: [["07:00", "Our check", "The crawler's daily check", 1, "check"], ["18:00", "Short interest", "FINRA publishes short interest for the Nov 28 settlement", 2, "finra"], ["", "Earnings", "Kestrel Air, 10-Q expected", 2, "filing"]],
+  16: [["07:00", "Our check", "The crawler's daily check", 1, "check"], ["14:00", "The Fed", "FOMC decision and statement", 3, "fed"], ["14:30", "The Fed", "Chair's press conference", 3, "fed"], ["10:30", "Energy", "EIA weekly petroleum status report", 2, "eia"]],
+  17: [["07:00", "Our check", "The crawler's daily check", 1, "check"], ["10:30", "Energy", "EIA weekly natural gas storage", 2, "eia"], ["", "Earnings", "Corvo Semiconductor, 10-K expected (60 days after Sep 27)", 3, "filing"]],
+  18: [["07:00", "Our check", "The crawler's daily check", 1, "check"], ["", "Insider windows", "Quarter-end trading blackouts usually begin around here; Form 4s tend to thin out", 1, "filing"]] };
+page("calendar", "markets", () => {
+  const days = [["Monday", 14], ["Tuesday", 15], ["Wednesday", 16], ["Thursday", 17], ["Friday", 18]];
+  let day = 16, kind = "all";
+  const list = () => (CAL[day] || []).filter(e => kind === "all" || (kind === "high" ? e[3] === 3 : e[4] === kind)).sort((a, b) => (a[0] || "99").localeCompare(b[0] || "99"))
+    .map(([tm, k, what, imp]) => `<li><span class="d when">${tm ? tm + " ET" : "any time"}</span><div><span class="imp">${[1, 2, 3].map(x => `<i class="${x <= imp ? "on" : ""}"></i>`).join("")}</span><span class="t">${what}</span></div><span class="note">${k}</span></li>`).join("") || `<li><span></span><span class="note">Nothing of this kind that day.</span></li>`;
+  const html = `<div class="wrap"><div class="page-head center"><h1 class="display d1">Calendar</h1>
+    <p class="lede">Official schedules: the SEC's filing deadlines, the Fed's and FINRA's published dates, EIA's release times, and our own checks. Times in New York.</p>
+    <p class="cap" style="margin-top:var(--s6)">Next</p><div class="count" id="countdown">2d 21h 14m 08s</div>
+    <h2 style="font-size:28px;font-weight:600;letter-spacing:-.02em;margin:8px 0 4px">FOMC decision and statement</h2><p class="note">Wednesday Dec 16, 14:00 ET. Federal Reserve</p></div>
+    <p class="note center">The week of Dec 14 to 18</p>
+    <div class="week" id="week">${days.map(([n, d]) => `<button type="button" data-d="${d}" aria-pressed="${d === day}">${n}<b>${d}</b><span class="note">${CAL[d].length} events${CAL[d].some(e => e[3] === 3) ? ", " + CAL[d].filter(e => e[3] === 3).length + " high" : ""}</span></button>`).join("")}</div>
+    <div class="filters" id="calF" style="margin:var(--s5) 0 var(--s4)">${[["all", "Everything"], ["high", "High importance"], ["filing", "Filings"], ["fed", "The Fed"], ["finra", "FINRA"], ["eia", "Energy"], ["check", "Our checks"]].map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${k === kind}">${l}</button>`).join("")}</div>
+    <ul class="rows cal" id="calList">${list()}</ul>
+    ${legal("Fed: federalreserve.gov FOMC calendar. FINRA: its short interest reporting schedule. EIA: its release schedule. Filing dates are expected, not announced: the SEC's deadline after each company's quarter end (40 days for a 10-Q, 60 for a 10-K, for large accelerated filers). A company can file earlier.")}</div>`;
+  let timer;
+  return { title: "Calendar", html, stop: () => clearInterval(timer), after: () => {
+    let left = 2 * 86400 + 21 * 3600 + 14 * 60 + 8;   // sample: counting down to the sample event
+    if (!STILL) timer = setInterval(() => { left--; const d = Math.floor(left / 86400), h = Math.floor(left % 86400 / 3600), m = Math.floor(left % 3600 / 60), s = left % 60;
+      const el = $("#countdown"); if (el) el.textContent = `${d}d ${String(h).padStart(2, "0")}h ${String(m).padStart(2, "0")}m ${String(s).padStart(2, "0")}s`; }, 1000);
+    $("#week").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; day = +b.dataset.d; $$("#week button").forEach(x => x.setAttribute("aria-pressed", x === b)); $("#calList").innerHTML = list(); });
+    $("#calF").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; kind = b.dataset.k; $$("#calF button").forEach(x => x.setAttribute("aria-pressed", x === b)); $("#calList").innerHTML = list(); }); } };
+});
+
+// ===================== Companies: the watchlist web, then search, filters and a table =====================
+page("companies", "markets", () => {
+  let secOn = "All", sortK = "n", sortDir = -1;
+  const html = `<div class="wrap"><div class="center" style="margin-top:var(--s6)"><h1 class="display d1">Companies</h1>
+      <p class="lede">The watchlist as a web: one thread per sector, one drop per company. The more findings a company has, the nearer the centre it sits.</p></div>
+    <div class="chart-host" style="height:min(68vh,620px);margin-top:var(--s4)"><canvas id="coWeb" style="width:100%;height:100%;display:block" aria-label="Companies by sector, sample data"></canvas><div class="webtip tip" hidden></div></div>
+    <div class="legend" style="justify-content:center"><span><svg width="10" height="10"><circle cx="5" cy="5" r="4" fill="var(--up)"/></svg>Up on the day (+)</span><span><svg width="10" height="10"><circle cx="5" cy="5" r="4" fill="var(--down)"/></svg>Down (−)</span><span>Nearer the centre: more findings. Click a drop to open the company.</span></div>
+    <div class="searchbox" style="margin-top:var(--s7)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="coSearch" placeholder="Search by ticker or name" aria-label="Search companies"></div>
+    <div class="filters" id="secF" style="margin:var(--s6) 0 var(--s3)">${["All", ...SECTORS].map(s => `<button type="button" aria-pressed="${s === "All"}" data-s="${s}">${s === "All" ? "All sectors" : s}<b>${s === "All" ? CO.length : CO.filter(c => c.sector === s).length}</b></button>`).join("")}</div>
+    <p class="note" id="coCount"></p><table id="coTable"></table>
+    ${legal("Closes: Tiingo, Dec 10, private copy only. Findings: the crawler's rules on SEC filings.")}</div>`;
+  const drawTable = () => { const qv = ($("#coSearch").value || "").trim().toLowerCase();
+    const rows = CO.filter(c => (secOn === "All" || c.sector === secOn) && (!qv || c.t.toLowerCase().includes(qv) || c.name.toLowerCase().includes(qv)))
+      .sort((a, b) => sortDir * ((a[sortK] > b[sortK]) - (a[sortK] < b[sortK])) || a.name.localeCompare(b.name));
+    $("#coCount").textContent = `Showing ${Math.min(rows.length, 20)} of ${rows.length} companies`;
+    const th = (k, l, cls = "") => `<th class="${cls}" data-sort="${k}">${l}${sortK === k ? (sortDir < 0 ? " ↓" : " ↑") : ""}</th>`;
+    $("#coTable").innerHTML = `<thead><tr><th></th>${th("name", "Company")}${th("sector", "Sector", "hide-sm")}${th("close", "Close", "n")}${th("chg", "Day", "n")}${th("n", "Findings", "n")}<th class="hide-sm">Strongest</th></tr></thead><tbody>` +
+      rows.slice(0, 20).map((c, i) => `<tr class="click" onclick="location.hash='#company/${c.t}'"><td class="idx">${i + 1}</td><td>${c.name}<span class="tk">${c.t}</span></td><td class="hide-sm">${c.sector}</td><td class="n">${fmt.usd(c.close)}</td><td class="n ${dirClass(c.chg)}">${fmt.signed(c.chg)}</td><td class="n">${c.n}</td><td class="hide-sm">${strength(c.top)}</td></tr>`).join("") + `</tbody>`;
+    $$("#coTable th[data-sort]").forEach(h => h.addEventListener("click", () => { if (sortK === h.dataset.sort) sortDir *= -1; else { sortK = h.dataset.sort; sortDir = h.dataset.sort === "name" || h.dataset.sort === "sector" ? 1 : -1; } drawTable(); })); };
+  let sp;
+  return { title: "Companies", html, stop: () => sp?.stop(), after: () => {
+    const maxN = Math.max(...CO.map(c => c.n)), per = {};
+    const drops = CO.map(c => { const k = per[c.sector] = (per[c.sector] || 0) + 1;
+      return { spoke: SECTORS.indexOf(c.sector), at: Math.min(.97, .3 + .66 * (1 - c.n / maxN) + (k % 3) * .035), colour: c.chg >= 0 ? "#2bb3a3" : "#f0703c", r: c.t === "CRVO" ? 6 : 4.5, data: c }; });
+    let hits = []; const cv = $("#coWeb"), tip = $(".webtip");
+    sp = spin(cv, (c, W, H, t) => { hits = drawWeb(c, { cx: W / 2, cy: H / 2, R: Math.min(W, H) * .4 * (W < 560 ? .7 : 1), spokes: SECTORS.length, rings: 10, seed: 9, t,
+      labels: SECTORS.map(s => `${s} ${CO.filter(c => c.sector === s).length}`), drops }).hits; });
+    let hover = null;
+    cv.addEventListener("mousemove", ev => { const b = cv.getBoundingClientRect(), x = ev.clientX - b.left, y = ev.clientY - b.top;
+      hover = null; let bd = 12; hits.forEach(h => { const d = Math.hypot(h.x - x, h.y - y); if (d < bd) { bd = d; hover = h; } });
+      cv.style.cursor = hover ? "pointer" : "default"; if (!hover) { tip.hidden = true; return; }
+      const c = hover.dp.data; tip.innerHTML = `<b>${c.name}</b> <span class="note">${c.t}</span><div><span class="${dirClass(c.chg)}">${fmt.signed(c.chg)}</span> on the day</div><div class="note">${c.n} finding${c.n === 1 ? "" : "s"}${c.top ? ", strongest " + c.top : ""}</div><div class="tip-sample">Sample data</div>`;
+      tip.hidden = false; tip.style.left = Math.min(x + 16, cv.clientWidth - 240) + "px"; tip.style.top = (y + 12) + "px"; });
+    cv.addEventListener("mouseleave", () => tip.hidden = true);
+    cv.addEventListener("click", () => { if (hover) location.hash = "#company/" + hover.dp.data.t; });
+    $("#secF").addEventListener("click", ev => { const b = ev.target.closest("button"); if (!b) return; secOn = b.dataset.s; $$("#secF button").forEach(x => x.setAttribute("aria-pressed", x === b)); drawTable(); });
+    $("#coSearch").addEventListener("input", drawTable); drawTable(); } };
+});
+
+// ===================== one company: tabs, two columns, key figures at the right =====================
+const TABS = [["overview", "Overview"], ["findings", "Findings"], ["numbers", "Numbers"], ["risk", "Price and risk"], ["insiders", "Insiders"], ["owners", "Owners"], ["shorts", "Short selling"], ["news", "News"], ["ahead", "Ahead"], ["memo", "Memo"]];
+page("company", "markets", (t = "CRVO", tab = "overview") => {
+  const co = coBy(t), px = series(co.t), last = px.at(-1), prev = px.at(-2), dd = last - prev, crvo = co.t === "CRVO";
+  const fs = S.findings.filter(f => f.t === co.t);
+  const kf = `<aside><h3>Key figures</h3><div class="kf">
+      <div><span>Revenue growth</span><b class="up">+6.1%</b><em>Quarter to Sep 27</em></div><div><span>Operating margin</span><b>21.4%</b><em>Down from 24.0%</em></div>
+      <div><span>Volatility, 90 days</span><b>31.4%</b><em>SPY moved 14.8%</em></div><div><span>Beta to SPY</span><b>1.42</b><em>250 shared days</em></div>
+      <div><span>Deepest fall, 1 year</span><b class="down">−18.7%</b><em>Apr 17 to May 30</em></div><div><span>Insider trades, 12 months</span><b>3 buys, 1 sale</b><em>Net +$1.1M</em></div>
+      <div><span>Funds holding it</span><b>412</b><em>+9 last quarter</em></div><div><span>Short volume</span><b>${co.shortv}%</b><em>Average ${co.shortAvg}%. Private</em></div></div>
+      ${legal("Prices: Tiingo, private. Numbers: SEC XBRL. Risk: worked out from saved closes (docs/quant-math.md). Short volume: FINRA, private.")}</aside>`;
+  const body = {
+    overview: () => `<div class="block"><h3>The past year, with what was filed</h3><p class="note">Daily close. Under it, the day each filing, insider trade, news spike and finding became public.</p>
+        <div class="legend"><span><svg width="11" height="11"><path d="M5.5 1L10 10H1Z" fill="var(--up)"/></svg>Insider buy</span><span><svg width="11" height="11"><path d="M5.5 10L10 1H1Z" fill="var(--down)"/></svg>Insider sale</span><span><svg width="11" height="11"><rect x="1" y="1" width="9" height="9" fill="none" stroke="var(--muted)" stroke-width="1.4"/></svg>Filing</span><span><svg width="11" height="11"><circle cx="5.5" cy="5.5" r="4" fill="none" stroke="var(--text)" stroke-width="1.4"/></svg>News</span><span><svg width="12" height="12"><path d="M6 0L12 6L6 12L0 6Z" fill="var(--text)"/></svg>Finding</span></div>
+        <div class="chart-host" id="coChart"></div>${legal("Tiingo daily closes to Dec 10, 2026, private copy only. Filing times are the SEC's acceptance times.")}</div>
+      <div class="block"><h3>Against its sector</h3><p class="note">${co.name} (filled) against the other ${CO.filter(c => c.sector === co.sector).length - 1} ${co.sector.toLowerCase()} companies on the watchlist, and the dashed tick is the middle one.</p><div id="peers"></div>${legal("SEC XBRL, latest 10-Q. Findings from the crawler's rules.")}</div>
+      <div class="block"><h3>Latest findings</h3>${findList(fs)}</div>`,
+    findings: () => `<div class="block"><h3>Every finding for ${co.name}</h3>${findList(fs)}<p class="note" style="margin-top:var(--s4)">Each one shows when it became public and the earliest a simulated trade could use it: the next 09:30 ET open after that.</p></div>`,
+    numbers: () => `<div class="block"><h3>Revenue and operating income, by quarter</h3><p class="note">As first filed. Revenue solid, operating income dashed. Dollars, billions.</p><div class="chart-host" id="numChart"></div>${legal("SEC XBRL company facts, 12 quarters, as first filed.")}</div>
+      <div class="block"><h3>Income, balance and cash, latest quarter</h3><table><thead><tr><th>Line</th><th class="n">Quarter to Sep 27</th><th class="n">A year earlier</th><th class="n">Change</th></tr></thead><tbody>
+      ${[["Revenue", 2.41, 2.27], ["Operating income", .52, .55], ["Net income", .41, .44], ["Inventory", 1.96, 1.42], ["Receivables", 1.12, 1.05], ["Cash and equivalents", 3.30, 3.62], ["Cash from operations", .61, .58]]
+        .map(([l, a, b]) => `<tr><td>${l}</td><td class="n">$${a.toFixed(2)}bn</td><td class="n">$${b.toFixed(2)}bn</td><td class="n ${dirClass(a - b)}">${fmt.signed((a / b - 1) * 100, 1)}</td></tr>`).join("")}</tbody></table>${legal("SEC XBRL, 10-Q accepted Oct 22, 17:12 ET.")}</div>`,
+    risk: () => `<div class="block"><h3>${co.t} and SPY, both from 100</h3><p class="note">The same year, indexed so both start at 100.</p><div class="chart-host" id="riskChart"></div>${legal("Tiingo closes, private copy only.")}</div>
+      <div class="block"><h3>Returns against the sector and SPY</h3><table><thead><tr><th></th><th class="n">1 month</th><th class="n">3 months</th><th class="n">Year to date</th><th class="n">1 year</th></tr></thead><tbody>
+      ${[[co.name, ...[21, 63, 238, 259].map(k => (last / px.at(-1 - k) - 1) * 100)], [co.sector + " average", 1.2, 4.8, 11.3, 12.1], ["SPY", ...[21, 63, 238, 259].map(k => (S.spyPx.at(-1) / S.spyPx.at(-1 - k) - 1) * 100)]]
+        .map(([n, ...v]) => `<tr><td>${n}</td>${v.map(x => `<td class="n ${dirClass(x)}">${fmt.signed(x, 1)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+      <div class="block"><h3>How far below its high, each day</h3><p class="note">The fall from the highest close so far. 0% means a new high.</p><div id="uwChart"></div>${legal("Worked out from saved closes. docs/quant-math.md shows the sums.")}</div>`,
+    insiders: () => `<div class="block"><h3>Insider trades, 12 months</h3><table><thead><tr><th>Filed</th><th>Who</th><th>Trade</th><th class="n">Shares</th><th class="n">Value</th></tr></thead><tbody>
+      ${[["Aug 14, 16:48", "Director", "Buy, open market", 6000, 547200, 1], ["Aug 7, 17:20", "CEO", "Buy, open market", 9500, 855475, 1], ["Jul 30, 16:10", "Director", "Buy, open market", 12000, 1060800, 1], ["May 1, 18:02", "Director", "Plans to sell (Form 144)", 25000, 0, 0], ["Apr 21, 16:30", "CFO", "Sale, planned (10b5-1)", 40000, 3164000, -1]]
+        .map(([d, w, k, sh, v, s]) => `<tr><td class="note">${d}</td><td>${w}</td><td>${s > 0 ? `<span class="up">▲</span> ` : s < 0 ? `<span class="down">▼</span> ` : ""}${k}</td><td class="n">${sh.toLocaleString()}</td><td class="n">${v ? fmt.usd(v, 0) : "not stated"}</td></tr>`).join("")}</tbody></table>
+      ${legal("SEC Form 4 and Form 144. Insider history is the SEC data sets' last 12 quarters plus every Form 4 since; it is not a complete history.")}</div>`,
+    owners: () => `<div class="block"><h3>The largest fund holders</h3><table><thead><tr><th>Fund</th><th class="n">Shares, Q3</th><th class="n">Change on Q2</th></tr></thead><tbody>
+      ${[["Fund A (index)", 31.2, 0.4], ["Fund B (index)", 27.9, 0.2], ["Fund C (active)", 6.1, 1.8], ["Fund D (active)", 4.4, -2.1], ["Fund E (pension)", 3.9, 0]].map(([f, s, c]) => `<tr><td>${f}</td><td class="n">${s.toFixed(1)}M</td><td class="n ${dirClass(c)}">${c ? fmt.signed(c, 1, "M") : "no change"}</td></tr>`).join("")}</tbody></table>
+      ${legal("SEC Form 13F data sets, Q3 and Q2 2026. Funds report 45 days after each quarter, so this is a late picture.")}</div>`,
+    shorts: () => `<div class="block"><h3>Share of volume sold short <span class="private">Private copy only</span></h3><p class="note">Each session's off-exchange short volume as a share of its volume. This is not short interest.</p><div class="chart-host" id="svChart"></div>
+      ${legal("FINRA daily short sale volume. Personal use: never in the public copy.")}</div><div class="block"><h3>Short interest <span class="private">Private copy only</span></h3><div class="kf"><div><span>Shares sold short, Nov 28</span><b>14.2M</b><em>2.9% of shares</em></div><div><span>Days to cover</span><b>1.8</b><em>Was 2.1 on Nov 14</em></div></div>${legal("FINRA short interest, twice a month.")}</div>`,
+    news: () => `<div class="block"><h3>Articles a day</h3><p class="note">GDELT's count of articles naming the company. Headlines below: titles and links only.</p>${bars([2, 3, 2, 4, 3, 2, 5, 3, 2, 41, 14, 6, 4, 3], false, 90)}
+      <ul class="rows" style="margin-top:var(--s5)">${[["Dec 10", "Corvo Semiconductor names new chief financial officer"], ["Dec 8", "Chip makers slip as orders cool"], ["Nov 20", "Corvo to expand plant, adding 400 jobs"]].map(([d, h]) => `<li><span class="d">${d}</span><span class="t">${h}</span><span class="note">sample.example</span></li>`).join("")}</ul>${legal("GDELT. No article text is saved.")}</div>`,
+    ahead: () => `<div class="block"><h3>Ahead</h3><ul class="rows ahead">${[["Dec 17", "10-K expected", "60 days after its year end on Sep 27, if it files on the deadline"], ["Dec 15", "Short interest published", "FINRA, for the Nov 28 settlement"], ["Jan 15", "13F holdings for Q4 start arriving", "Funds have 45 days after the quarter"], ["Feb 3", "Results 8-K expected", "Last four were filed 34 to 38 days after the quarter"]]
+        .map(([d, h, s]) => `<li><span class="d">${d}</span><div><span class="t">${h}</span><div class="note">${s}</div></div><span></span></li>`).join("")}</ul>${legal("Expected dates come from SEC deadlines and the company's past filing dates. Nothing here is a forecast of results.")}</div>`,
+    memo: () => `<div class="block memo"><h3>Memo</h3><p class="note">What the notes export writes for this company: only between the crawler's two markers. Public sources only.</p>
+      <pre>&lt;!-- crawler:start --&gt;
+## ${co.name} (${co.t})
+Updated Dec 11, 2026, 07:02 ET. Sector: ${co.sector}.
+
+### Findings
+- 2026-08-14, high, Insider cluster: 3 different insiders bought shares
+  on the open market within 3 weeks, $2.1M in total. Form 4.
+- 2026-09-27, medium, Inventory vs revenue: inventory +38.4% in a year,
+  quarterly revenue +6.1%. 10-Q.
+
+### In depth
+Revenue $9.42bn in the year to Sep 27 (+6.1%). Operating margin 21.4%.
+&lt;!-- crawler:end --&gt;</pre>${legal("No prices, no FINRA, no FRED and no paper trading in notes.")}</div>`,
+  }[tab] || (() => "");
+  const html = `<div class="wrap"><p class="crumb"><a href="#companies">Companies</a> / ${co.sector}</p>
+    <div class="co-top"><div><h1 class="display d1">${co.name}</h1>
+      <div class="price"><span class="big">${fmt.usd(last)}</span><span class="${dirClass(dd)}">${dd >= 0 ? "+" : "−"}${Math.abs(dd).toFixed(2)} (${fmt.signed(dd / prev * 100)}) on the day</span><span class="live">${co.t}, close of Dec 10. Tiingo, private copy only.</span></div>
+      <p class="lede">${co.sector}. ${crvo ? "Revenue of $9.42bn in the year to Sep 27, up 6.1%, with an operating margin of 21.4%. Four findings in the past year, the strongest high." : `${co.n} finding${co.n === 1 ? "" : "s"} in the past year${co.top ? ", the strongest " + co.top : ""}. Its numbers come from its latest 10-Q.`}</p>
+      <div class="acts"><button class="act" type="button">Pin</button><a class="act" href="#lab/compare/${co.t}">Compare</a><a class="act" href="#reader">Read its latest filing</a></div></div>
+      <canvas id="coMini" style="width:100%;height:250px" aria-hidden="true"></canvas></div>
+    <nav class="tabs" role="tablist">${TABS.map(([k, l]) => `<a role="tab" href="#company/${co.t}/${k}" aria-selected="${k === tab}">${l}</a>`).join("")}</nav>
+    <div class="two"><div>${body()}</div>${kf}</div>${crvo ? "" : `<p class="note">For this sample, every company's tabs reuse Corvo's numbers.</p>`}</div>`;
+  let sp;
+  return { title: co.name, html, keepScroll: !!(tab !== "overview" && document.querySelector(".tabs")), stop: () => sp?.stop(), after: () => {
+    sp = spin($("#coMini"), (c, W, H, t) => drawWeb(c, { cx: W / 2, cy: H / 2, R: Math.min(W, H) * .44, spokes: 11, rings: 7, seed: 5 + co.t.charCodeAt(0) % 7, t }));
+    if ($("#coChart")) later(() => lineChart($("#coChart"), { dates: S.dates, series: [{ name: co.t, values: px, cls: "price" }], events: crvo ? S.events : [], height: 300, label: co.t + " daily close (sample data)" }));
+    if ($("#peers")) { const peerRow = (label, note, vals, me) => { const lo = Math.min(...vals, me), hi = Math.max(...vals, me), x = v => (1.5 + (v - lo) / (hi - lo || 1) * 97).toFixed(2) + "%";
+        const sorted = [...vals, me].sort((a, b) => a - b), med = sorted[Math.floor(sorted.length / 2)];
+        return `<div class="peer"><div class="lab"><span>${label}</span><span>${note}</span></div><svg height="18" aria-hidden="true"><line class="med" x1="${x(med)}" x2="${x(med)}" y1="0" y2="18"/>${vals.map(v => `<circle class="dot" cx="${x(v)}" cy="9" r="5"/>`).join("")}<circle class="me" cx="${x(me)}" cy="9" r="6"/></svg></div>`; };
+      $("#peers").innerHTML = peerRow("Revenue growth, latest quarter", "+6.1%", [44.7, 12.3, 18.0, -8.4, 31.2, 9.9], 6.1) + peerRow("Operating margin", "21.4%", [13.1, 66.9, 28.0, 33.4, 18.2, 24.6], 21.4) +
+        peerRow("Findings, 12 months", String(co.n), [2, 1, 3, 0, 1, 2], co.n) + peerRow("Insider buying minus selling, 12 months", "+$1.1M", [-12, -40, -3, 0.4, -8, -22], 1.1); }
+    if ($("#numChart")) later(() => { const q = ["2024-03-30", "2024-06-29", "2024-09-28", "2024-12-28", "2025-03-29", "2025-06-28", "2025-09-27", "2025-12-27", "2026-03-28", "2026-06-27", "2026-09-26", "2026-09-27"].slice(0, 11);
+      lineChart($("#numChart"), { dates: q, series: [{ name: "Revenue", values: [1.92, 1.98, 2.05, 2.11, 2.14, 2.2, 2.27, 2.3, 2.33, 2.38, 2.41], cls: "price" }, { name: "Operating income", values: [.41, .44, .47, .5, .51, .53, .55, .54, .53, .53, .52], cls: "spy", dash: "4 4" }], height: 230, labelEnds: true, label: "Revenue and operating income (sample data)" }); });
+    if ($("#riskChart")) later(() => lineChart($("#riskChart"), { dates: S.dates, series: [{ name: co.t, values: px.map(v => v / px[0] * 100), cls: "price" }, { name: "SPY", values: S.spyPx.map(v => v / S.spyPx[0] * 100), cls: "spy", dash: "4 4" }], height: 260, labelEnds: true, label: "Indexed to 100 (sample data)" }));
+    if ($("#uwChart")) $("#uwChart").innerHTML = underwater(px);
+    if ($("#svChart")) later(() => lineChart($("#svChart"), { dates: S.dates.slice(-90), series: [{ name: "Short volume %", values: S.spyPx.slice(-90).map((v, i) => co.shortAvg + Math.sin(i / 5) * 6 + (i % 4)), cls: "price" }], height: 200, label: "Short volume share (sample data)" }));
+    if (tab !== "overview") document.querySelector(".tabs").scrollIntoView({ block: "start" });
+  } };
+});
+function findList(fs) {
+  return fs.length ? `<ul class="rows">${fs.map(f => `<li style="grid-template-columns:90px minmax(0,1fr)"><span class="d">${fmt.day(f.date)}</span><div>${strength(f.s)} <span class="t" style="margin-left:8px">${f.rule}</span>
+    <div style="margin-top:4px">${f.text}</div><div class="chain">${f.nums.map(([k, v]) => `<span>${k} <b>${v}</b></span>`).join("")}</div>
+    <div class="chain"><span>${f.src}</span><span>Public <b>${f.pub}</b></span><span>Earliest simulated fill <b>${f.fill}</b></span></div></div></li>`).join("")}</ul>` : `<p class="note">No findings in the past year.</p>`;
+}
+// the fall from the running high, drawn below a zero line (an "underwater" chart)
+function underwater(px, H = 150) {
+  let hi = -Infinity; const dd = px.map(v => { hi = Math.max(hi, v); return (v / hi - 1) * 100; }), lo = Math.min(...dd), W = 800;
+  const x = i => i / (dd.length - 1) * W, y = v => 6 + (v / lo) * (H - 26);
+  const k = dd.indexOf(lo);
+  return `<svg class="svgc" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="height:${H}px" role="img" aria-label="Fall from the high (sample data)">
+    <line class="zero" x1="0" x2="${W}" y1="6" y2="6" vector-effect="non-scaling-stroke"/><path class="uw" d="M0 6${dd.map((v, i) => `L${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join("")}L${W} 6Z" vector-effect="non-scaling-stroke"/></svg>
+    <p class="note">Deepest: <span class="down">${fmt.signed(lo, 1)}</span> on ${fmt.day(S.dates[k])}. Today: <span class="${dirClass(dd.at(-1))}">${fmt.signed(dd.at(-1), 1)}</span>.</p>`;
+}
+
+// ===================== Data: eight sources as agents above a web lying flat, a strip of figures below =====================
+page("data", "data", () => {
+  const html = `<div class="wrap" style="position:relative"><div class="page-head" style="padding-bottom:0;position:relative;z-index:2"><h1 class="display d1" style="font-size:clamp(40px,4.4vw,60px)">Data</h1>
+      <p class="lede" style="font-size:16px;max-width:40ch">What filings, insiders, funds, short sellers, the news, energy and the Fed say about the watchlist, and what each source lets us show.</p></div>
+    <div class="agents" id="agents"><canvas id="agCv" aria-hidden="true"></canvas>${AGENTS.map(a => `<a class="agent" data-id="${a.id}" href="#data/${a.id}"><span class="cap">Agent ${a.n}</span><b>${a.name}</b></a>`).join("")}</div>
+    <div class="strip">${AGENTS.map(a => `<a href="#data/${a.id}"><span class="lab"><i style="background:rgb(${a.tint})"></i>${a.name}${a.private ? ", private" : ""}</span><b>${a.fig}</b><small>${a.sub}</small>${a.spark ? spark(a.spark, "l", null, 30) : `<p class="note" style="margin:8px 0 0;font-size:12px">live, not saved</p>`}</a>`).join("")}</div>
+    ${legal("Each figure carries its source and date on its own page. Private sources (FINRA, Tiingo) never reach the public copy. FRED is fetched when the page opens and never saved.")}</div>`;
+  let sp;
+  return { title: "Data", html, stop: () => sp?.stop(), after: () => {
+    const cv = $("#agCv");
+    sp = spin(cv, (c, W, H, t) => { const css = getComputedStyle(document.documentElement), light = document.documentElement.dataset.mode === "light", glow = +css.getPropertyValue("--glow");
+      const small = W < 680, o = { cx: W * .5, cy: H * .66, R: Math.min(W * .46, H * 1.1), spokes: 18, rings: 12, seed: 21, rot: .2, tilt: .3, t };
+      if (small) { o.R = W * .5; o.cy = H * .72; }
+      const { at } = drawWeb(c, o);
+      const drops = CO.slice(0, 40).map((co, k) => at(k % 18, .25 + ((k * 29) % 70) / 100));
+      drops.forEach(([x, y], k) => { c.fillStyle = CO[k].chg >= 0 ? "#2bb3a3" : "#f0703c"; c.globalAlpha = .8 * t; c.beginPath(); c.arc(x, y, 2.4, 0, 7); c.fill(); c.globalAlpha = 1; });
+      AGENTS.forEach((ag, k) => { const ax = W * (small ? .1 + (k % 4) * .27 : .12 + k * .108), ay = H * (small ? (k < 4 ? .16 : .36) : [.32, .2, .4, .24, .44, .18, .36, .26][k]);
+        const tint = light ? "50 54 60" : ag.tint, el = $(`.agent[data-id=${ag.id}]`);
+        if (el) { el.style.left = ax + "px"; el.style.top = (ay - 10) + "px"; }
+        // beams from the agent down to the companies it reports on
+        for (let j = 0; j < 5; j++) { const [tx, ty] = drops[(k * 5 + j * 3) % drops.length];
+          const g = c.createLinearGradient(ax, ay, tx, ty); g.addColorStop(0, `rgb(${tint} / ${.55 * t})`); g.addColorStop(1, `rgb(${tint} / 0)`);
+          c.strokeStyle = g; c.lineWidth = 1; c.beginPath(); c.moveTo(ax, ay); c.quadraticCurveTo((ax + tx) / 2, ay + (ty - ay) * .2, tx, ty); c.stroke(); }
+        c.shadowColor = `rgb(${tint})`; c.shadowBlur = glow * 2; c.fillStyle = `rgb(${tint})`; c.beginPath(); c.arc(ax, ay, 4, 0, 7); c.fill(); c.shadowBlur = 0;
+        c.strokeStyle = `rgb(${tint} / .7)`; c.lineWidth = 1; c.beginPath(); c.ellipse(ax, ay, 16, 6, -.25, 0, 7); c.stroke(); });
+    }, 2600); } };
+});
+const SOURCES = [
+  ["filings", "SEC EDGAR filings", "Every filing by the 61 companies: 10-K, 10-Q, 8-K, proxies", "Each check", "Under 10 requests a second, with a contact address. Public.", "Public"],
+  ["insiders", "SEC Form 4 and insider data sets", "Insider buys, sales and plans; 12 quarters of history", "Each check, and quarterly", "Public. History is the last 12 quarters plus every Form 4 since, not complete.", "Public"],
+  ["funds", "SEC Form 13F data sets", "Big funds' holdings, newest two quarters", "Quarterly", "Public. Reported 45 days after each quarter.", "Public"],
+  ["shorts", "FINRA short sale volume and short interest", "Daily off-exchange short volume; shares sold short twice a month", "Daily / twice a month", "Personal use only. Watched rows only. Never public.", "Private"],
+  ["attention", "GDELT", "How many articles name each company, and headlines (titles and links)", "Each check", "Often refuses requests (429), so news fills in over several checks. No article text saved.", "Public"],
+  ["energy", "EIA", "Oil and gas prices and stocks", "Weekly", "Public. The key is in EIA's address, so its errors are scrubbed.", "Public"],
+  ["fed", "FRED and Fed RSS", "Rates and the Fed's statements", "When a page opens", "FRED is fetched fresh and kept in memory only: never saved. Its notice stays on the page.", "Live only"],
+  ["prices", "Tiingo", "Daily closes, five years", "Daily, after the close", "Internal use only: private copy only.", "Private"],
+];
+["filings", "insiders", "funds", "shorts", "attention", "energy", "fed", "prices"].forEach(id => page("data/" + id, "data", () => {
+  const a = AGENTS.find(x => x.id === id), s = SOURCES.find(x => x[0] === id);
+  const html = `<div class="wrap"><p class="crumb"><a href="#data">Data</a> / Agent ${a.n}</p><h1 class="display d1"><span class="dot-t" style="width:18px;height:18px;background:rgb(${a.tint});box-shadow:0 0 18px rgb(${a.tint})"></span>${a.name}</h1>
+    <p class="lede">${s[2]}.</p>
+    <div class="grid3" style="margin-top:var(--s6)"><div class="pnl"><h3>Latest</h3><div class="fig">${a.fig}</div><p>${a.sub}</p>${a.spark ? spark(a.spark) : ""}</div>
+      <div class="pnl"><h3>How often</h3><div class="fig">${s[3]}</div><p>Last fetched Dec 11, 07:02 ET. Nothing failed.</p></div>
+      <div class="pnl"><h3>What we may show</h3><div class="fig">${s[5]}</div><p>${s[4]}</p></div></div>
+    <h3 style="margin-top:var(--s6)">What it saved, by company</h3>
+    <table><thead><tr><th>Company</th><th class="n">Rows saved</th><th class="n hide-sm">Oldest</th><th class="n">Newest</th></tr></thead><tbody>${CO.slice(0, 8).map((c, k) => `<tr><td>${c.name}<span class="tk">${c.t}</span></td><td class="n">${(120 + k * 37) % 400 + 40}</td><td class="n hide-sm note">${["Jan 2024", "Mar 2024", "Jan 2023", "Dec 2023"][k % 4]}</td><td class="n note">Dec ${10 - (k % 3)}</td></tr>`).join("")}</tbody></table>
+    ${legal(s[1] + ". " + s[4])}</div>`;
+  return { title: a.name, html };
+}));
+
+// ===================== Research =====================
+const NOTES = [
+  { id: "dec11", d: "Dec 11", h: "A $31.2M director sale at Halden Rail, and Brightwater rewrites its risks", n: 4, i: 259,
+    body: ["The 07:02 check read 37 new filings from 21 companies. Four findings appeared for the first time.", "The largest: a Halden Rail director sold $31.2M of stock, 64 times the median of the company's 18 earlier insider sales. It was public at 17:02 ET on Dec 10.", "Brightwater Bank's new 10-Q rewrote 31% of its risk-factor sentences. The new ones mention commercial property four times."] },
+  { id: "dec10", d: "Dec 10", h: "Corvo's inventory against revenue moves from low to medium", n: 2, i: 258, body: ["Two new findings. Corvo's inventory grew 38.4% in a year while its revenue grew 6.1%."] },
+  { id: "dec9", d: "Dec 9", h: "A quiet check: 22 filings read, every number matched", n: 0, i: 257, body: ["No new findings."] },
+  { id: "dec8", d: "Dec 8", h: "An insider cluster at Kestrel Air, and a first open-market buy at Brightwater", n: 3, i: 256, body: ["Three new findings."] },
+  { id: "dec7", d: "Dec 7", h: "Ondine Pharma's receivables keep outrunning its revenue", n: 1, i: 255, body: ["One new finding."] },
+  { id: "dec4", d: "Dec 4", h: "Funds' Q3 holdings: 38 new stakes across the watchlist", n: 2, i: 252, body: ["Two new findings."] },
+  { id: "dec3", d: "Dec 3", h: "Tallis Energy files an 8-K on a plant sale", n: 1, i: 251, body: ["One new finding."] },
+  { id: "nov28", d: "Nov 28", h: "Short interest settles lower for 40 of the 61", n: 0, i: 248, body: ["No new findings."] },
+  { id: "nov20", d: "Nov 20", h: "Results week ends: 14 10-Qs read, 3 findings", n: 3, i: 242, body: ["Three new findings."] },
+];
+page("notes", "research", (id) => {
+  const pick = NOTES.find(n => n.id === id);
+  const html = `<div class="wrap"><div class="page-head center"><h1 class="display d1">Daily note</h1><p class="lede">Each morning's check, written up. Every point on the line is one note, at SPY's close that day.</p></div>
+    <div class="chart-host" id="noteLine" style="height:220px"><canvas id="noteCv" style="width:100%;height:100%;display:block" aria-label="SPY with a point for each daily note (sample data)"></canvas></div>
+    <p class="src" style="text-align:center">SPY closes: Tiingo, private copy only. The public copy shows the notes on a plain time line.</p>
+    ${pick ? `<article class="memo" style="margin:var(--s7) auto 0"><p class="cap">${pick.d}, 2026</p><h2 class="display d2" style="margin:8px 0 var(--s4)">${pick.h}</h2>${pick.body.map(p => `<p>${p}</p>`).join("")}
+      ${pick.id === "dec11" ? findList(S.findings.filter(f => f.t === "HLDN" || f.t === "BRWT")) : ""}${legal("SEC filings and the crawler's rules.")}<p style="margin-top:var(--s5)"><a class="act" href="#notes">All notes</a></p></article>` : ""}
+    <div class="month" style="margin-top:var(--s7)"><h4>December 2026</h4><ul class="rows">${NOTES.filter(n => n.d.startsWith("Dec")).map(noteRow).join("")}</ul></div>
+    <div class="month"><h4>November 2026</h4><ul class="rows">${NOTES.filter(n => n.d.startsWith("Nov")).map(noteRow).join("")}</ul></div></div>`;
+  let sp;
+  return { title: "Daily note", html, stop: () => sp?.stop(), after: () => {
+    sp = spin($("#noteCv"), (c, W, H, t) => { const css = getComputedStyle(document.documentElement), silk = css.getPropertyValue("--silk").trim(), glow = +css.getPropertyValue("--glow");
+      const vals = S.spyPx.slice(-60), lo = Math.min(...vals), hi = Math.max(...vals), x = i => 20 + (W - 40) * i / 59, y = v => 20 + (H - 40) * (1 - (v - lo) / (hi - lo));
+      c.globalAlpha = t; glowLine(c, vals, 20, W - 20, H / 2, H - 40, silk, glow);
+      NOTES.forEach(n => { const k = n.i - 200; if (k < 0) return; const px = x(k), py = y(vals[k]), on = pick && pick.id === n.id;
+        c.shadowColor = `rgb(${silk})`; c.shadowBlur = glow * 2; c.fillStyle = on ? css.getPropertyValue("--amber") : `rgb(${silk})`; c.beginPath(); c.arc(px, py, on ? 6 : 3.5 + n.n * .6, 0, 7); c.fill(); c.shadowBlur = 0; });
+      c.globalAlpha = 1; }, 1400); } };
+});
+const noteRow = n => `<li class="click" onclick="location.hash='#notes/${n.id}'"><span class="d">${n.d}</span><span class="t">${n.h}</span><span class="note">${n.n} new</span></li>`;
+
+page("library", "research", () => {
+  const rules = [...new Set(LIB.map(f => f[2]))];
+  let on = "All", str = "all";
+  const rows = () => LIB.filter(f => (on === "All" || f[2] === on) && (str === "all" || f[3] === str)).map(([d, t, rule, s, text]) => `<li class="click" onclick="location.hash='#company/${t}/findings'"><span class="d">${d}</span><div><span class="t">${text}</span><div class="chain"><span>${t}</span><span>${rule}</span>${strength(s)}</div></div><span class="arrow">→</span></li>`).join("");
+  const html = `<div class="wrap"><div class="page-head center"><h1 class="display d1">Findings library</h1><p class="lede">Every finding the rules have written, newest first. ${LIB.length} in this sample; 199 in the real log.</p></div>
+    <div class="filters" id="libF">${["All", ...rules].map(r => `<button type="button" data-r="${r}" aria-pressed="${r === on}">${r === "All" ? "All rules" : r}<b>${r === "All" ? LIB.length : LIB.filter(f => f[2] === r).length}</b></button>`).join("")}</div>
+    <div class="filters" id="libS" style="margin:var(--s4) 0 var(--s5)">${[["all", "Any strength"], ["high", "High"], ["medium", "Medium"], ["low", "Low"]].map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${k === str}">${l}</button>`).join("")}</div>
+    <div class="month"><h4>December and November 2026</h4><ul class="rows" id="libList">${rows()}</ul></div>${legal("The findings log is append-only: a finding is never rewritten after it is logged.")}</div>`;
+  return { title: "Findings library", html, after: () => {
+    $("#libF").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; on = b.dataset.r; $$("#libF button").forEach(x => x.setAttribute("aria-pressed", x === b)); $("#libList").innerHTML = rows(); });
+    $("#libS").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; str = b.dataset.k; $$("#libS button").forEach(x => x.setAttribute("aria-pressed", x === b)); $("#libList").innerHTML = rows(); }); } };
+});
+const LIB = [["Dec 10", "HLDN", "Large sale", "high", "A director sold $31.2M of stock, 64x the median of 18 earlier sales"], ["Dec 8", "BRWT", "Risk factor changes", "low", "31% of the risk-factor sentences are new since the last 10-Q"],
+  ["Dec 8", "KSTR", "Insider cluster", "medium", "3 insiders bought within 3 weeks, $0.9M in total"], ["Dec 8", "BRWT", "First open-market buy", "medium", "The CFO's first open-market buy in 12 quarters"], ["Dec 7", "ONDN", "Receivables vs revenue", "medium", "Receivables +41.0% in a year, revenue +3.2%"],
+  ["Dec 4", "GRAI", "Large sale", "medium", "An officer sold $4.8M, 9x the company's median sale"], ["Dec 3", "TLLS", "8-K item", "low", "Item 2.01: sale of the Port Arthur plant"], ["Nov 20", "CRVO", "Inventory vs revenue", "medium", "Inventory +38.4% in a year, revenue +6.1%"],
+  ["Nov 20", "LUMS", "Margin squeeze", "low", "Operating margin fell 4.1 points in a year"], ["Nov 19", "HLDN", "Late filing", "high", "Filed an NT 10-Q: the quarterly report will be late"]];
+
+page("chart", "research", () => {
+  const html = `<div class="wrap"><div class="page-head"><p class="cap">Chart of the day, Dec 11</p><h1 class="display d1" style="max-width:15ch">Sales outweighed buys in 9 of 11 sectors.</h1>
+    <p class="lede">Over 30 days, insiders at the 61 companies sold $84.6M more than they bought. Industrials and chips sold the most. Banks were the only sector where buying came out ahead by more than $1M.</p></div>
+    <div id="cod"></div>${legal("SEC Form 4, Nov 11 to Dec 10, open-market trades only. Planned (10b5-1) sales included and marked in each company's Insiders tab.")}
+    <div class="section-head"><h2 class="display d2">Earlier charts</h2></div><ul class="rows">${[["Dec 10", "Corvo's inventory is growing six times faster than its revenue"], ["Dec 9", "The watchlist's short volume stayed within 3 points of its average all week"], ["Dec 8", "Three insider clusters in one week, the most since March"]].map(([d, h]) => `<li><span class="d">${d}</span><span class="t">${h}</span><span class="arrow">→</span></li>`).join("")}</ul></div>`;
+  return { title: "Chart of the day", html, after: () => {
+    const data = [["Industrials", -31.9], ["Chips", -22.4], ["Software", -18.1], ["Health", -9.7], ["Media", -4.4], ["Retail", -3.1], ["Autos", -2.2], ["Energy", -1.3], ["Consumer", -0.8], ["Insurance", 0.3], ["Banks", 4.2]];
+    const W = 900, rowH = 34, H = data.length * rowH + 30, z = 520, sc = 13;
+    $("#cod").innerHTML = `<svg class="svgc" viewBox="0 0 ${W} ${H}" role="img" aria-label="Insider net buying by sector (sample data)"><line class="zero" x1="${z}" x2="${z}" y1="0" y2="${H - 24}"/>
+      ${data.map(([s, v], i) => { const y = i * rowH + 6, w = Math.abs(v) * sc; return `<text class="lbl" x="${z - (v < 0 ? w : 0) - 12}" y="${y + 17}" text-anchor="end">${s}</text>
+        <rect x="${v < 0 ? z - w : z}" y="${y + 4}" width="${Math.max(2, w)}" height="20" fill="var(${v < 0 ? "--down" : "--up"})"/><text class="lbl m" x="${v < 0 ? z + 10 : z + w + 10}" y="${y + 19}">${fmt.signed(v, 1, "M").replace(/^([+−])/, "$1$")}</text>`; }).join("")}
+      <text class="axis" x="${z - 8}" y="${H - 6}" text-anchor="end">← sold more</text><text class="axis" x="${z + 8}" y="${H - 6}">bought more →</text></svg>`; } };
+});
+
+// the event study: rules frozen before results; samples under 30 shown as "too small"
+const STUDY = [["Large sale", 40, -0.42, -1.31, 0.47], ["Insider cluster", 23], ["First open-market buy", 17], ["Receivables vs revenue", 31, -0.71, -1.9, 0.48], ["Inventory vs revenue", 34, -0.18, -1.2, 0.84], ["Risk factor changes", 29], ["Late filing", 6], ["Margin squeeze", 36, -0.55, -1.6, 0.5]];
+page("study", "research", () => {
+  const W = 900, rowH = 44, H = STUDY.length * rowH + 40, x0 = 420, x1 = 860, lo = -2.5, hi = 1.5, X = v => x0 + (v - lo) / (hi - lo) * (x1 - x0);
+  const forest = `<svg class="svgc" viewBox="0 0 ${W} ${H}" role="img" aria-label="Average move after each kind of finding, against SPY (sample data)">
+    ${[-2, -1, 0, 1].map(v => `<line class="${v ? "grid" : "zero"}" x1="${X(v)}" x2="${X(v)}" y1="0" y2="${H - 30}"/><text class="axis" x="${X(v)}" y="${H - 10}" text-anchor="middle">${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v)}%</text>`).join("")}
+    ${STUDY.map(([r, n, m, a, b], i) => { const y = i * rowH + 22; return `<text class="lbl" x="0" y="${y + 5}">${r}</text><text class="lbl m" x="250" y="${y + 5}">${n} cases</text>` +
+      (n >= 30 ? `<line class="ci" x1="${X(a)}" x2="${X(b)}" y1="${y}" y2="${y}"/><circle class="pt" cx="${X(m)}" cy="${y}" r="5"/><text class="lbl m" x="${X(b) + 10}" y="${y + 5}" style="font-size:12.5px">${fmt.signed(m, 2)}</text>`
+        : `<text class="lbl m" x="${x0}" y="${y + 5}" style="fill:var(--faint)">Too small: under 30 cases, no estimate shown</text>`); }).join("")}</svg>`;
+  const path = [...Array(31)].map((_, k) => { const d = k - 10; return d <= 0 ? d * 0.01 : -0.42 * Math.min(1, d / 5) - d * 0.008; }), band = path.map((v, k) => .25 + Math.max(0, k - 10) * .045);
+  const PW = 900, PH = 240, px = k => 40 + k / 30 * (PW - 60), py = v => 20 + (0.6 - v) / 2.2 * (PH - 50);
+  const pathSvg = `<svg class="svgc" viewBox="0 0 ${PW} ${PH}" role="img" aria-label="Average path around a large sale (sample data)">
+    <path class="band" d="M${path.map((v, k) => `${px(k)} ${py(v + band[k])}`).join("L")}L${path.map((v, k) => `${px(30 - k)} ${py(path[30 - k] - band[30 - k])}`).join("L")}Z"/>
+    <line class="zero" x1="40" x2="${PW - 20}" y1="${py(0)}" y2="${py(0)}"/><line class="grid" x1="${px(10)}" x2="${px(10)}" y1="10" y2="${PH - 30}"/>
+    <path class="ln" d="M${path.map((v, k) => `${px(k)} ${py(v)}`).join("L")}"/>
+    <text class="axis" x="${px(10)}" y="${PH - 10}" text-anchor="middle">first open after public</text><text class="axis" x="${px(0)}" y="${PH - 10}">10 days before</text><text class="axis" x="${px(30)}" y="${PH - 10}" text-anchor="end">20 days after</text>
+    <text class="axis" x="34" y="${py(0) + 4}" text-anchor="end">0%</text><text class="axis" x="34" y="${py(-1) + 4}" text-anchor="end">−1%</text></svg>`;
+  const html = `<div class="wrap"><div class="page-head"><h1 class="display d1">Event study</h1>
+    <p class="lede">What usually followed each kind of finding: the average move against SPY over the 5 trading days after the first open after it was public. The rules were frozen before any result was looked at.</p>
+    <div class="chain" style="margin-top:var(--s4)"><span>Rules frozen <b>Dec 11, 2026</b></span><span>Development years <b>2023 to 2024</b></span><span>Held-out year <b>2025</b></span><span>Interval <b>95%, company-clustered bootstrap, 2,000 draws</b></span></div></div>
+    <h3>5 days after, against SPY, held-out year</h3>${forest}
+    <p class="note">The dot is the average, the line the 95% range. A range that crosses 0% means the average could be nothing. Fewer than 30 cases: no estimate.</p>
+    <h3 style="margin-top:var(--s7)">The average path around a large sale</h3><p class="note">40 cases. The shaded band is the 95% range, which widens the further it gets from the day.</p>${pathSvg}
+    ${legal("Findings replayed with only what was public each day (docs/rule-test.md). Prices: Tiingo, private copy only.", "Past averages, not a forecast.")}</div>`;
+  return { title: "Event study", html };
+});
+
+page("reader", "research", () => {
+  const html = `<div class="wrap"><div class="page-head center"><h1 class="display d1">Filing reader</h1><p class="lede">Drop a 10-K, 10-Q or 8-K, or pick one the crawler saved. It shows the sections, what changed since the last one, and the numbers it found.</p>
+    <div class="acts" style="justify-content:center"><button class="act" type="button">Drop a filing</button><button class="act" type="button">Pick a saved one</button></div></div>
+    <div class="chain" style="justify-content:center;margin-bottom:var(--s5)"><span>Brightwater Bank</span><span>10-Q for the quarter to Sep 30</span><span>Accepted <b>Dec 8, 16:40 ET</b></span><span>0009998887-26-000154</span></div>
+    <div class="two" style="grid-template-columns:220px minmax(0,1fr) 300px;gap:var(--s6)">
+      <nav><p class="cap">Sections</p><ul class="rows" style="font-size:15px">${["Financial statements", "Management's discussion", "Risk factors (88 new)", "Legal proceedings", "Controls", "Exhibits"].map((s, i) => `<li style="grid-template-columns:1fr;padding:10px 0"><span class="${i === 2 ? "t" : "note"}">${s}</span></li>`).join("")}</ul></nav>
+      <div class="memo"><h3>Risk factors: what is new</h3>
+        <p><mark style="background:rgb(240 180 90 / .22);color:inherit">A decline in the value of commercial property that secures our loans could increase our losses.</mark> Sample sentence, new since the last 10-Q.</p>
+        <p style="color:var(--muted)">Changes in interest rates could reduce our net interest income. <span class="note">(unchanged)</span></p>
+        <p><mark style="background:rgb(240 180 90 / .22);color:inherit">Deposits concentrated among a small number of large customers could leave faster than expected.</mark> Sample sentence, new.</p>
+        <p style="color:var(--muted);text-decoration:line-through">We rely on a single core processing provider.</p><span class="note">Dropped since the last 10-Q.</span></div>
+      <aside><h3>What it found</h3><div class="kf" style="grid-template-columns:1fr"><div><span>New risk sentences</span><b>88 of 284</b><em>31%</em></div><div><span>Dropped</span><b>12</b></div><div><span>Red-flag words</span><b>"going concern": 0, "material weakness": 0</b></div><div><span>Numbers read</span><b>42</b><em>Every one matched the XBRL</em></div></div></aside></div>
+    ${legal("Reads the filing from the SEC or from a file you drop. Nothing is uploaded anywhere: it stays on this computer.")}</div>`;
+  return { title: "Filing reader", html };
+});
+page("insiders", "research", () => {
+  const html = `<div class="wrap"><div class="page-head"><h1 class="display d1">Insider history</h1><p class="lede">Open-market buys and sales at the 61 companies, by quarter, for 12 quarters, then every Form 4 since.</p></div>
+    <h3>Net buying minus selling, by quarter, $M</h3>${bars([-120, -85, -140, -60, -210, -95, -70, -180, -130, -88, -160, -84.6], true, 160)}
+    <div class="legend" style="margin-top:8px"><span>Q1 2024</span><span style="margin-left:auto">Q4 2026, to Dec 10</span></div>
+    ${legal("SEC insider data sets (12 quarters) plus every Form 4 since. Not a complete history.")}</div>`;
+  return { title: "Insider history", html };
+});
+page("bigpicture", "markets", () => {
+  const html = `<div class="wrap"><div class="page-head"><h1 class="display d1">Big picture</h1><p class="lede">Oil, gas, rates and the day's headlines around the watchlist.</p></div>
+    <div class="grid3"><div class="pnl"><h3>WTI crude</h3><div class="fig">$71.84 <small class="down">−0.9%</small></div><p>Down 3 of the last 5 weeks.</p>${spark([74, 73.4, 75.1, 74.2, 72.8, 73.5, 72.1, 71.84])}${legal("EIA, weekly, Dec 5.")}</div>
+      <div class="pnl"><h3>Henry Hub gas</h3><div class="fig">$3.15 <small class="up">+5.0%</small></div><p>Storage is 2.8% under its 5-year average.</p>${spark([3.1, 3.0, 3.2, 3.3, 3.25, 3.1, 3.0, 3.15])}${legal("EIA, weekly, Dec 5.")}</div>
+      <div class="pnl"><h3>10-year Treasury</h3><div class="fig">4.18% <small class="down">−0.03 pts</small></div><p>Fetched from FRED when this page opened. Never saved.</p>${legal("This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.")}</div></div>
+    <div class="section-head"><h2 class="display d2">Headlines</h2><span class="note">Titles and links only. No article text is saved.</span></div>
+    <ul class="rows">${[["16:10", "Fed officials signal patience ahead of next week's meeting", "federalreserve.gov"], ["14:02", "Oil slips as US stockpiles rise", "sample.example"], ["11:45", "Rail freight volumes ease for a third week", "sample.example"]].map(([d, h, s]) => `<li><span class="d">${d}</span><span class="t">${h}</span><span class="note">${s}</span></li>`).join("")}</ul></div>`;
+  return { title: "Big picture", html };
+});
+
+// ===================== Lab =====================
+const LAB_CO = ["CRVO", "HLDN", "ONDN", "BRWT", "KSTR", "LUMS", "GRAI", "TLLS"];
+page("lab/risk", "tools", () => {
+  let pick = LAB_CO.slice(0, 6);
+  const draw = () => {
+    const R = pick.map(t => rets(series(t))), n = pick.length, M = pick.map((_, i) => pick.map((_, j) => i === j ? 1 : corr(R[i], R[j])));
+    const vols = R.map(r => sd(r) * Math.sqrt(252)), port = rets(series(pick[0]).map((_, k) => mean(pick.map(t => series(t)[k] / series(t)[0]))));
+    const pv = sd(port) * Math.sqrt(252), avgV = mean(vols);
+    const pairs = []; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) pairs.push([pick[i], pick[j], M[i][j]]); pairs.sort((a, b) => b[2] - a[2]);
+    $("#mx").innerHTML = `<div class="matrix" style="grid-template-columns:56px repeat(${n},1fr);font-size:13px"><span class="h"></span>${pick.map(t => `<span class="h">${t}</span>`).join("")}${pick.map((t, i) => `<span class="h" style="text-align:left">${t}</span>` + M[i].map(v => `<span style="background:rgb(var(--cell) / ${(.05 + .3 * Math.max(0, v)).toFixed(2)});padding:10px 0">${v.toFixed(2).replace("-", "−")}</span>`).join("")).join("")}</div>`;
+    $("#outs").innerHTML = `<div><span>Volatility, equal mix</span><b>${(pv * 100).toFixed(1)}%</b></div><div><span>Average on its own</span><b>${(avgV * 100).toFixed(1)}%</b></div><div><span>Mixing took off</span><b>${((avgV - pv) * 100).toFixed(1)} pts</b></div>`;
+    $("#pairs").innerHTML = `<div class="grid2"><div><p class="cap">Most alike</p><ul class="rows">${pairs.slice(0, 3).map(([a, b, v]) => `<li style="grid-template-columns:1fr auto"><span>${a} and ${b}</span><b>${v.toFixed(2).replace("-", "−")}</b></li>`).join("")}</ul></div>
+      <div><p class="cap">Least alike</p><ul class="rows">${pairs.slice(-3).reverse().map(([a, b, v]) => `<li style="grid-template-columns:1fr auto"><span>${a} and ${b}</span><b>${v.toFixed(2).replace("-", "−")}</b></li>`).join("")}</ul></div></div>`;
+  };
+  const html = `<div class="wrap"><p class="crumb"><a href="#tools">Tools</a> / Lab</p><h1 class="display d1">Risk and correlation</h1>
+    <p class="lede">Pick companies. See how closely their daily moves went together over the last 250 sessions, and how much an equal mix of them moved.</p>
+    <div class="chips" id="pk" style="margin:var(--s6) 0">${LAB_CO.map(t => `<button type="button" data-t="${t}" aria-pressed="${pick.includes(t)}">${t}</button>`).join("")}</div>
+    <div class="two" style="grid-template-columns:minmax(0,1fr) 380px"><div><h3>How closely they moved together</h3><p class="note">1.00: always moved together. 0: no link. The stronger the shade, the closer.</p><div id="mx"></div></div>
+      <aside><h3>The mix</h3><div class="outs" id="outs" style="grid-template-columns:1fr"></div></aside></div>
+    <div id="pairs" style="margin-top:var(--s6)"></div>${legal("Tiingo daily closes, 250 sessions, private copy only. Sums in docs/quant-math.md.", "Past co-movement, not a forecast.")}</div>`;
+  return { title: "Risk and correlation", html, after: () => { draw();
+    $("#pk").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; const t = b.dataset.t;
+      if (pick.includes(t)) { if (pick.length > 2) pick = pick.filter(x => x !== t); } else pick = [...pick, t];
+      $$("#pk button").forEach(x => x.setAttribute("aria-pressed", pick.includes(x.dataset.t))); draw(); }); } };
+});
+page("lab/drawdown", "tools", (t = "CRVO") => {
+  const html = `<div class="wrap"><p class="crumb"><a href="#tools">Tools</a> / Lab</p><h1 class="display d1">Drawdown and volatility</h1>
+    <p class="lede">How far a company fell from its high, and how much it moved, against SPY.</p>
+    <div class="chips" id="pk" style="margin:var(--s6) 0">${LAB_CO.map(x => `<button type="button" data-t="${x}" aria-pressed="${x === t}">${x}</button>`).join("")}</div>
+    <h3>Fall from the high</h3><div id="uw"></div><h3 style="margin-top:var(--s6)">Volatility over 60 sessions, a year</h3><div class="chart-host" id="vol"></div>
+    ${legal("Tiingo closes, private copy only. Volatility: the standard deviation of daily moves over 60 sessions, times the square root of 252.")}</div>`;
+  const draw = tk => { $("#uw").innerHTML = underwater(series(tk));
+    const roll = v => { const r = rets(v); return S.dates.slice(61).map((_, k) => sd(r.slice(k, k + 60)) * Math.sqrt(252) * 100); };
+    lineChart($("#vol"), { dates: S.dates.slice(61), series: [{ name: tk, values: roll(series(tk)), cls: "price" }, { name: "SPY", values: roll(S.spyPx), cls: "spy", dash: "4 4" }], height: 220, labelEnds: true, label: "Rolling volatility (sample data)" }); };
+  return { title: "Drawdown", html, after: () => { later(() => draw(t));
+    $("#pk").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; $$("#pk button").forEach(x => x.setAttribute("aria-pressed", x === b)); draw(b.dataset.t); }); } };
+});
+page("lab/compare", "tools", (a = "CRVO", b = "HLDN") => {
+  const html = `<div class="wrap"><p class="crumb"><a href="#tools">Tools</a> / Lab</p><h1 class="display d1">Compare</h1><p class="lede">Two companies from the same start, both at 100, with SPY dashed.</p>
+    <div class="grid2" style="margin:var(--s6) 0"><div class="field"><label for="ca">First</label><select id="ca">${CO.slice(0, 20).map(c => `<option ${c.t === a ? "selected" : ""}>${c.t}</option>`).join("")}</select></div>
+      <div class="field"><label for="cb">Second</label><select id="cb">${CO.slice(0, 20).map(c => `<option ${c.t === b ? "selected" : ""}>${c.t}</option>`).join("")}</select></div></div>
+    <div class="chart-host" id="cmp"></div>${legal("Tiingo closes, private copy only.")}</div>`;
+  const draw = () => { const A = $("#ca").value, B = $("#cb").value, ix = v => v.map(x => x / v[0] * 100);
+    lineChart($("#cmp"), { dates: S.dates, series: [{ name: A, values: ix(series(A)), cls: "price" }, { name: B, values: ix(series(B)), cls: "bt" }, { name: "SPY", values: ix(S.spyPx), cls: "spy", dash: "4 4" }], height: 320, labelEnds: true, label: "Indexed comparison (sample data)" }); };
+  return { title: "Compare", html, after: () => { later(draw); $("#ca").addEventListener("change", draw); $("#cb").addEventListener("change", draw); } };
+});
+page("lab/size", "tools", () => {
+  const html = `<div class="wrap"><p class="crumb"><a href="#tools">Tools</a> / Lab</p><h1 class="display d1">Position size</h1>
+    <p class="lede">How the paper strategy decides how many shares to simulate, and how much it could lose on a normal bad day.</p>
+    <div class="two" style="grid-template-columns:360px minmax(0,1fr);margin-top:var(--s6)"><div>
+      <div class="field"><label for="eq">Simulated equity</label><input id="eq" value="124827" inputmode="decimal"></div>
+      <div class="field"><label for="pct">Share of equity per position (%)</label><input id="pct" value="5" inputmode="decimal"></div>
+      <div class="field"><label for="pr">Price at the open ($)</label><input id="pr" value="${S.price.at(-1).toFixed(2)}" inputmode="decimal"></div>
+      <div class="field"><label for="vol">Daily volatility (%)</label><input id="vol" value="1.98" inputmode="decimal"></div></div>
+      <div><div class="outs" id="so"></div><p class="note" style="margin-top:var(--s4)">Value at risk: the loss on a bad day that comes about 1 day in 20, if moves follow a bell curve. Real markets have worse bad days than that.</p></div></div>
+    ${legal("Simulated. The strategy's rules cap one company at 10% and one sector at 25%.")}</div>`;
+  const calc = () => { const eq = +$("#eq").value || 0, pct = +$("#pct").value || 0, pr = +$("#pr").value || 1, v = +$("#vol").value || 0;
+    const sh = Math.floor(eq * pct / 100 / pr), val = sh * pr, varr = val * v / 100 * 1.645;
+    $("#so").innerHTML = `<div><span>Shares</span><b>${sh.toLocaleString()}</b></div><div><span>Position value</span><b>${fmt.usd(val, 0)}</b></div><div><span>1-day value at risk, 95%</span><b class="down">−${fmt.usd(varr, 0)}</b></div>`; };
+  return { title: "Position size", html, after: () => { calc(); $$(".field input").forEach(i => i.addEventListener("input", calc)); } };
+});
+
+// ===================== Simulators =====================
+page("sim/paper", "tools", () => {
+  const eqEnd = S.eq.at(-1), spyEnd = S.spyEq.at(-1);
+  const html = `<div class="wrap"><div class="page-head" style="padding-bottom:var(--s5)"><p class="crumb" style="margin-top:0"><a href="#tools">Tools</a> / Simulators</p><h1 class="display d1">Paper account</h1>
+    <p class="lede">$100,000 of fake money, run by rules written down in advance. It asks whether the crawler's findings were followed by anything, against SPY. No broker, no orders, ever.</p></div></div>
+    <div class="wrap" style="max-width:1480px"><div class="term">
+      <div class="term-top"><span class="name">Paper account</span><span class="sim">Simulated</span><span class="note">Strategy v1, frozen Dec 11</span><span class="grow"></span><span class="note">● Market closed. Next open Dec 11, 09:30 ET</span></div>
+      <div class="cmd"><span>paper&gt;</span><input id="cmdIn" placeholder="why KSTR, show CRVO, rules" aria-label="Command"><span class="note">/ to type</span></div>
+      <div class="term-grid">
+        <section><h4>Watchlist <em>3 open</em></h4><ul class="wl" id="wl">${S.positions.map((p, i) => `<li data-t="${p.t}" aria-selected="${i === 0}"><span>${p.t}</span><span class="${dirClass(p.last - p.fill)}">${fmt.signed((p.last / p.fill - 1) * 100, 1)}</span></li>`).join("")}</ul>
+          <h4>Account</h4><div class="kv"><span>Equity</span><span>${fmt.usd(eqEnd, 0)}</span><span>Since start</span><span class="${dirClass(eqEnd - 1e5)}">${fmt.signed((eqEnd / 1e5 - 1) * 100)}</span><span>SPY, same days</span><span class="${dirClass(spyEnd - 1e5)}">${fmt.signed((spyEnd / 1e5 - 1) * 100)}</span><span>Cash</span><span>$71,402</span><span>Sharpe</span><span>0.71</span><span>Deepest fall</span><span class="down">−4.9%</span></div>
+          <h4>Waiting for the open</h4><ul class="pend"><li><b>KSTR</b> open 120 sh<div class="w">Insider cluster (medium), public Dec 10 18:31 ET. Earliest fill: today 09:30.</div></li><li><b>HLDN</b> not traded<div class="w">Large sale: the strategy only opens on buys (rule 1).</div></li></ul></section>
+        <section><div class="chart-tools"><span>Equity and SPY, both from $100,000</span><span style="flex:1"></span>${["3M", "6M", "All"].map((r, i) => `<button type="button" aria-pressed="${i === 2}">${r}</button>`).join("")}</div><div class="chart-host" id="ppChart"></div></section>
+        <section><h4>The rules <em>frozen</em></h4><ul class="rules"><li><span>Opens on</span><span>insider cluster, first buy</span></li><li><span>Earliest fill</span><span>next open after public</span></li><li><span>Size</span><span>5% of equity</span></li><li><span>One company</span><span>at most 10%</span></li><li><span>One sector</span><span>at most 25%</span></li><li><span>Exit</span><span>20 sessions, or −8%</span></li><li><span>Costs</span><span>5 bp a side</span></li></ul>
+          <div class="why-box">There is no order ticket. Every simulated trade comes from these rules, so the record can't be steered by hindsight.</div></section></div>
+      <div class="subtabs" role="tablist" id="ppTabs">${["Positions", "Fills", "Journal", "Account"].map((t, i) => `<button role="tab" data-k="${t}" aria-selected="${i === 0}">${t}</button>`).join("")}<span style="flex:1"></span><button>Export CSV</button></div>
+      <div id="ppBody"></div>
+      <div class="keys"><span><kbd>/</kbd>command</span><span><kbd>j</kbd><kbd>k</kbd>watchlist</span><span><kbd>1</kbd>–<kbd>4</kbd>tabs</span><span><kbd>r</kbd>replay</span><span><kbd>⌘K</kbd>search</span></div></div>
+    <p class="legal">Paper money: a simulator, not a broker and not a recommendation. Costs: 5 basis points of slippage a side. Simulated results.</p></div>`;
+  const tabsHtml = { Positions: () => `<table><thead><tr><th>Company</th><th class="hide-sm">Filled</th><th class="n">Shares</th><th class="n">Fill</th><th class="n">Last</th><th class="n">Simulated P/L</th><th class="hide-sm">Because</th></tr></thead><tbody>${S.positions.map(p => { const pl = (p.last - p.fill) * p.sh; return `<tr><td>${p.t}</td><td class="hide-sm">${p.day}, 09:30 ET</td><td class="n">${p.sh}</td><td class="n">${fmt.usd(p.fill)}</td><td class="n">${fmt.usd(p.last)}</td><td class="n ${dirClass(pl)}">${fmt.signedUsd(pl)}</td><td class="hide-sm">${p.why}</td></tr>`; }).join("")}</tbody></table>`,
+    Fills: () => `<table><thead><tr><th>When</th><th>Side</th><th>Company</th><th class="n">Shares</th><th class="n">Price</th><th class="n">Costs</th></tr></thead><tbody>${S.trades.map(t => `<tr><td>${t.day} ET</td><td>${t.side}</td><td>${t.t}</td><td class="n">${t.sh}</td><td class="n">${fmt.usd(t.px)}</td><td class="n">${fmt.usd(t.cost)}</td></tr>`).join("")}</tbody></table>`,
+    Journal: () => `<ul class="rows" style="padding:0 14px;border:0">${S.trades.map(t => `<li><span class="d">${t.day.split(",")[0]}</span><div><span class="t">${t.side} ${t.sh} ${t.t} at ${fmt.usd(t.px)}</span>${t.pl === null ? "" : ` <span class="${dirClass(t.pl)}">${fmt.signedUsd(t.pl)}</span>`}<div class="note">${t.why}</div></div><span></span></li>`).join("")}</ul>`,
+    Account: () => `<div style="padding:14px" class="kv"><span>Started</span><span>Jun 18, 2026 with $100,000</span><span>Closed trades</span><span>9, of which 5 gained</span><span>Too few to judge</span><span>under 30 closed trades</span></div>` };
+  const show = k => { $("#ppBody").innerHTML = tabsHtml[k](); $$("#ppTabs [data-k]").forEach(b => b.setAttribute("aria-selected", b.dataset.k === k)); };
+  const onKey = e => { if (e.target.matches("input,select")) return; if (e.key === "/") { e.preventDefault(); $("#cmdIn").focus(); } if (/^[1-4]$/.test(e.key)) show(["Positions", "Fills", "Journal", "Account"][+e.key - 1]); if (e.key === "r") location.hash = "#sim/replay"; };
+  return { title: "Paper account", html, stop: () => removeEventListener("keydown", onKey), after: () => { show("Positions"); addEventListener("keydown", onKey);
+    later(() => lineChart($("#ppChart"), { dates: S.pDates, series: [{ name: "Account", values: S.eq, cls: "paper" }, { name: "SPY", values: S.spyEq, cls: "spy", dash: "4 4" }], height: 300, money: true, labelEnds: true, label: "Simulated equity vs SPY (sample data)" }));
+    $("#ppTabs").addEventListener("click", e => { const b = e.target.closest("[data-k]"); if (b) show(b.dataset.k); });
+    $("#cmdIn").addEventListener("keydown", e => { if (e.key !== "Enter") return; const v = e.target.value.trim().toLowerCase(); e.target.value = "";
+      if (v.startsWith("why")) show("Journal"); else if (v.startsWith("show")) location.hash = "#company/" + (v.split(" ")[1] || "crvo").toUpperCase(); else if (v === "rules") $(".rules").scrollIntoView(); }); } };
+});
+page("sim/replay", "tools", () => {
+  const N = S.bDates.length;
+  const html = `<div class="wrap"><div class="page-head" style="padding-bottom:var(--s5)"><p class="crumb" style="margin-top:0"><a href="#tools">Tools</a> / Simulators</p><h1 class="display d1">Replay</h1>
+    <p class="lede">The backtest, session by session. Findings appear the moment they were public, and the strategy's simulated trades fill at the next open. The years stay hidden until the end.</p></div></div>
+    <div class="wrap" style="max-width:1480px"><div class="term" style="position:relative">
+      <div class="term-top"><span class="name">Replay</span><span class="sim bt">Simulated, past data</span><span class="note" id="rDate">Year 1, session 0</span><span class="grow"></span>
+        <span class="seg" id="spd">${["1/s", "2/s", "6/s", "25/s"].map((s, i) => `<button type="button" data-v="${[1, 2, 6, 25][i]}" aria-pressed="${i === 2}">${s}</button>`).join("")}</span>
+        <button class="btn ghost" id="rStep" type="button" style="padding:4px 12px">Step</button><button class="btn ghost" id="rPause" type="button" style="padding:4px 12px">Pause</button></div>
+      <div class="term-grid" style="grid-template-columns:minmax(0,1fr) 300px"><section style="position:relative"><div class="chart-host" id="rChart" style="height:340px"></div>
+        <div class="overlay-msg" id="rStart"><div><p class="cap">Three hidden years</p><h2>$100,000 against SPY.</h2><p class="note" style="max-width:44ch;margin:0 auto 18px">The strategy's written rules, the same costs, and only what was public each day. About two minutes at 6 sessions a second.</p><button class="btn" id="rGo" type="button">Start the replay</button></div></div></section>
+        <section><h4>As it happens</h4><ul class="pend" id="rLog"><li class="w">Nothing yet.</li></ul></section></div>
+      <div class="keys"><span><kbd>Space</kbd>pause</span><span><kbd>→</kbd>step</span><span><kbd>1</kbd>–<kbd>4</kbd>speed</span></div></div>
+    <p class="legal">Simulated with past data. Kept apart from the live paper account. Not a forecast.</p></div>`;
+  let k = 0, speed = 6, playing = false, timer = 0, last = 0, alive = true;
+  const evs = [...Array(28)].map((_, j) => ({ i: 20 + Math.floor(j * 26.5), t: LAB_CO[j % LAB_CO.length], kind: j % 3 ? "finding" : "fill" }));
+  const svgFor = () => { const host = $("#rChart"); if (!host) return; const W = host.clientWidth, H = 340, lo = 85000, hi = 130000, x = i => 50 + (W - 120) * i / (N - 1), y = v => 10 + (H - 40) * (1 - (v - lo) / (hi - lo));
+    const p = v => v.slice(0, k + 1).map((q, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(q).toFixed(1)).join("");
+    host.innerHTML = `<svg width="${W}" height="${H}" class="chart" role="img" aria-label="Replay of the backtest (sample data)">${[90000, 100000, 110000, 120000].map(v => `<line class="grid" x1="50" x2="${W - 70}" y1="${y(v)}" y2="${y(v)}"/><text class="axis" x="44" y="${y(v) + 4}" text-anchor="end">$${v / 1000}k</text>`).join("")}
+      <path class="line price" stroke-dasharray="6 4" d="${p(S.bt)}"/><path class="line spy" d="${p(S.btSpy)}"/>${k ? `<text class="endlab" x="${x(k) + 8}" y="${y(S.bt[k]) + 4}">Backtest</text><text class="endlab" x="${x(k) + 8}" y="${y(S.btSpy[k]) + 18}" style="fill:var(--muted)">SPY</text>` : ""}
+      ${evs.filter(e => e.i <= k).map(e => `<g class="ev ev-finding"><path d="M${x(e.i)} ${H - 22}l5 5-5 5-5-5z" ${e.kind === "fill" ? 'style="fill:var(--amber)"' : ""}/></g>`).join("")}</svg>`;
+    const yr = 1 + Math.floor(k / 250); $("#rDate").textContent = k >= N - 1 ? `Done: 2023 to 2025. Backtest ${fmt.signed((S.bt.at(-1) / 1e5 - 1) * 100, 1)}, SPY ${fmt.signed((S.btSpy.at(-1) / 1e5 - 1) * 100, 1)}` : `Year ${yr}, session ${k % 250 + 1}`;
+    const happened = evs.filter(e => e.i <= k).slice(-6).reverse();
+    $("#rLog").innerHTML = happened.map(e => `<li><b>${e.t}</b> ${e.kind === "fill" ? "simulated open at the next 09:30" : "new finding, public after the close"}<div class="w">Year ${1 + Math.floor(e.i / 250)}, session ${e.i % 250 + 1}</div></li>`).join("") || `<li class="w">Nothing yet.</li>`; };
+  const tick = now => { if (!alive) return; if (playing && now - last > 1000 / speed) { last = now; k = Math.min(N - 1, k + 1); svgFor(); if (k >= N - 1) playing = false; } timer = requestAnimationFrame(tick); };
+  const onKey = e => { if (e.target.matches("input,select")) return; if (e.key === " ") { e.preventDefault(); playing = !playing; } if (e.key === "ArrowRight") { k = Math.min(N - 1, k + 1); svgFor(); } if (/^[1-4]$/.test(e.key)) $$("#spd button")[+e.key - 1].click(); };
+  return { title: "Replay", html, stop: () => { alive = false; cancelAnimationFrame(timer); removeEventListener("keydown", onKey); }, after: () => {
+    if (STILL) { k = 520; $("#rStart").hidden = true; } later(svgFor); timer = requestAnimationFrame(tick); addEventListener("keydown", onKey);
+    $("#rGo").addEventListener("click", () => { $("#rStart").hidden = true; playing = !REDUCE; if (REDUCE) { k = N - 1; svgFor(); } });
+    $("#rPause").addEventListener("click", () => { playing = !playing; $("#rPause").textContent = playing ? "Pause" : "Play"; });
+    $("#rStep").addEventListener("click", () => { playing = false; k = Math.min(N - 1, k + 1); svgFor(); });
+    $("#spd").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; speed = +b.dataset.v; $$("#spd button").forEach(x => x.setAttribute("aria-pressed", x === b)); });
+    new ResizeObserver(svgFor).observe($("#rChart")); } };
+});
+page("league", "tools", () => {
+  const rows = [["Paper strategy v1", "Simulated account", 9, null, "+24.8%", "SPY +10.5% same days"], ["Large sale, 5 days", "Prediction rule", 40, "58%", "", "Always up 55%, repeat last move 49%"],
+    ["Insider cluster, 5 days", "Prediction rule", 23, null, "", ""], ["Receivables vs revenue, 1 day", "Prediction rule", 31, "52%", "", "Always up 53%, repeat last move 47%"], ["Always up", "Plain guess", 131, "54%", "", "The guess to beat"], ["Repeat the last move", "Plain guess", 131, "48%", "", ""]];
+  const html = `<div class="wrap"><div class="page-head center"><h1 class="display d1">League</h1><p class="lede">Every written rule against two plain guesses: "always up" and "repeat the last move". Each was logged before its result was known.</p></div>
+    <table><thead><tr><th></th><th>Entry</th><th class="hide-sm">Kind</th><th class="n">Scored</th><th class="n">Right</th><th class="hide-sm">Against the plain guesses</th></tr></thead><tbody>
+    ${[...rows].sort((a, b) => (b[2] >= 30) - (a[2] >= 30) || parseFloat(b[3] || 0) - parseFloat(a[3] || 0)).map(([n, k, sc, hit, ret, vs], i) => `<tr><td class="rank">${sc >= 30 ? i + 1 : "–"}</td><td>${n}${k === "Simulated account" ? ` <span class="sim" style="margin-left:6px">Simulated</span>` : ""}</td><td class="hide-sm note">${k}</td><td class="n">${sc}</td><td class="n">${sc < 30 ? `<span class="too-small">too few to say</span>` : hit || ret}</td><td class="hide-sm note">${vs}</td></tr>`).join("")}</tbody></table>
+    <p class="note">A rule shows a share right only once 30 of its calls are scored. Up, down or "no clear signal" over 1 and 5 trading days.</p>
+    ${legal("Predictions log (append-only) and the paper account. Private copy only: never in notes, the public copy or the README.", "Paper research.")}</div>`;
+  return { title: "League", html };
+});
+
+// ===================== Methodology and Sources =====================
+page("method", "tools", () => {
+  const html = `<div class="wrap memo" style="max-width:780px"><div class="page-head"><h1 class="display d1">Methodology</h1><p class="lede">How each figure is made, how it is checked, and what is held back.</p></div>
+    ${[["Findings", "Each finding comes from one written rule on public filings. It has a ticker, a date, one plain sentence, the numbers, a source link, and a strength (low, medium or high) with the rule that set it. Rules have version numbers; a changed rule gets a new one."],
+      ["Point in time", "Every finding records when it became public: the SEC's acceptance time for a filing, the end of the day for the insider data sets. The earliest any simulated trade can use it is the next 09:30 ET open after that. A test checks this."],
+      ["The event study", "Rules are frozen in writing before any result is looked at. Years 2023 to 2024 are for building; 2025 is held out. Ranges come from a bootstrap that resamples whole companies, 2,000 times. Under 30 cases: no estimate."],
+      ["Paper trading", "Fake money, run by the frozen rules only. No broker, no orders, ever. The live account and the backtest are kept apart and both labelled simulated."],
+      ["What is held back", "FINRA and Tiingo numbers stay on this computer: never in the public copy, notes or the README. FRED is fetched when a page opens and never saved. No article text is saved, only titles and links."]]
+      .map(([h, p]) => `<h3 style="margin-top:var(--s6)">${h}</h3><p>${p}</p>`).join("")}${legal("docs/plan-next-stages.md, docs/quant-plan.md, docs/rule-test.md.")}</div>`;
+  return { title: "Methodology", html };
+});
+page("sources", "tools", () => {
+  const html = `<div class="wrap"><div class="page-head"><h1 class="display d1">Sources</h1><p class="lede">Every source, what it gives, how often, and what its terms let us show.</p></div>
+    <table class="src-table"><thead><tr><th>Source</th><th class="hide-sm">What</th><th class="hide-sm">How often</th><th>Terms</th><th>Shown</th></tr></thead><tbody>
+    ${SOURCES.map(([id, n, w, f, t, sh]) => { const a = AGENTS.find(x => x.id === id); return `<tr class="click" onclick="location.hash='#data/${id}'"><td><span class="dot-t" style="background:rgb(${a.tint})"></span>${n}</td><td class="hide-sm note">${w}</td><td class="hide-sm note">${f}</td><td class="note">${t}</td><td>${sh}</td></tr>`; }).join("")}</tbody></table>
+    ${legal("Official APIs and public data files only. Nothing behind a login or a paywall.")}</div>`;
+  return { title: "Sources", html };
+});
+
+// ===================== search palette (⌘K), grouped by kind =====================
+function palette() {
+  const ITEMS = [...Object.entries({ Today: "#today", Dashboards: "#dashboards", Calendar: "#calendar", Companies: "#companies", "Daily note": "#notes", "Findings library": "#library", "Event study": "#study", "Filing reader": "#reader", Data: "#data", "Risk and correlation": "#lab/risk", "Paper account": "#sim/paper", Replay: "#sim/replay", League: "#league", Methodology: "#method", Sources: "#sources" }).map(([l, h]) => ({ g: "Pages", label: l, right: "", go: h })),
+    ...CO.map(c => ({ g: "Companies", label: c.name, right: c.t, go: "#company/" + c.t })),
+    ...LIB.map(f => ({ g: "Findings", label: f[4], right: f[1], go: "#company/" + f[1] + "/findings" })),
+    ...NOTES.map(n => ({ g: "Daily notes", label: n.h, right: n.d, go: "#notes/" + n.id }))];
+  let sel = 0, shown = [];
+  const draw = () => { const qv = $("#palIn").value.trim().toLowerCase();
+    const m = ITEMS.filter(it => !qv || (it.label + " " + it.right).toLowerCase().includes(qv)); shown = [];
+    ["Pages", "Companies", "Findings", "Daily notes"].forEach(g => shown.push(...m.filter(it => it.g === g).slice(0, qv ? 6 : 3)));
+    sel = Math.max(0, Math.min(sel, shown.length - 1)); let last = "";
+    $("#palList").innerHTML = shown.map((it, i) => { const head = it.g !== last ? `<li class="g">${it.g}</li>` : ""; last = it.g;
+      return head + `<li class="r" role="option" data-i="${i}" aria-selected="${i === sel}">${esc(it.label)}<span>${it.right}</span></li>`; }).join("") || `<li class="g">Nothing matches. Try a ticker.</li>`; };
+  const open = on => { $("#pal").hidden = !on; if (on) { $("#palIn").value = ""; sel = 0; draw(); $("#palIn").focus(); } };
+  $("#openPal").addEventListener("click", () => open(true));
+  $("#pal").addEventListener("click", e => { const li = e.target.closest("li.r"); if (li) { location.hash = shown[+li.dataset.i].go; open(false); } else if (e.target.id === "pal") open(false); });
+  $("#palIn").addEventListener("input", () => { sel = 0; draw(); });
+  addEventListener("keydown", e => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); open($("#pal").hidden); return; }
+    if ($("#pal").hidden) return;
+    if (e.key === "Escape") open(false);
+    else if (e.key === "ArrowDown") { e.preventDefault(); sel = Math.min(sel + 1, shown.length - 1); draw(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); sel = Math.max(sel - 1, 0); draw(); }
+    else if (e.key === "Enter" && shown[sel]) { location.hash = shown[sel].go; open(false); } });
+}
+
+// ===================== start =====================
+drawSky(); addEventListener("resize", drawSky);
+const root = document.documentElement;
+root.dataset.mode = new URLSearchParams(location.search).get("mode") || localStorage.getItem("mock-d4-mode") || "dark";
+const modeLabel = () => $$("[data-mode-label]").forEach(s => s.textContent = root.dataset.mode === "dark" ? "Light mode" : "Dark mode");
+$$("[data-toggle-mode]").forEach(b => b.addEventListener("click", () => { root.dataset.mode = root.dataset.mode === "dark" ? "light" : "dark"; localStorage.setItem("mock-d4-mode", root.dataset.mode); modeLabel(); }));
+modeLabel(); palette(); addEventListener("hashchange", route); route();
+
 </script>
 </body>
 </html>

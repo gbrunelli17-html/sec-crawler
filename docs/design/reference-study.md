@@ -69,3 +69,24 @@ our own data, in our own words.
 - **Sign-in, forum, careers, crypto:** no counterparts here. Left out.
 - **Heavy scenes:** their globes and morphing objects use WebGL. Ours would be canvas/SVG drawn in plain JS, with
   `prefers-reduced-motion` turning the motion off and a setting to switch it off too.
+
+## 5. Every page, and ours (second look, 2026-12-11)
+
+The owner asked for all of it. A second visit listed every page; this is where each one went in direction 4.
+
+| Their page | Ours | Note |
+| --- | --- | --- |
+| Home scroll story, one scene per section | Home: five scenes, the web changing shape between them | |
+| Markets hub | Markets hub: Today, Dashboards, Calendar, Companies, Big picture, Compare | |
+| Live Markets ("what the rest shows": counts, measures far from their normal, largest companies, latest research) | Today | Their live chart widgets left out: offline only |
+| Dashboards (tilted wall of nine panels, then all) | Dashboards | |
+| Calendar (countdown, week strip, importance, filters) | Calendar: SEC deadlines (expected), Fed, FINRA, EIA, our checks | No consensus forecasts, as theirs |
+| Companies (globe of sector clusters, search, filters, table) | Companies: the watchlist web | |
+| Company page with eight tabs | Company page with ten tabs | Valuation left out: no price targets or multiples we can source |
+| Research hub: daily note, library, chart of the day, central banks, recession watch, market history, filing analyzer | Daily note, Findings library, Chart of the day, Event study, Filing reader, Insider history | Central banks and recession watch fold into Big picture; theirs needs a sign-in for the filing analyzer, ours runs locally |
+| Hedge Fund Data: eight tinted agents over a map, a strip of figures | Data: eight sources as agents over the web, the strip, a page each | |
+| Tools hub: the Lab (11 calculators) | Lab: risk and correlation, drawdown, compare, position size | Their general calculators (options, bonds, DCF) left out: not about our data |
+| Simulators: trading terminal, trade the history, nine games | Paper account (rules, not clicks) and Replay | The games left out |
+| Leagues | League: every rule against two plain guesses | |
+| Methodology, Sources | Methodology, Sources | |
+| Crypto, Careers, Forum, sign-in | none | No counterpart |

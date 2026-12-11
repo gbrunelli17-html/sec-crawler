@@ -6,7 +6,7 @@ light, and the page remembers your choice. **Everything shown is sample data: ma
 Semiconductor, Halden Rail, …) and made-up numbers**, stamped on every screen. Hover a chart for the readout.
 
 Screenshots of every screen in dark and light, and the company page at phone width (390 px), are in `screens/`.
-Direction 4 uses a top bar instead of a sidebar and adds a Companies screen (see below).
+Direction 4 is a whole site rather than three screens (see below).
 
 | | Direction 1: research notebook | Direction 2: desk terminal | Direction 3: evidence ledger |
 | --- | --- | --- | --- |
@@ -33,24 +33,43 @@ Shared in all three:
 Mixing is fine: for example, direction 3's spine and provenance inside direction 2's density, or direction 1's type
 with direction 3's layout.
 
-## Direction 4: the web (`direction-4-web.html`)
+## Direction 4: the web (`direction-4-web.html`), the owner's pick
 
-Added 2026-12-11 after the owner pointed to a site whose style they want to follow closely. What that site does, and
-what we keep different, is in `reference-study.md`. Direction 4 follows its structure and feel, in our own code and
-words, with a spider's web where that site has planets:
-- A black night sky (light mode: a pale gray page, no stars), **Inter** for everything (vendored in
-  `dashboard/vendor/`, SIL OFL), huge bold silver headlines, a thin top bar instead of a sidebar, hairlines instead of
-  boxes, and almost no colour apart from up/down.
-- One glowing web per section. It spins itself in once when a screen opens (spokes first, then the spiral), and is
-  drawn finished straight away if the computer asks for reduced motion.
-- **Companies** is a web of the watchlist: one thread per sector, one drop per company, teal if up on the day and
-  orange if down (the hover label carries the + or −). The more findings a company has, the nearer the centre it sits.
-  Below it: search, sector filters with counts, and a numbered table.
-- **Company page**: breadcrumb, huge name, price with its source, a summary sentence, tabs, the chart with filing
-  marks, the company against its sector, and "Key figures" on the right. Every block says where its numbers come from.
-- **Paper**: a dense simulated terminal (waiting for the open, equity vs SPY, the written rules, positions, journal),
-  with the backtest in its own section below it.
-- ⌘K opens a search grouped by companies, findings and sections.
-- Checked: text contrast at least 8.4:1 in dark and 4.98:1 in light (AA is 4.5).
+Added 2026-12-11 after the owner pointed to a site they want the build to follow closely, then widened the same day
+to the whole of that site: every hub, page and tool now has a counterpart built from our own data. What that site
+does, page by page, and what we keep different is in `reference-study.md`. Our own code and words throughout, with a
+spider's web where that site has planets.
+
+**The look:** a black night sky (light mode: pale gray, no stars), Inter for everything (vendored, SIL OFL), huge bold
+silver headlines, a thin top bar with four sections (Markets, Research, Data, Tools), hairlines instead of boxes, and
+almost no colour apart from teal up / orange down. One glowing web per page; it spins itself in once, and is drawn
+finished straight away if the computer asks for reduced motion.
+
+**Pages** (the address picks the page, so it still opens from disk; e.g. `#company/CRVO/insiders`):
+- **Home:** a scroll story. Five full-screen scenes; the web changes place, tilt and tint from one to the next (drops
+  for Markets, a price line for Research, data agents for Data), with a tick ladder on the right.
+- **Markets** hub, then **Today** (every measure against its own past, a bar marking the ones far from normal, the
+  most active companies), **Dashboards** (a tilted wall of nine one-figure panels, then all of them flat),
+  **Calendar** (a countdown to the next event, the week, filters: filings due, the Fed, FINRA, EIA, our checks),
+  **Companies** (the watchlist web, search, sector filters with counts, a sortable table), **Big picture**, and one
+  page per company with ten tabs: Overview, Findings, Numbers, Price and risk, Insiders, Owners, Short selling, News,
+  Ahead, Memo.
+- **Research** hub, then **Daily note** (each check as a point on a line, listed by month, each opening as an
+  article), **Findings library**, **Chart of the day**, **Event study** (rules frozen first, 95% ranges, "too small"
+  under 30 cases), **Filing reader**, **Insider history**.
+- **Data:** eight sources as glowing "agents" beaming down onto a web lying flat, each with its own tint, and a strip
+  of figures below. Each agent has its own page: latest figure, how often, and what its terms let us show.
+- **Tools** hub, then the Lab (**Risk and correlation**, **Drawdown and volatility**, **Compare**, **Position
+  size**), the **Paper account** terminal (run by the written rules: no order ticket), **Replay** (the backtest at
+  1 to 25 sessions a second, findings and simulated fills appearing as they were public, years hidden until the end),
+  **League** (every rule against "always up" and "repeat the last move", no share shown under 30 scored), and
+  **Methodology** and **Sources**.
+- **⌘K** search grouped by pages, companies, findings and notes. A footer with every page.
+
+**Left out, with the reason:** the reference's crypto, careers, forum and sign-in (no counterpart here), its live
+third-party quote widgets (we stay offline), and its many market games (only Replay, which tests our own rules).
+
+**Checked:** text contrast at least 5.6:1 in dark and 4.8:1 in light (AA is 4.5). No script errors on any of the 32
+pages. Screenshots in `screens/direction-4-web-*` (16 pages dark, 4 light, 4 at phone width).
 
 `feature-inventory.md` lists everything the current page does. Step E ticks it off.
