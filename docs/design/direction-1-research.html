@@ -389,6 +389,7 @@ function lineChart(host, opts) {
     hit.addEventListener("mouseleave", () => { hair.setAttribute("visibility", "hidden"); tip.hidden = true; });
   };
   draw(); new ResizeObserver(() => { clearTimeout(host._t); host._t = setTimeout(draw, 60); }).observe(host);
+  addEventListener("resize", () => { if (host.clientWidth && host.clientWidth !== +host.dataset.w) { host.dataset.w = host.clientWidth; draw(); } });   // a screen just shown
 }
 
 // ---- screens, the dark/light switch (remembered), and the sample-data stamp ----

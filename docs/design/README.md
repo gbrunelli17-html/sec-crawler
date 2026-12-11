@@ -1,4 +1,4 @@
-# Stage 1 Step A: three directions
+# Stage 1 Step A: four directions
 
 Open each file in a browser (double-click; works offline). Each one has the same three screens: **Overview**,
 **Companies** (one company page) and **Paper**, from the sidebar. The button under the sidebar switches dark and
@@ -6,6 +6,7 @@ light, and the page remembers your choice. **Everything shown is sample data: ma
 Semiconductor, Halden Rail, …) and made-up numbers**, stamped on every screen. Hover a chart for the readout.
 
 Screenshots of every screen in dark and light, and the company page at phone width (390 px), are in `screens/`.
+Direction 4 uses a top bar instead of a sidebar and adds a Companies screen (see below).
 
 | | Direction 1: research notebook | Direction 2: desk terminal | Direction 3: evidence ledger |
 | --- | --- | --- | --- |
@@ -31,5 +32,25 @@ Shared in all three:
 
 Mixing is fine: for example, direction 3's spine and provenance inside direction 2's density, or direction 1's type
 with direction 3's layout.
+
+## Direction 4: the web (`direction-4-web.html`)
+
+Added 2026-12-11 after the owner pointed to a site whose style they want to follow closely. What that site does, and
+what we keep different, is in `reference-study.md`. Direction 4 follows its structure and feel, in our own code and
+words, with a spider's web where that site has planets:
+- A black night sky (light mode: a pale gray page, no stars), **Inter** for everything (vendored in
+  `dashboard/vendor/`, SIL OFL), huge bold silver headlines, a thin top bar instead of a sidebar, hairlines instead of
+  boxes, and almost no colour apart from up/down.
+- One glowing web per section. It spins itself in once when a screen opens (spokes first, then the spiral), and is
+  drawn finished straight away if the computer asks for reduced motion.
+- **Companies** is a web of the watchlist: one thread per sector, one drop per company, teal if up on the day and
+  orange if down (the hover label carries the + or −). The more findings a company has, the nearer the centre it sits.
+  Below it: search, sector filters with counts, and a numbered table.
+- **Company page**: breadcrumb, huge name, price with its source, a summary sentence, tabs, the chart with filing
+  marks, the company against its sector, and "Key figures" on the right. Every block says where its numbers come from.
+- **Paper**: a dense simulated terminal (waiting for the open, equity vs SPY, the written rules, positions, journal),
+  with the backtest in its own section below it.
+- ⌘K opens a search grouped by companies, findings and sections.
+- Checked: text contrast at least 8.4:1 in dark and 4.98:1 in light (AA is 4.5).
 
 `feature-inventory.md` lists everything the current page does. Step E ticks it off.
