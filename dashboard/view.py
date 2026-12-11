@@ -46,6 +46,8 @@ RULE_TITLES = {
     "impairment": "Large impairment charge",
     "first_buy": "First insider buy in saved history",
     "news_spike": "News volume spike",
+    "8k_no_coverage": "8-K with no news story",
+    "coverage_no_8k": "News spike with no 8-K",
     "short_volume": "Off-exchange short volume jump",
     "short_interest": "Short interest change",
     "fund_count": "Change in funds holding (13F)",

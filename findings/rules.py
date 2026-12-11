@@ -724,7 +724,7 @@ def rank(found):
 
 
 def build_findings(filings, sector_of, flagged_items, companies=None, news=None, shorts=None, frames=None,
-                   short_interest=None, insider_history=None, holdings_13f=None):
+                   short_interest=None, insider_history=None, holdings_13f=None, headlines=None, private=False):
     """Run every rule on the watched companies. Returns (ranked findings, stats).
     companies (saved company records, with their quarterly "history") adds the accounting checks;
     stats["accounting"] then says, per company and check, whether it flagged, passed, or couldn't run.
@@ -775,6 +775,11 @@ def build_findings(filings, sector_of, flagged_items, companies=None, news=None,
         stats["news"] = {tk: {**sp, "status": "ok"} if (sp := news_source.spike(n["daily"])) else {"status": "not enough days yet"}
                          for tk, n in news.items() if tk in sector_of and n.get("daily") is not None} | \
                         {tk: {"status": n.get("status", "not fetched")} for tk, n in news.items() if tk in sector_of and n.get("daily") is None}
+    if news is not None:   # the news finder (Stage 3): 8-Ks with no story, spikes with no 8-K
+        from findings import news_flags
+        rules.append(("8-K without news", lambda: news_flags.eight_k_without_coverage(
+            filings, news, headlines, sector_of, make, private=private, flagged_items=flagged_items)))
+        rules.append(("news without 8-K", lambda: news_flags.spike_without_8k(filings, news, sector_of, make)))
     for name, rule in rules:
         try:
             found += rule()

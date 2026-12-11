@@ -798,8 +798,10 @@ def outside_data(public=False):
     history = load_cache(INSIDER_HISTORY_FILE)   # SEC data, public
     funds = load_cache(HOLDINGS_13F_FILE)        # SEC data, public
     return {"news": load_news(), "shorts": load_cache(SHORTS_FILE), "frames": load_cache(FRAMES_FILE),
-            "short_interest": load_cache(SHORT_INTEREST_FILE), "insider_history": history, "holdings_13f": funds} if not public else \
-        {"news": load_news(), "frames": load_cache(FRAMES_FILE), "insider_history": history, "holdings_13f": funds}
+            "short_interest": load_cache(SHORT_INTEREST_FILE), "insider_history": history, "holdings_13f": funds,
+            "headlines": load_cache(HEADLINES_FILE), "private": True} if not public else \
+        {"news": load_news(), "frames": load_cache(FRAMES_FILE), "insider_history": history, "holdings_13f": funds,
+         "headlines": load_cache(HEADLINES_FILE), "private": False}   # private False: no Finnhub headlines in the news finder
 
 
 def refresh_predictions(found, tickers):
@@ -1019,7 +1021,7 @@ def run_check(ciks):
     try:   # findings are extra; if they break, the dashboard and notes still get made
         found, stats = findings.build_findings(filings, SECTOR_OF, FLAGGED_8K, companies, news=news, shorts=shorts, frames=frames,
                                                        short_interest=short_interest, insider_history=history,
-                                                       holdings_13f=holdings)
+                                                       holdings_13f=holdings, headlines=load_cache(HEADLINES_FILE), private=True)
         # before saving over the old findings: alert about high-strength ones that weren't there last time
         old = json.loads(FINDINGS_FILE.read_text())["findings"] if FINDINGS_FILE.exists() else None
         finding_alerts.alert_new(old, found)

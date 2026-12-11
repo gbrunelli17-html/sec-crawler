@@ -34,7 +34,9 @@ KIND = {
 }
 # rules kept out of the score on purpose (each with the reason); a test checks every other rule has a kind
 LEFT_OUT = {"fund_count": "13F counts describe a quarter's last day and arrive up to 4.5 months later, so they "
-                          "can't line up in time with this week's filings"}
+                          "can't line up in time with this week's filings",
+            "8k_no_coverage": "says something is ABSENT (no news story), so it isn't a source lining up with the others",
+            "coverage_no_8k": "says something is ABSENT (no 8-K); the news spike itself already counts as News"}
 KINDS = ["Insider trades", "Ownership", "Filing text", "Financials", "8-K", "News", "Short selling"]
 
 

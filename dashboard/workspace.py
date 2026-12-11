@@ -29,7 +29,7 @@ KIND = {"large_sale": "I", "planned_sale": "I", "insider_cluster": "I", "first_b
         "receivables_vs_revenue": "F", "inventory_vs_revenue": "F", "profit_vs_cash": "F", "debt_vs_cash": "F",
         "margins": "F", "impairment": "F", "revenue_profit_split": "F", "share_count": "F", "sector_outlier": "F",
         "market_extreme": "F", "stake_change": "O", "activist_stake": "O", "fund_count": "O",
-        "risk_factor_changes": "T", "red_flag": "T", "news_spike": "N", "short_volume": "S", "short_interest": "S",
+        "risk_factor_changes": "T", "red_flag": "T", "news_spike": "N", "8k_no_coverage": "N", "coverage_no_8k": "N", "short_volume": "S", "short_interest": "S",
         "convergence": "L"}
 KIND_NAMES = {"I": "Insider trades", "F": "Financials", "O": "Ownership", "T": "Filing text", "N": "News",
               "S": "Short data", "L": "Several sources lined up"}

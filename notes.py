@@ -172,6 +172,9 @@ PRIVATE_RULES = {"short_volume", "short_interest"}   # findings built on FINRA d
 def is_private(x):
     """A finding built on FINRA data: the short-data rules, and a "lined up" finding that counts short selling as one
     of its sources (the public copy works convergence out without FINRA, so it never has these)."""
+    # an 8-K "with no news" judged on the private page also searched Finnhub's headlines (personal use only)
+    if x["rule"] == "8k_no_coverage" and any("Finnhub" in str(v) for _, v in x.get("numbers", [])):
+        return True
     return x["rule"] in PRIVATE_RULES or (x["rule"] == "convergence" and any(str(a).lower().startswith("short") for a, _ in x.get("numbers", [])))
 
 
