@@ -804,7 +804,7 @@ def refresh_predictions(found, tickers):
     Private and paper only: never in the notes or the public copy. No key or no findings: nothing is called."""
     prices = load_cache(PRICES_FILE)
     try:
-        got = price_source.refresh(prices, tickers)
+        got = price_source.refresh(prices, [price_source.BENCHMARK] + tickers)   # SPY, the benchmark, first: everything is measured against it
         print(f"Closing prices (Finnhub): {got} saved ({prices['status']['detail']}).")
     except KeyError:
         print("Closing prices: skipped, FINNHUB_API_KEY isn't in .env (paper predictions need them).")
@@ -812,7 +812,7 @@ def refresh_predictions(found, tickers):
         print(f"Couldn't get closing prices: {str(e)[:150]}")
         prices.setdefault("status", {})["status"] = "failed"
     try:   # past prices: Tiingo fills the year before and any gaps; never overwrites a saved day
-        got = tiingo_prices.refresh(prices, tickers)
+        got = tiingo_prices.refresh(prices, [price_source.BENCHMARK] + tickers)
         st = prices["tiingo_status"]
         print(f"Past prices (Tiingo): {st['status']}, {st['detail']}.")
     except KeyError:

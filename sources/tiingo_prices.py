@@ -19,9 +19,12 @@ Terms (https://www.tiingo.com/about/pricing): "Internal Use Only": "you may only
 personal use and you may not display or share the data with another person or organization." So prices stay
 on this Mac: never in the public copy, the README or screenshots (check_public.py looks for "tiingo").
 
-Rule for what's asked:
-  - each company's past (PAST_DAYS before today, up to the day before its oldest saved day) is asked for once;
-    store["tiingo_from"][ticker] remembers that it was (a young company may simply have no older prices).
+Rule for what's asked (Stage 2 of docs/quant-plan.md: five years, decision 5):
+  - each company's whole past (PAST_DAYS before today up to the last weekday before today) is asked for once, in
+    one request; store["tiingo_full"][ticker] = PAST_DAYS remembers that it was (a young company may simply have
+    no older prices). Asking the whole stretch, not just the part before the oldest saved day, also fills
+    volume, dividends and splits into days saved earlier, but only where the closes agree (prices.merge_day).
+  - SPY, the benchmark, is asked for the same way (sec_crawler passes it with the watched tickers).
   - after that, only gaps: more than GAP_WEEKDAYS weekdays with no saved day (the Mac asleep, a missed check).
   - a stretch Tiingo has answered (even with nothing) is remembered in store["tiingo_asked"] and not asked again,
     so a gap it can't fill (a delisted company) doesn't use up the hourly limit check after check.
@@ -37,7 +40,7 @@ import requests
 from sources.prices import merge_day
 
 URL = "https://api.tiingo.com/tiingo/daily/{}/prices"
-PAST_DAYS = 400      # calendar days of history to start with (a bit over a year of trading days)
+PAST_DAYS = 1830     # calendar days of history: five years (decision 5), one request per ticker
 GAP_WEEKDAYS = 3     # a longer run of weekdays with no saved price is a gap worth filling (holidays are shorter)
 BUDGET = 40          # requests a check, under the free plan's 50 an hour
 WAIT = 1.2           # seconds between requests
@@ -68,10 +71,13 @@ def to_days(rows):
                 return float(r[k]) if r.get(k) is not None else None
             except (TypeError, ValueError):
                 return None
-        values = {"c": close, "pc": prev, "o": num("open"), "h": num("high"), "l": num("low"), "src": "tiingo"}
-        split = num("splitFactor")
+        values = {"c": close, "pc": prev, "o": num("open"), "h": num("high"), "l": num("low"), "src": "tiingo",
+                  "v": num("volume"), "ac": num("adjClose")}
+        split, div = num("splitFactor"), num("divCash")
         if split and split != 1:
             values["split"] = split
+        if div:   # most days pay nothing: saved only when there was a dividend, to keep the file small
+            values["div"] = div
         out.append((day, values))
         prev = close
     return out
@@ -96,12 +102,12 @@ def prev_weekday(d):
 def wanted(store, tickers, today):
     """[(ticker, start, end), ...]: the stretches of days to ask Tiingo for (see the rule at the top)."""
     out = []
-    done = store.get("tiingo_from") or {}
+    full = store.get("tiingo_full") or {}
     for t in tickers:
+        if full.get(t) != PAST_DAYS:   # the whole past, once (never today: its row may be corrected until 8 PM New York)
+            out.append((t, (today - timedelta(days=PAST_DAYS)).isoformat(), prev_weekday(today).isoformat()))
+            continue   # that one request covers every gap too
         days = sorted(date.fromisoformat(d) for d in ((store.get("closes") or {}).get(t) or {}))
-        if t not in done:   # the past, once (never today: its row may still be corrected until 8 PM New York)
-            end = days[0] - timedelta(days=1) if days else prev_weekday(today)
-            out.append((t, (today - timedelta(days=PAST_DAYS)).isoformat(), end.isoformat()))
         # gaps between saved days, and from the newest saved day to the last weekday before today
         edges = days + ([prev_weekday(today) + timedelta(days=1)] if days else [])
         for a, b in zip(edges, edges[1:]):
@@ -109,6 +115,11 @@ def wanted(store, tickers, today):
                 out.append((t, (a + timedelta(days=1)).isoformat(), (b - timedelta(days=1)).isoformat()))
     asked = (store.get("tiingo_asked") or {})
     return [w for w in out if f"{w[1]}..{w[2]}" not in asked.get(w[0], [])]   # a stretch already asked isn't asked again
+
+
+def full_stretch(start, today):
+    """True when a stretch starting at `start` was the whole-past request (not a gap)."""
+    return start == (today - timedelta(days=PAST_DAYS)).isoformat()
 
 
 def refresh(store, tickers, key=None, get=None, sleep=time.sleep, today=None, say=print, budget=BUDGET):
@@ -139,7 +150,7 @@ def refresh(store, tickers, key=None, get=None, sleep=time.sleep, today=None, sa
             if r.status_code == 404:
                 say(f"  Tiingo has no prices for {t}")
                 problems.append(f"{t}: not found")
-                store.setdefault("tiingo_from", {}).setdefault(t, start)   # asked; don't ask for the past again
+                store.setdefault("tiingo_full", {})[t] = PAST_DAYS   # asked; don't ask for the past again
                 remember.append(f"{start}..{end}")
                 continue
             if r.status_code != 200:
@@ -164,7 +175,11 @@ def refresh(store, tickers, key=None, get=None, sleep=time.sleep, today=None, sa
                 kept = store["closes"][t][day]   # looked up in the store: a new company's dict is made by merge_day
                 say(f"  {t} {day}: Tiingo's close {values['c']} differs from the saved {kept['c']} "
                     f"({kept.get('src', '?')}); the saved one stays")
-        store.setdefault("tiingo_from", {}).setdefault(t, start)
+                flagged = store.setdefault("differs", {}).setdefault(t, [])   # shown on the Data page
+                if day not in flagged:
+                    flagged.append(day)
+        if full_stretch(start, today):   # the whole past came back: not asked again
+            store.setdefault("tiingo_full", {})[t] = PAST_DAYS
     status = "failed" if problems and not added else "partly" if problems else "ok"
     store["tiingo_status"] = {"status": status, "detail": (f"{added} days added for {len(companies)} companies"
                                                            + (f"; {'; '.join(problems)}" if problems else ""))[:400]}

@@ -30,8 +30,30 @@ URL = "https://finnhub.io/api/v1/quote"
 WAIT = 1.2                 # seconds between calls, the same as the headline calls
 NY = ZoneInfo("America/New_York")
 CLOSED_AFTER = clock(16, 15)   # regular trading ends at 4 pm New York time; 15 minutes' margin
-KEEP_DAYS = 400            # saved trading days per company
+KEEP_DAYS = 1300           # saved trading days per company: five years and a bit (decision 5)
 SAME = 0.011               # two closes within a cent (plus rounding) are the same number
+BENCHMARK = "SPY"          # what every return is measured against (Stage 2 of docs/quant-plan.md); saved like a company
+
+
+def coverage(store, tickers):
+    """One row per ticker for the Data page: first and last saved day, days saved, and trading days missing.
+    "Missing" counts the benchmark's saved trading days between the ticker's first and last day that the ticker
+    lacks, so holidays (no SPY day either) never count as missing. Without SPY it's None: unknown, not zero."""
+    closes = store.get("closes") or {}
+    spy = sorted(closes.get(BENCHMARK) or {})
+    differs = store.get("differs") or {}
+    rows = []
+    for t in list(tickers) + ([BENCHMARK] if BENCHMARK not in tickers else []):
+        days = sorted(closes.get(t) or {})
+        if not days:
+            rows.append({"ticker": t, "first": None, "last": None, "days": 0, "missing": None, "differs": len(differs.get(t, []))})
+            continue
+        have = set(days)
+        missing = sum(1 for d in spy if days[0] <= d <= days[-1] and d not in have) if spy else None
+        rows.append({"ticker": t, "first": days[0], "last": days[-1], "days": len(days), "missing": missing,
+                     "volume": sum(1 for d in days if closes[t][d].get("v") is not None),
+                     "differs": len(differs.get(t, []))})
+    return rows
 
 
 def merge_day(store, ticker, day, values):
