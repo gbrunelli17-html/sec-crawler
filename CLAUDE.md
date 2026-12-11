@@ -52,6 +52,11 @@ The plan and what was checked about each API are in `docs/plan-next-stages.md`.
   trading days, from simple written rules, logged append-only before the result is known, scored against
   "always up" and "repeat the last move" with the count shown. No buy/sell wording, no confidence % until enough are
   scored, no brokerage or trades. Never in notes, the public copy or the README. FRED never feeds them.
+- Paper trading (owner's decision, 2026-12-11, `docs/quant-plan.md`) is simulated research only: fake money in
+  `data/paper/`, no brokerage, no real orders, ever. Labelled "simulated" wherever it shows; backtest and live paper
+  kept apart. Written as "the strategy's simulated position", never "buy X". Never in notes, the public copy or the
+  README; its weekly summary stays in `data/paper/` and the Paper page. No fill before the first open after a
+  signal's `public_at`.
 - Check each API's current official docs (and a real response) before coding against it.
 - Official APIs and public data files only. No scraping sites that block bots, no paywalls/logins, no saving news article text.
 - SEC requests go through `get()` in `sec_crawler.py` (under 10 per second, contact from `.env`). `check()` holds

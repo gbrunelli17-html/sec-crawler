@@ -1,14 +1,14 @@
 # Quant plan: from "describe what happened" to a small research lab
 
-Written 2026-12-11 on the `quant` branch, before any code. **Not started: waiting for the owner's "go" and the
-decisions in the next section.**
+Written 2026-12-11 on the `quant` branch, before any code. **The owner approved it on 2026-12-11 and took all six
+recommendations in section 0. Stage 1 Step A started the same day.**
 
 The goal: a full UI redesign, a news finder, price and stats data, an event study, and a paper trading account that
 tests the crawler's own findings. **Paper money only. No brokerage, no real orders, ever.**
 
 ---
 
-## 0. Decisions needed before Stage 1
+## 0. Decisions (all six decided 2026-12-11: each as recommended)
 
 Some of the brief clashes with the current hard rules in `CLAUDE.md`, or with what the data can actually support.
 These are the owner's calls, not mine. My recommendation comes first in each.
