@@ -20,3 +20,6 @@ data-backup-overnight/
 
 # brainstorm mockups (local only)
 .superpowers/
+
+# built from Tiingo prices (internal use only) and simulated paper results: kept off the public repo until the owner decides
+docs/quant-report.md

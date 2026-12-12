@@ -12,7 +12,7 @@
   <a href="https://www.sec.gov/search-filings/edgar-application-programming-interfaces"><img src="https://img.shields.io/badge/data-SEC%20EDGAR-D7F542?style=for-the-badge" alt="data: SEC EDGAR"></a>
 </p>
 
-<p align="center"><img src="docs/images/dashboard.jpg" alt="The Workspace tab: the watchlist on the left, Boeing's findings flagged on a time axis in the middle with its signal timeline under it, and its findings on the right" width="900"></p>
+<p align="center"><img src="docs/images/dashboard.jpg" alt="The home page: how many things stand out across the 61 watched companies, over a spider's web drawn on a night sky" width="900"></p>
 
 SEC Crawler is a Python tool that watches 61 big companies across 11 sectors. It reads their SEC filings and some
 free outside data, and flags what looks unusual. Each finding has a strength (low, medium or high), the numbers
@@ -115,120 +115,54 @@ out the few that look unusual, with the numbers to back it up.
 
 ## What's on the dashboard
 
-The page has a header with the main counts and the **Run**, **Jump to…** and **Settings** buttons. Under it is a
-row of tabs, one per section, and a sector filter that applies to every tab. Each tab shows a count that
-follows the filter. Only one tab is on screen at a time. The page opens in the **Pixel terminal** layout, which turns
-the Workspace into a game-style screen (below); Settings → Layout → **Tabs** gives the plain look, and **One long page**
-puts every section on one scrolling page. The tabs, in order:
+`dashboard.html` is one self-contained page that works like a small website: a top bar with five sections, each
+opening a page under it. The address names the page (`#companies`, `#company/BA/findings`), so the back button
+and bookmarks work. Dark by default, with a light mode (`T`). A spider's web is drawn across each section's front
+page, with its sub-pages placed on the web.
 
-1. **Workspace**. The tab the page opens on: one company at a glance. A watchlist on the left (↑/↓ move through
-   it, ordered by how much there is to look at), the company's daily price chart in the middle with its findings
-   flagged on the dates they happened, and its findings on the right. Under the chart, tabs for its numbers by
-   quarter, insiders, owners, news, headlines and filings. Prices come from Tiingo and Finnhub, so they are shown
-   on your own copy only; the public copy shows the findings on a time axis instead. Esc on any other tab comes back
-   here.
-2. **Big picture**. The summary of everything:
-   - **New since you last looked**: findings that weren't there when you last pressed **Mark as seen**. The tab
-     shows how many (for example "4 new"). On your first visit everything counts as seen. Kept in your browser only.
-   - **My pinned companies**: each company you starred (☆ on the Companies tab), with its findings and the
-     strongest one.
-   - **Where to look first**: the companies where the most stands out. They're ordered by how many independent
-     kinds of source lined up, then by high findings, then by medium. Each card shows its strongest finding and a
-     source link. With a sector picked, it shows that sector's top six.
-   - **Recent checks**: for each of the last 7 days with a check, how many findings turned up for the first time
-     (by strength), how many changed strength, and which companies had high ones. Findings that only appeared
-     because a rule was changed are counted apart. From the findings log, so it's left off the public copy.
-   - **Newest high findings**, newest first.
-   - **Across the market**: four panels covering all the watched companies.
-     - Each sector's middle revenue growth (teal up, orange down).
-     - How many watched companies beat the middle large company on growth and margins (from the SEC's frames).
-     - Open-market insider buying and selling over the last 12 months.
-     - Which kinds of finding came up in the last 30 days compared with the 30 before.
+- **Markets**
+  - **Today**: what's new since you last looked, your pinned companies, where to look first (the companies where
+    the most independent kinds of source line up), recent checks, the newest high findings, and four panels across
+    the whole market.
+  - **Dashboards**: small panels at a glance (findings this week, insider buying and selling, news stories, filings due).
+  - **Calendar**: the reports each company is expected to file next.
+  - **Companies**: all 61 companies on one web (each spoke a sector, each drop a company, amber when it has a high
+    finding), a sortable table and a card per company.
+  - **A company's page** (`#company/BA`): Overview (the company's findings on a time axis, its numbers by quarter,
+    insiders, owners, news and filings), Findings, News (stories with every outlet that ran them, and the
+    company's filings from the same days) and Ahead (what it's expected to file next).
+  - **Compare**: two companies side by side.
+- **Research**
+  - **Findings library**: the overview charts, then every finding, strongest first, filtered by strength, kind and sector.
+  - **Insider history**: every saved open-market buy and sale, newest first.
+  - **Filing reader**: drop in your own filing and watch the spider read it.
+- **Data**
+  - **Sources**: every outside source, how its last fetch went, and its terms.
+  - **Coverage**: what each source has saved, on one time axis.
+  - **Filings**: everything saved, with search (`/`) and paging.
+- **Tools**: the Lab (your own copy only, because it uses licensed prices). It covers risk and correlation between
+  companies, drawdown and volatility, and two companies compared from 100. The maths is in `quant.py`, and
+  `docs/quant-math.md` works one example by hand.
+- **Crawler**: the live crawl (a spider walks down a real filing and highlights each line it uses, with a report
+  beside it) and the filings list.
 
-   It describes what happened. It's not advice, and no FINRA or FRED numbers are used in it.
-3. **Findings** ("What stands out"). Overview charts first, then every finding as a card, strongest first. Filter
-   by strength, by kind of finding, or by sector. The charts include:
-   - where several independent kinds of source line up for a company;
-   - **findings by week**: the busiest companies over the last 12 weeks, each square shaded by that week's
-     strongest finding. Click a square to open the company;
-   - insider trades by week, one row per sector, teal where more was bought and orange where more was sold;
-   - each sector's operating margins side by side, against the middle of all large companies;
-   - revenue growth by sector, revenue against net income, accounting checks, news and short volume.
+<p align="center"><img src="docs/images/companies.jpg" alt="The Companies page: the 61 watched companies on one spider's web, one spoke per sector, amber drops where a company has a high finding" width="900"></p>
 
-   Click a company to open its panel: a findings timeline, quarterly trends, free cash flow, insider trades, who owns 5% or more,
-   and where it sits among all large companies.
-4. **Insider tape**. Every saved open-market buy and sale across all companies, newest first, in a dense table.
-   A bar on each row shows the trade's size on a log scale (each step is 10x more money), since trades run from
-   thousands to hundreds of millions of dollars. It follows the sector filter, and **Buys** / **Sales** narrows it
-   further.
-5. **Live crawl**. A spider walks down a real filing and highlights each line it uses. A report beside it shows
-   each number and whether it matched the SEC's data.
-6. **Read a document**. Drop in your own filing and watch the spider read it, right in your browser.
-7. **Companies**. A card per company with its insider buys and sales over the last year, and when its next
-   report is due. Click a card to filter.
-8. **Compare**. Pick two companies and see them side by side: the latest report's revenue, net income, operating
-   income and margin, and cash (each with its period, and a warning when one covers a year and the other a
-   quarter), saved insider trades, findings by strength, and their strongest findings. Nothing new is fetched.
-9. **Filings**. Everything saved, newest first, with search and paging.
-10. **Data coverage**. What each source has saved, as bars on one time axis, with counts and limits (like the cap
-   on saved Form 4s).
+<p align="center"><img src="docs/images/big-picture.jpg" alt="Today: where to look first, with the companies where several independent kinds of source lined up" width="900"></p>
 
-**Pixel terminal** (the default layout; change it in Settings → Layout). The Workspace as a dense, multi-pane screen styled like an old game menu.
-All other tabs work as usual.
-- **Panes**: the watchlist on the left (sort by strongest finding, A–Z or count), a chart in the middle, the
-  company's findings on the right, and a dock at the bottom with the insider tape and the run log. Drag the edges to
-  resize, fold any of them away; sizes are saved in your browser.
-- **The chart**: on your own copy, daily closes with overlays you switch on: 50- and 200-day averages, daily return,
-  20-day volatility and drawdown from the high, all worked out in the browser from saved closes. On both copies,
-  quarterly revenue, net income, operating margin and free cash flow from the SEC's XBRL data. Timeframes 1Y, 3Y and
-  All. A lane under it marks insider buys (▲ teal) and sales (▼ orange), Form 144s, 13G/13D filings and findings,
-  each linking to its filing.
-- **Rarity**: each finding gets a badge from its strength: Common (low), Rare (medium) or Legendary (high), with
-  the rule's own reason for that strength. On your own copy, the rarest new high finding of the latest check is
-  the **Legendary drop**. Block meters in the header count the company's findings, how many independent kinds of
-  source line up, and which public sources have data for it.
-- **Game feel** (your own copy): **▶ Start** on the dock runs a check (the same as the Run panel's Check now), a
-  block loading bar shows how far it has got (an estimate from its log), and a **Check complete** screen afterwards
-  lists what the findings log gained. **Last check** brings it back. Live crawl stays exactly as it is in the other layouts.
-  CRT scanlines and 8-bit sounds (made in the browser) are in Settings, both off until you switch them on.
-- **Keys**: `[` and `]` go to the watchlist and the findings, `j`/`k` move through the watchlist, `⇧1`, `⇧3` and
-  `A` set the timeframe, `D` shows or hides the dock.
-- The pixel font is **Silkscreen** (The Silkscreen Project Authors, SIL Open Font License 1.1), saved in
-  `dashboard/vendor/` with its licence and built into the page, so nothing is downloaded when you view it. The
-  charts use uPlot (MIT), saved the same way. Two themes suit it: Cartridge (dark) and Handheld (light).
+<p align="center"><img src="docs/images/company.jpg" alt="A company's page: its name, findings count and the Overview tab with its findings on a time axis" width="900"></p>
 
-<p align="center"><img src="docs/images/pixel-terminal.jpg" alt="The Pixel terminal layout in the Cartridge theme: the watchlist on the left, Micron's quarterly revenue as a stepped line with insider trades and filings marked under it, and its findings with rarity badges on the right" width="900"></p>
-
-<p align="center"><img src="docs/images/big-picture.jpg" alt="Big picture, across the market: revenue growth by sector, how the watched companies place among all large companies, insider buying and selling, and kinds of finding lately" width="900"></p>
-
-<p align="center"><img src="docs/images/colors.jpg" alt="The Colors picker: 32 dark and light themes, 8 highlight colours and the spider colours, here Night City with a violet highlight" width="900"></p>
-
-<p align="center"><img src="docs/images/charts.jpg" alt="Insider trades by week for each sector, and each sector's operating margins against the middle of all large companies" width="900"></p>
-
-<p align="center"><img src="docs/images/company.jpg" alt="Micron in the Workspace: findings on a time axis, the Numbers tab with revenue, operating margin, diluted shares and free cash flow by quarter, and its findings on the right" width="900"></p>
-
-<p align="center"><img src="docs/images/live-crawl.jpg" alt="The spider reading a real Form 4 from Disney, with each trade matched" width="900"></p>
+<p align="center"><img src="docs/images/live-crawl.jpg" alt="The Crawler: the spider reading a real 10-Q, with the report of what it found beside it" width="900"></p>
 
 **Getting around:**
-- **Jump to…** (⌘K on a Mac, Ctrl+K elsewhere): type a ticker, a section, a sector or a kind of finding and go
-  straight there.
-- `1` to `9` open the tabs in order; with a tab focused, the arrow keys move between them. `R` opens the Run
-  panel, `/` jumps to the filings search box, `,` opens Settings, and `?` shows all the keys.
-- The open tab is in the address (`#filings`, `#big`), so the back button and bookmarks work, and the page
-  reopens on the tab you had last.
-- **Colors** (top bar, or `T`): 32 themes in the spirit of code-editor themes, 23 dark (Microfiche, Night City,
-  Mocha, Vampire, Monolith, Campfire, Solar Dusk, Terminal, Contrast, Cartridge and more) and 9 light (Paper,
-  Daylight, Latte, Solar Day, Handheld and more); 8 highlight colours for the lit tab, focus rings and "new" badges; and 16 spider colours for
-  the live crawl. Hover to preview, or press **Surprise me**. Buys stay teal, sales orange and high findings amber
-  in every theme, and every theme's text passes a contrast test. Pop-out windows follow it.
-- **Settings** has these groups:
-  - **Tabs and layout**: tabs, one long page or the Pixel terminal, which tab the page opens on, counts on the
-    tabs, page width (normal, wide or full), animations on or off, and the Pixel terminal's CRT scanlines and 8-bit
-    sounds (both off at first).
-  - **Big picture**: how many companies "Where to look first" shows (3 to 12), and which of its panels show.
-  - **Run panel**: how often "Keep checking" checks (5, 15, 30 or 60 minutes), and a notification when a run finishes.
-- **Settings** also lets you choose which sections show and in what order, pop the findings, companies, filings, live crawl or any chart out into its own window, pin
-  companies, and turn on browser alerts for new filings. These choices are saved in your browser only.
+- **Search** (⌘K on a Mac, Ctrl+K elsewhere): type a page, a ticker or words from a finding and go straight there.
+- `1` to `5` open the five sections, `H` goes home, `T` switches dark and light, `j`/`k` move to the next or
+  previous company on a company's page, `R` opens the Run panel, `/` searches the filings, `,` opens Settings.
+- The sector filter under the top bar applies to the pages it makes sense on (findings, insiders, filings,
+  companies, crawler).
+- **Settings**: page width, animations, how many companies "Where to look first" shows and which of its panels
+  show, how often "Keep checking" checks, browser alerts for new filings, pinned companies, and popping a chart or
+  a list out into its own window. All saved in your browser only.
 
 **Markdown notes.** Each check also writes one note per company with its latest findings, and one per filing
 worth a look. Any notes app can open them. They go into a `notes/` folder by default; set `NOTES_FOLDER` in
@@ -451,22 +385,25 @@ sec-crawler/
 │   ├── alerts.py              # a Mac notification for new high-strength findings
 │   ├── log.py                 # an append-only log of when each finding first appeared (local only)
 │   └── __main__.py            # python3 -m findings: print the findings
+├── quant.py                   # stats from daily prices: total return, volatility, beta, correlation, drawdown, Sharpe
+├── timing.py                  # when a finding became public, and the first market open after it
+├── research/                  # replay.py runs the rules on the past; event_study.py measures what came after
 ├── dashboard/                 # the page you look at
-│   ├── template.py            # the page itself: layout, styles, the spider and the live crawl
-│   ├── workspace.py           # the Workspace tab: watchlist, one company's chart, its findings and panels
-│   ├── terminal.py            # the Pixel terminal layout: panes, chart, rarity, meters, Start, keys
-│   ├── vendor/                # uPlot (MIT) and the Silkscreen font (SIL OFL 1.1), with their licences
+│   ├── site.py                # the page itself: top bar, sections, footer, the search palette
+│   ├── site_data.py           # the one set of numbers every page draws from
+│   ├── static/                # the site's script, styles, colours and the spider's web drawing
+│   ├── crawler.py             # the spider, the live crawl, Read a document, the cards and the filings list
+│   ├── workspace.py           # a company's Overview: its findings on a time axis, its panels
+│   ├── vendor/                # uPlot (MIT) and the Inter font (SIL OFL 1.1), with their licences
 │   ├── view.py                # charts, overview cards, company deep-dive panels
 │   ├── settings.py            # settings drawer, pop-out windows, pins, filings search
-│   ├── tabs.py                # one section on screen at a time, the tab strip and its counts
-│   ├── big_picture.py         # the Big picture tab: where to look first, and across the market
-│   ├── compare.py             # the Compare tab: two companies side by side
+│   ├── big_picture.py         # Today: where to look first, and across the market
+│   ├── compare.py             # two companies side by side
 │   ├── controls.py            # the Run button and panel (asks server.py to run a check)
-│   ├── themes.py              # every colour choice: themes, highlights, spider colours
+│   ├── themes.py              # spider colours and the data colours' light-mode shades
 │   ├── tape.py                # the insider tape
 │   ├── heatmap.py             # findings by week, per company
-│   ├── coverage.py            # what each source has saved
-│   └── command_bar.py         # Jump to… (⌘K)
+│   └── coverage.py            # what each source has saved
 ├── sources/
 │   ├── sec_documents.py       # reads the actual filing documents line by line and checks the numbers
 │   ├── sec_text.py            # the words in filings: press releases, risk factors, red flags
@@ -478,7 +415,7 @@ sec-crawler/
 │   ├── frames.py              # one number for every company: where the watched ones sit among all large ones
 │   ├── insider_history.py     # the SEC's quarterly insider data sets: three years of Form 4s to compare with
 │   └── holdings_13f.py        # big funds' holdings from the SEC's Form 13F data sets
-├── tests/                     # 423 tests, all on made-up data
+├── tests/                     # 566 tests, all on made-up data
 ├── docs/
 │   ├── how-it-works.md        # a plain-words tour of one check through the code
 │   ├── public-site.md         # putting the dashboard online (Vercel): what's left out and why
