@@ -107,3 +107,26 @@ header.top .tools .run-btn .run-dot { width: 7px; height: 7px; }
 .scene .copy.right { margin-left: auto; }
 .scene .lede { color: var(--muted); font-size: 18px; max-width: 34em; }
 @media (max-width: 680px) { .scene { align-items: end; padding-bottom: var(--s7); } .scene .copy.right { margin-left: 0; } .ladder { display: none; } }
+
+/* a company's tabs: charts and words at left, "Key figures" at right (the reference's detail-page layout) */
+.two-col { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: var(--s7); }
+.two-col aside h3 { margin-top: 0; }
+@media (max-width: 980px) { .two-col { grid-template-columns: minmax(0, 1fr); } }
+.qchart { width: 100%; height: auto; display: block; }
+.qchart .qb { fill: color-mix(in srgb, var(--muted) 55%, var(--bg)); }
+.qchart .qb.last { fill: var(--text); }
+.qchart .qb.neg { fill: var(--down); }
+.qchart .qb.der { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 3 2; }
+.qchart .qb.der.neg { stroke: var(--down); }
+.qchart .zero { stroke: var(--rule2); }
+.qchart .axis { fill: var(--muted); font: 11.5px var(--font); }
+.qchart .vlab { fill: var(--text); font: 600 12.5px var(--font); }
+/* against its peers: dots on one line, this company filled and larger, the middle a dashed tick */
+.peer-row { padding: var(--s4) 0; border-bottom: 1px solid var(--rule); }
+.peer-row h4 { margin: 0 0 var(--s2); font-weight: 500; } .peer-row h4 .num { margin-left: var(--s2); }
+.strip { width: 100%; max-width: 760px; height: auto; display: block; }
+.strip .pd { fill: color-mix(in srgb, var(--muted) 45%, transparent); }
+.strip .me { fill: var(--text); stroke: var(--bg); stroke-width: 2; }
+.strip .med { stroke: var(--muted); stroke-dasharray: 3 3; }
+.strip-legend { display: flex; justify-content: space-between; max-width: 760px; font-size: 12px; color: var(--faint); }
+.tabs { flex-wrap: wrap; }

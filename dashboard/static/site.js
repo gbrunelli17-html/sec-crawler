@@ -148,11 +148,12 @@ function page(path, hub, fn, blocks) { PAGES[path] = fn; HUB_OF[path] = hub; BLO
 const ALIAS = { "": "home", bigPicture: "today", bigpicture: "today", findings: "library", tapeSec: "insiders", stageWrap: "crawler",
   readDoc: "reader", filingsSec: "filings", coverageSec: "coverage", compareSec: "compare", workspace: "company", ws: "company" };
 const FILTERED = ["library", "insiders", "filings", "crawler", "companies"];   // pages where the sector filter applies
-let current = null;
+let current = null, lastCo = null;
 function route() {
   const parts = decodeURIComponent(location.hash.slice(1)).split("/"); let path = ALIAS[parts[0]] ?? parts[0], arg = parts.slice(1);
   if (["lab", "sim", "data"].includes(path) && arg[0] && PAGES[path + "/" + arg[0]]) { path = path + "/" + arg[0]; arg = arg.slice(1); }
   if (!PAGES[path]) path = "home";
+  if (path !== "company") lastCo = null;   // a tab switch on one company keeps the place on the page; anything else starts at the top
   if (current?.stop) current.stop();
   const out = PAGES[path](...arg) || {}; current = out;
   $("#app").innerHTML = out.html || "";
@@ -381,7 +382,105 @@ page("companies", "markets", () => {
 }, ["companies"]);
 
 // ---- one company: header, then tabs. Overview holds the Workspace (chart, findings rail, panels) ----
-const TABS = [["overview", "Overview"], ["risk", "Price and risk"], ["findings", "Findings"], ["news", "News"], ["ahead", "Ahead"]];
+const TABS = [["overview", "Overview"], ["income", "Income"], ["balance", "Balance and cash"], ["peers", "Against its peers"], ["risk", "Price and risk"],
+  ["findings", "Findings"], ["news", "News"], ["ahead", "Ahead"], ["memo", "Memo"]];
+
+// ---- the quarterly numbers (SEC XBRL): one bar per quarter; a quarter worked out as the year minus nine months is
+// drawn hollow and footnoted, a loss in the "down" colour with its sign. Values in billions or millions.
+const QS = t => D.q?.[t]?.s || {};
+const big = v => v == null ? "–" : (v < 0 ? "−" : "") + "$" + (Math.abs(v) >= 1e9 ? (Math.abs(v) / 1e9).toFixed(Math.abs(v) >= 1e11 ? 0 : 1) + "B" : (Math.abs(v) / 1e6).toFixed(0) + "M");
+const qLabel = e => { const d = new Date(e + "T12:00:00Z"); return d.toLocaleDateString("en-US", { month: "short", timeZone: "UTC" }) + " ’" + String(d.getUTCFullYear()).slice(2); };
+function qBars(pts, title, note = "") {
+  if (!pts || pts.length < 2) return `<div class="block"><h3>${title}</h3>${missing("Not in the company's XBRL data.")}</div>`;
+  const W = 560, H = 170, m = { t: 18, b: 26, l: 4, r: 4 }, vals = pts.map(p => p[1]), hi = Math.max(0, ...vals), lo = Math.min(0, ...vals);
+  const y = v => m.t + (H - m.t - m.b) * (hi - v) / ((hi - lo) || 1), bw = (W - m.l - m.r) / pts.length;
+  const bars = pts.map((p, i) => { const x = m.l + i * bw + bw * .18, w = bw * .64, y0 = y(0), y1 = y(p[1]), last = i === pts.length - 1;
+    const cls = p[1] < 0 ? "neg" : last ? "last" : "";
+    return `<rect class="qb ${cls} ${p[2] ? "der" : ""}" x="${x.toFixed(1)}" y="${Math.min(y0, y1).toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(1, Math.abs(y1 - y0)).toFixed(1)}"><title>${qLabel(p[0])}: ${big(p[1])}${p[2] ? " (year minus nine months)" : ""}</title></rect>` +
+      (i % 2 === pts.length % 2 || last ? `<text class="axis" x="${(x + w / 2).toFixed(1)}" y="${H - 8}" text-anchor="middle">${qLabel(p[0])}</text>` : "") +
+      (last ? `<text class="vlab" x="${(x + w / 2).toFixed(1)}" y="${(Math.min(y0, y1) - 5).toFixed(1)}" text-anchor="middle">${big(p[1])}</text>` : ""); }).join("");
+  return `<div class="block"><h3>${title}</h3><svg class="qchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)} by quarter"><line class="zero" x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}"/>${bars}</svg>${note ? `<p class="note">${note}</p>` : ""}</div>`;
+}
+// trailing twelve months: the last four quarters added up (flows only), and the four before them
+const ttm = (pts, back = 0) => { if (!pts || pts.length < 4 + back) return null; const xs = pts.slice(pts.length - 4 - back, pts.length - back); return xs.reduce((a, p) => a + p[1], 0); };
+const lastV = pts => pts?.length ? pts[pts.length - 1][1] : null;
+const ratio = (a, b) => a == null || !b ? null : a / b;
+const derivedNote = t => Object.values(QS(t)).some(ps => ps.some(p => p[2])) ? "Hollow bars: the quarter worked out as the full year minus the first nine months." : "";
+const xbrlSrc = t => legal(`SEC XBRL company facts, as filed${D.q?.[t]?.filed ? `; newest report filed ${D.q[t].filed}` : ""}. ${D.q?.[t]?.link ? `<a href="${esc(D.q[t].link)}" target="_blank" rel="noopener">The filing ↗</a>` : ""}`);
+function kf(rows) { return `<div class="kf">${rows.map(([l, v]) => `<div><span>${l}</span>${v}</div>`).join("")}</div>`; }
+function incomeTab(t) {
+  const q = QS(t), rev = q["Revenue"];
+  if (!rev) return missing("The SEC's XBRL data has no quarterly revenue for this company (banks and some others report it under other names).");
+  const r4 = ttm(rev), r4b = ttm(rev, 4), gp = ttm(q["Gross profit"]), op = ttm(q["Operating income"]), ni = ttm(q["Net income"]);
+  const left = qBars(rev, "Revenue", derivedNote(t)) + qBars(q["Operating income"], "Operating income") + qBars(q["Net income"], "Net income");
+  const right = `<h3>Key figures</h3>` + kf([["Revenue, last 4 quarters", big(r4)], ["A year earlier", big(r4b)], ["Change", pct(ratio(r4, r4b) == null ? null : r4 / r4b - 1)],
+    ["Gross margin", size(ratio(gp, r4))], ["Operating margin", r4 && op != null ? pct(op / r4) : "–"], ["Net margin", r4 && ni != null ? pct(ni / r4) : "–"]]) +
+    `<p class="note">Margins over the last four quarters added up. A dash means the company doesn't report that line in a form the SEC's data can read.</p>`;
+  return `<div class="two-col"><div>${left}</div><aside>${right}</aside></div>` + xbrlSrc(t);
+}
+function balanceTab(t) {
+  const q = QS(t);
+  if (!Object.keys(q).length) return missing("No quarterly numbers saved for this company yet.");
+  const ocf = q["Operating cash flow"], cap = q["Capital spending"];
+  const fcf = ocf && cap ? ocf.map(p => { const c = cap.find(x => x[0] === p[0]); return c ? [p[0], p[1] - Math.abs(c[1]), p[2] || c[2]] : null; }).filter(Boolean) : null;
+  const cash = lastV(q["Cash"]), debt = lastV(q["Long-term debt"]), sh = q["Diluted shares"], shNow = lastV(sh), shYear = sh?.length > 4 ? sh[sh.length - 5][1] : null;
+  const left = qBars(q["Cash"], "Cash", derivedNote(t)) + qBars(q["Long-term debt"], "Long-term debt") + qBars(fcf, "Free cash flow (operating cash flow minus capital spending)") + qBars(q["Operating cash flow"], "Operating cash flow");
+  const right = `<h3>Key figures</h3>` + kf([["Cash, latest", big(cash)], ["Long-term debt, latest", big(debt)], ["Cash minus debt", cash != null && debt != null ? big(cash - debt) : "–"],
+    ["Free cash flow, last 4 quarters", big(ttm(fcf))], ["Diluted shares, latest", shNow ? (shNow / 1e6).toFixed(0) + "M" : "–"], ["Shares vs a year earlier", shNow && shYear ? pct(shNow / shYear - 1) : "–"],
+    ["Receivables, latest", big(lastV(q["Receivables"]))], ["Inventory, latest", big(lastV(q["Inventory"]))]]);
+  return `<div class="two-col"><div>${left}</div><aside>${right}</aside></div>` + xbrlSrc(t);
+}
+// ---- against its peers: a row of dots per measure, one per company, this one filled, the middle a dashed tick
+const SECT_MEASURES = [
+  ["Revenue growth, last 4 quarters vs the 4 before", q => { const a = ttm(q["Revenue"]), b = ttm(q["Revenue"], 4); return a != null && b ? (a / b - 1) * 100 : null; }],
+  ["Gross margin", q => { const r = ttm(q["Revenue"]), g = ttm(q["Gross profit"]); return r && g != null ? g / r * 100 : null; }],
+  ["Operating margin", q => { const r = ttm(q["Revenue"]), o = ttm(q["Operating income"]); return r && o != null ? o / r * 100 : null; }],
+  ["Net margin", q => { const r = ttm(q["Revenue"]), n = ttm(q["Net income"]); return r && n != null ? n / r * 100 : null; }],
+  ["Free cash flow margin", q => { const r = ttm(q["Revenue"]), o = ttm(q["Operating cash flow"]), c = ttm(q["Capital spending"]); return r && o != null && c != null ? (o - Math.abs(c)) / r * 100 : null; }],
+];
+const median = xs => { const v = [...xs].sort((a, b) => a - b), m = v.length >> 1; return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; };
+function strip(vals, mine, label, n) {
+  // the axis runs from the 5th to the 95th value, so one extreme company doesn't squash the rest; those beyond sit at the edge
+  const v = [...vals].sort((a, b) => a - b), lo = v[Math.floor(v.length * .05)], hi = v[Math.ceil(v.length * .95) - 1];
+  const W = 560, x = z => 10 + (W - 20) * (Math.max(lo, Math.min(hi, z)) - lo) / ((hi - lo) || 1), med = median(v);
+  return `<svg class="strip" viewBox="0 0 ${W} 34" role="img" aria-label="${esc(label)}">${v.map(z => `<circle cx="${x(z).toFixed(1)}" cy="17" r="3.2" class="pd"/>`).join("")}
+    <line class="med" x1="${x(med)}" x2="${x(med)}" y1="5" y2="29"/>${mine == null ? "" : `<circle cx="${x(mine).toFixed(1)}" cy="17" r="6" class="me"><title>${mine.toFixed(1)}%</title></circle>`}</svg>
+    <div class="strip-legend"><span>${lo.toFixed(0)}%</span><span>middle ${med.toFixed(1)}% · ${n} companies</span><span>${hi.toFixed(0)}%</span></div>`;
+}
+function peersTab(t) {
+  const c = coBy[t], sect = D.cos.filter(x => x.sector === c.sector), q = QS(t);
+  const rows = SECT_MEASURES.map(([name, f]) => {
+    const mine = f(q), vals = sect.map(x => f(QS(x.t))).filter(v => v != null && isFinite(v));
+    if (mine == null || vals.length < 3) return `<div class="peer-row"><h4>${name}</h4><p class="note">${mine == null ? "Not in this company's XBRL data." : "Fewer than three companies in the sector report it."}</p></div>`;
+    const rank = vals.filter(v => v > mine).length + 1;
+    return `<div class="peer-row"><h4>${name} <span class="num">${mine >= 0 ? "+" : "−"}${Math.abs(mine).toFixed(1)}%</span> <span class="note">${rank === 1 ? "highest" : `#${rank}`} of ${vals.length} in ${esc(c.sector)}</span></h4>${strip(vals, mine, name, vals.length)}</div>`; }).join("");
+  const pl = D.place?.co?.[t], names = { growth: "Revenue growth vs a year earlier", op_margin: "Operating margin", net_margin: "Net margin" };
+  const all = pl ? Object.entries(pl.measures).map(([k, m]) => {
+    const pool = D.place.pools[`${pl.period}|${k}`] || [];
+    return `<div class="peer-row"><h4>${names[k]} <span class="num">${m.value >= 0 ? "+" : "−"}${Math.abs(m.value).toFixed(1)}%</span> <span class="note">higher than ${Math.round(m.pct)}% of ${m.of} large companies</span></h4>${strip(pool, m.value, names[k], pool.length)}</div>`; }).join("")
+    : missing("Not among the large companies in the SEC's frames (it may report revenue under a tag the frames don't cover, or under $1B a quarter).");
+  return `<div class="section-head"><h2 class="display d2">In its sector</h2><span class="note">The ${sect.length} watched ${esc(c.sector)} companies, last four quarters</span></div>${rows}
+    <div class="section-head"><h2 class="display d2">Among all large companies</h2><span class="note">${pl ? `Every company with $1B+ revenue in ${pl.period.replace("CY", "").replace("Q", " Q")} (calendar quarter)` : ""}</span></div>${all}
+    <p class="note">Filled dot: ${t}. Gray dots: the others. Dashed line: the middle company. Percentages are the company's own reported numbers.</p>` + legal("SEC XBRL company facts and the SEC's frames API.");
+}
+// ---- memo: everything above in plain sentences. Only what happened, with the numbers; never why or what to do
+function memoTab(t) {
+  const c = coBy[t], q = QS(t), fs = fdOf(t), s = ST?.co[t];
+  const r4 = ttm(q["Revenue"]), r4b = ttm(q["Revenue"], 4), op = ttm(q["Operating income"]), cash = lastV(q["Cash"]), debt = lastV(q["Long-term debt"]);
+  const pl = D.place?.co?.[t];
+  const lines = [];
+  if (r4 != null) lines.push(`Over its last four reported quarters, ${c.name} reported revenue of ${big(r4)}${r4b ? `, ${r4 >= r4b ? "up" : "down"} ${Math.abs((r4 / r4b - 1) * 100).toFixed(1)}% from the four before` : ""}${op != null && r4 ? `, with an operating margin of ${(op / r4 * 100).toFixed(1)}%` : ""}.`);
+  if (cash != null || debt != null) lines.push(`At the latest quarter end it held ${big(cash)} in cash${debt != null ? ` and ${big(debt)} in long-term debt` : ""}.`);
+  if (pl?.measures?.growth) lines.push(`Its revenue growth was higher than ${Math.round(pl.measures.growth.pct)}% of the ${pl.measures.growth.of} companies with $1B+ quarterly revenue in ${pl.period.replace("CY", "").replace("Q", " Q")}.`);
+  lines.push(`Insiders made ${c.buys} open-market buy${c.buys === 1 ? "" : "s"} and ${c.sales} sale${c.sales === 1 ? "" : "s"} in the last 12 months of saved Form 4s.`);
+  if (s?.return_1y != null) lines.push(`Its total return over the last year was ${pct(s.return_1y)}, against ${pct(s.spy_1y)} for SPY (private copy: ${PX} prices).`);
+  if (c.due) lines.push(`Its next ${c.dueForm} is expected around ${fmt.day(c.due)} (estimated from its filing deadline).`);
+  const top = fs.slice(0, 3);
+  return `<div class="memo"><h4>What happened</h4>${lines.map(l => `<p>${esc(l)}</p>`).join("")}
+    <h4>What stood out</h4>${top.length ? top.map(f => `<p><b>${esc(f.title)}</b> (${f.s}, ${fmt.day(f.d)}): ${esc(f.text)}${f.link ? ` <a href="${esc(f.link)}" target="_blank" rel="noopener">source ↗</a>` : ""}</p>`).join("") : "<p>Nothing the rules flag.</p>"}
+    ${fs.length > 3 ? `<p class="note"><a href="#company/${t}/findings">All ${fs.length} findings →</a></p>` : ""}</div>` +
+    legal("Written from the saved data on this page, sentence by sentence. It says what happened; it doesn't explain why or say what to do.");
+}
 const fdOf = t => D.findings.filter(f => f.t === t).sort((a, b) => ({ high: 0, medium: 1, low: 2 }[a.s] - { high: 0, medium: 1, low: 2 }[b.s]) || b.d.localeCompare(a.d));
 function findList(fs) {
   return fs.length ? `<ul class="rows find-rows">${fs.map(f => `<li><span class="d">${fmt.day(f.d)}</span><span class="t"><b>${esc(f.title)}</b> ${esc(f.text)}<span class="note why">${esc(f.why)}</span></span>${strength(f.s)}${f.link ? `<a class="arrow" href="${esc(f.link)}" target="_blank" rel="noopener" aria-label="Source">↗</a>` : ""}</li>`).join("")}</ul>`
@@ -437,8 +536,9 @@ page("company", "markets", (t, tab = "overview") => {
   const price = s?.close != null ? `<div class="price"><span class="big">$${s.close.toFixed(2)}</span> <span class="${dirc(s.return_1y)}">${pct(s.return_1y)} in a year</span> <span class="note">close of ${s.last}, ${PX} (private)</span></div>` : "";
   const html = head(`<a href="#markets">Markets</a> / <a href="#companies">Companies</a> / ${t}`, c.name, esc(sentence), `<p class="note">${t} · ${esc(c.sector)}</p>${price}`) +
     `<nav class="tabs" role="tablist">${TABS.map(([k, n]) => `<a href="#company/${t}/${k}" role="tab" aria-selected="${k === tab}">${n}</a>`).join("")}</nav>` +
-    (tab === "overview" ? "" : `<div class="tab-body">${tab === "risk" ? riskTab(t) : tab === "findings" ? findList(fs) + `<p class="legal">Says what happened. Not investment advice.</p>` : tab === "news" ? newsTab(t) : aheadTab(t)}</div>`);
-  return { title: t, html, keepScroll: false, blocks: tab === "overview" ? ["ws"] : [], after: () => {
+    (tab === "overview" ? "" : `<div class="tab-body">${({ risk: riskTab, income: incomeTab, balance: balanceTab, peers: peersTab, memo: memoTab, news: newsTab, ahead: aheadTab }[tab] || (() => findList(fs) + `<p class="legal">Says what happened. Not investment advice.</p>`))(t)}</div>`);
+  const same = lastCo === t; lastCo = t;
+  return { title: t, html, keepScroll: same, blocks: tab === "overview" ? ["ws"] : [], after: () => {
     if (tab === "overview" && window.wsSelect) window.wsSelect(t);
     if (tab === "risk" && s?.px && ST) {
       lineChart($("#pxChart"), { dates: ST.days, series: [{ name: t, values: rebase(s.px), cls: "price" }, { name: "SPY", values: rebase(ST.spy), cls: "spy", dash: "4 3" }], labelEnds: true, height: 260, label: `${t} and SPY from 100` });

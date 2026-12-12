@@ -51,6 +51,32 @@ def companies(found, companies_saved, sector_of, filings):
     return out
 
 
+def quarters(companies_saved):
+    """Each company's quarterly numbers from the SEC's XBRL data (sources/xbrl_series.py): {t: {"s": {label:
+    [[end, value, derived], ...]}, "link", "filed"}}. "derived" marks a quarter worked out as the year minus the
+    first nine months. Public SEC data, so both copies have it."""
+    out = {}
+    for t, c in companies_saved.items():
+        h = c.get("history") or {}
+        if h.get("series"):
+            out[t] = {"s": {k: [[e, v, 1 if d else 0] for e, v, d in pts[-12:]] for k, pts in h["series"].items() if pts},
+                      "link": h.get("link", ""), "filed": h.get("filed", "")}
+    return out
+
+
+def placement(frames_cache, companies_saved):
+    """Where each company sits among every large company ($1B+ quarterly revenue) on growth and margins, from the
+    SEC's frames (sources/frames.py): {"co": {t: {period, measures: {key: {value, pct, of}}}}, "pools": {...}}.
+    The pools (every large company's value, rounded) draw the dot strips."""
+    from sources import frames as frames_source
+    ciks = {t: c["cik"] for t, c in companies_saved.items() if c.get("cik")}
+    if not (frames_cache or {}).get("frames"):
+        return None
+    co, pools = frames_source.placement(frames_cache, ciks)
+    used = {f"{p['period']}|{k}" for p in co.values() for k in p["measures"]}
+    return {"co": co, "pools": {k: v for k, v in pools.items() if k in used}}
+
+
 def findings_list(found):
     return [{"rule": f["rule"], "title": RULE_TITLES.get(f["rule"], f["rule"]), "kind": KIND_NAMES.get(KIND.get(f["rule"], "F")),
              "t": f["ticker"], "d": str(f["date"])[:10], "pub": f.get("public_at"), "s": f["strength"],
@@ -122,6 +148,8 @@ def build(found, fstats, filings, companies_saved, sector_of, sector_order, outs
         "findings": findings_list(found),
         "kinds": KIND_NAMES,
         "stories": stories(outside.get("news"), outside.get("headlines"), filings, list(companies_saved), public),
+        "q": quarters(companies_saved),
+        "place": placement(outside.get("frames"), companies_saved),
         "sources": extra.get("sources") or [],
         "checks": extra.get("checks") or [],
     }
