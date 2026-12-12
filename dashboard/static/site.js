@@ -18,6 +18,7 @@ const pct = (v, d = 1) => v == null ? "–" : (v > 0 ? "+" : v < 0 ? "−" : "")
 const dirc = v => v == null ? "" : v > 0 ? "up" : v < 0 ? "down" : "";
 const missing = what => `<p class="note">${what}</p>`;
 const privateOnly = what => `<p class="note"><span class="private">Private copy only</span> ${what}</p>`;
+const daysAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); };
 const fmt = {
   usd: (v, d = 2) => "$" + v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }),
   signed: (v, d = 2, unit = "%") => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(d) + unit,
@@ -119,7 +120,8 @@ const bars = (vals, signed, H = 64) => { const W = 300, m = Math.max(...vals.map
 const histBar = (lo, hi, normal, now, far) => { const x = v => 4 + (v - lo) / (hi - lo || 1) * 152;
   return `<svg class="hist" viewBox="0 0 160 14" aria-hidden="true"><line class="trk" x1="4" x2="156" y1="7" y2="7"/><line class="nrm" x1="${x(normal)}" x2="${x(normal)}" y1="2" y2="12"/><circle class="now ${far ? "far" : ""}" cx="${x(now)}" cy="7" r="4"/></svg>`; };
 const strength = s => s ? `<span class="str" data-s="${s}"><i><b></b></i>${s}</span>` : `<span class="note">none</span>`;
-const words = text => `<span class="words">${text.split(" ").map((w, i) => `<span class="w" style="animation-delay:${REDUCE ? 0 : i * 70}ms">${w}</span>`).join(" ")}</span>`;
+// a headline that comes in word by word; with reduced motion (or ?still, for screenshots) it is simply there
+const words = text => REDUCE ? text : `<span class="words">${text.split(" ").map((w, i) => `<span class="w" style="animation-delay:${i * 70}ms">${w}</span>`).join(" ")}</span>`;
 const legal = (src, extra = "") => `<p class="src">${src}</p><p class="legal">${extra ? extra + " " : ""}Says what happened. Not investment advice.</p>`;
 // a heat colour: teal for up, orange for down, stronger with size (the sign is always in the text too)
 const heat = (v, max) => `background:color-mix(in srgb, var(${v >= 0 ? "--up" : "--down"}) ${Math.round(18 + 62 * Math.min(1, Math.abs(v) / max))}%, var(--bg))`;
@@ -200,25 +202,104 @@ document.addEventListener("click", e => { const g = e.target.closest("[data-go]"
 // ===================== home =====================
 const counts = { high: D.findings.filter(f => f.s === "high").length, all: D.findings.length };
 const topCos = [...D.cos].sort((a, b) => (b.top === "high") - (a.top === "high") || b.n - a.n).slice(0, 6);
+// ---- home: a scroll story, one full-screen scene per section. One web stays behind them all and changes shape
+// as you scroll (where it sits, its size, its tilt and tint), so each section's scene has its own picture.
+const fresh = D.checks?.[0];   // the newest check day (private copy only: the findings log)
+const okSources = (D.sources || []).filter(x => x.status === "ok").length;
+const SCENES = [
+  { id: "start", kicker: `${D.cos.length} companies · SEC filings, insider trades, public data`,
+    h: counts.all ? `${counts.all} things stand out` : `Watching ${D.cos.length} companies`,
+    p: `${counts.high} of them high strength. Each one says what happened and how strong it is, never why or what to do.`,
+    go: [["Today", "#today"], ["Every finding", "#library"]],
+    web: { cx: .72, cy: .58, R: .46, rot: .2, tilt: 1, tint: "226 230 238", drops: 0, line: 1, agents: 0 } },
+  { id: "markets", kicker: "Markets", h: "Every company on one web",
+    p: `${D.cos.length} companies in ${D.sectors.length} sectors. ${D.cos.filter(c => c.top === "high").length} have a high finding; ${D.cos.filter(c => c.due && c.due >= daysAgo(0) && c.due <= daysAgo(-14)).length} are expected to file a report in the next two weeks.`,
+    go: [["Companies", "#companies"], ["Calendar", "#calendar"], ["Dashboards", "#dashboards"]],
+    web: { cx: .3, cy: .52, R: .4, rot: .9, tilt: 1, tint: "226 230 238", drops: 1, line: 0, agents: 0 } },
+  { id: "research", kicker: "Research", h: "What each check found",
+    p: fresh ? `The last check, on ${fmt.day(fresh.day)}, saw ${fresh.new.length} finding${fresh.new.length === 1 ? "" : "s"} for the first time. The event study measures what usually came after each kind.`
+             : "Every finding in one library, and an event study of what usually came after each kind.",
+    go: [["Daily note", "#notes"], ["Findings library", "#library"], ["Event study", "#study"]],
+    web: { cx: .72, cy: .6, R: .42, rot: 1.6, tilt: .55, tint: "200 190 245", drops: 0, line: 1, agents: 0 } },
+  { id: "data", kicker: "Data", h: "Every source, one web",
+    p: `${(D.sources || []).length} sources: the SEC's filings and data sets, news, energy and more. ${okSources} answered on the last fetch. Official APIs and public files only.`,
+    go: [["Sources", "#data"], ["Coverage", "#coverage"], ["Filings", "#filings"]],
+    web: { cx: .3, cy: .68, R: .34, rot: 2.2, tilt: .38, tint: "170 205 245", drops: 0, line: 0, agents: 1 } },
+  { id: "tools", kicker: "Tools", h: "A lab for the watchlist",
+    p: PRIVATE ? "Risk and correlation, drawdown, two companies from 100, and simulated paper trading with written rules and fake money."
+               : "Risk and correlation, drawdowns and comparisons, on your own copy (the prices are licensed).",
+    go: [["Risk and correlation", "#lab/risk"], ["Compare from 100", "#lab/compare"]],
+    web: { cx: .74, cy: .42, R: .4, rot: 2.9, tilt: .8, tint: "240 200 140", drops: 0, line: 1, agents: 0 } },
+  { id: "crawler", kicker: "Crawler", h: "Watch it read",
+    p: "A spider walks down a real filing and marks each line it uses, then checks every number against the SEC's own data.",
+    go: [["The crawler", "#crawler"], ["Read your own filing", "#reader"]],
+    web: { cx: .28, cy: .5, R: .44, rot: 3.6, tilt: 1, tint: "226 230 238", drops: 0, line: 0, agents: 0 } },
+];
+const lerp = (a, b, f) => a + (b - a) * f;
+const mixTint = (a, b, f) => { const x = a.split(" ").map(Number), y = b.split(" ").map(Number); return x.map((v, k) => Math.round(lerp(v, y[k], f))).join(" "); };
 page("home", "home", () => {
-  const html = `<section class="hub home"><canvas id="hubCv" aria-hidden="true"></canvas>
-    <div class="title"><p class="kicker">${D.cos.length} companies · SEC filings, insider trades, public data</p>
-      <h1 class="display d0">${counts.all ? `${counts.all} things stand out` : `Watching ${D.cos.length} companies`}</h1>
-      <p>${counts.high} of them high strength. Each one says what happened and how strong it is, never why or what to do.</p>
-      <div class="acts"><a class="act" href="#today">Today</a><a class="act" href="#library">Every finding</a><a class="act" href="#crawler">Watch the crawler read</a></div></div></section>
-    <div class="section-head"><h2 class="display d2">Where to look first</h2><span class="note">Most findings, strongest first</span></div>
-    <ul class="rows">${topCos.map(c => `<li class="click" data-go="#company/${c.t}"><span class="d">${c.t}</span><span class="t">${esc(c.name)} <span class="note">${esc(c.sector)}</span></span>${strength(c.top)}<span class="note">${c.n} finding${c.n === 1 ? "" : "s"}</span><span class="arrow">→</span></li>`).join("")}</ul>
-    <div class="grid4 hubs-row">${Object.entries(HUBS).map(([k, h]) => `<a class="pnl hub-card" href="#${k}"><h3>${h.title}</h3><p>${h.line}</p></a>`).join("")}<a class="pnl hub-card" href="#crawler"><h3>Crawler</h3><p>The spider reading real filings, the filings list, your own documents.</p></a></div>`;
-  let sp;
-  const drops = topCos.slice(0, 6).map((c, i) => ({ spoke: i * 2 + 1, at: .35 + i * .08, colour: c.top === "high" ? "#f0b45a" : "#8d9396" }));
-  return { title: "Home", html, stop: () => sp?.stop(), after: () => { sp = webScene($("#hubCv"), { tint: "226 230 238", corner: [.78, .62], seed: 3, vals: spyLine ? spyLine.slice(-250) : weekly, drops }); } };
+  const html = `<canvas id="storyWeb" aria-hidden="true"></canvas>
+  <nav class="ladder" aria-label="Scenes">${SCENES.map((x, i) => `<a href="#home" data-scene="${i}" aria-label="${x.kicker && i ? x.kicker : "Start"}"></a>`).join("")}</nav>
+  ${SCENES.map((x, i) => `<section class="scene" data-i="${i}"><div class="wrap" style="width:100%"><div class="copy${i % 2 ? " right" : ""}">
+    ${i ? `<div class="kicker">${x.kicker}</div>` : `<div class="kicker">${x.kicker}</div>`}<h${i ? 2 : 1} class="display ${i ? "d1" : "d0"}">${i ? esc(x.h) : words(esc(x.h))}</h${i ? 2 : 1}>
+    <p class="lede">${esc(x.p)}</p><div class="acts">${x.go.map(([l, h]) => `<a class="act" href="${h}">${l}</a>`).join("")}</div></div></div></section>`).join("")}
+  <section class="closing"><div><h2 class="display d1">Says what happened.<br>Never what to do.</h2>
+    <div class="acts" style="justify-content:center"><a class="act" href="#method">Methodology</a><a class="act" href="#sources">Sources</a></div></div></section>`;
+  // the companies as drops (amber: a high finding), the sources as "agents" hanging over the web, a real line
+  const secs = D.sectors.filter(x => D.cos.some(c => c.sector === x));
+  const drops = []; secs.forEach((x, i) => D.cos.filter(c => c.sector === x).forEach((c, j, all) =>
+    drops.push({ spoke: Math.round(i * 16 / secs.length), at: .3 + .62 * (j + 1) / (all.length + 1), colour: c.top === "high" ? "#f0b45a" : "#8d9396", r: 3.4 })));
+  const agents = (D.sources || []).slice(0, 10);
+  const vals = spyLine ? spyLine.slice(-250) : weekly;
+  let raf = 0, alive = true, spun = Web.REDUCE ? 1 : 0, t0 = null;
+  const paint = now => {
+    raf = 0; if (!alive) return; const cv = $("#storyWeb"); if (!cv) return;
+    if (spun < 1 && now) { t0 ??= now; spun = Math.min(1, (now - t0) / 2200); if (spun < 1) raf = requestAnimationFrame(paint); }
+    const { c, W, H } = Web.fit(cv);
+    // which scene the middle of the screen is in, and how far it is toward the next one
+    const els = $$(".scene"), mid = scrollY + innerHeight / 2; let i = 0, f = 0;
+    els.forEach((el, k) => { if (el.offsetTop <= mid) i = k; });
+    const a = els[i], next = els[i + 1];
+    if (next) f = Math.max(0, Math.min(1, (mid - a.offsetTop - a.offsetHeight * .5) / (a.offsetHeight * .6)));
+    const A = SCENES[i].web, B = (SCENES[i + 1] || SCENES[i]).web, m = k => lerp(A[k], B[k], f);
+    const light = root.dataset.mode === "light", tint = light ? null : mixTint(A.tint, B.tint, f);
+    const glow = +getComputedStyle(root).getPropertyValue("--glow"), silk = silkNow(tint);
+    const o = { cx: W * m("cx"), cy: H * m("cy"), R: Math.min(W, H) * m("R"), rot: m("rot"), tilt: m("tilt"), spokes: 16, rings: 11, seed: 11, tint, t: spun };
+    if (W < 680) { o.cx = W * .5; o.cy = H * .28; o.R = W * .44; }   // a phone: the web above the words
+    const lineA = m("line"), dropsA = m("drops"), agentsA = m("agents");
+    if (lineA > .02) { c.globalAlpha = lineA * Math.min(1, spun * 1.6); Web.line(c, vals, o.cx - o.R * 1.7, o.cx + o.R * 1.7, o.cy, o.R * .9, silk, glow); c.globalAlpha = 1; }
+    Web.draw(c, { ...o, drops: dropsA > .05 ? drops : null, alpha: 1 });
+    if (dropsA > .05 && dropsA < .95) { /* the drops come in with the Markets scene */ }
+    if (agentsA > .02) agents.forEach((ag, k) => {
+      // each source hangs over the web on three threads, a small glowing body with a ring; gray when it failed
+      const ax = o.cx + (k - (agents.length - 1) / 2) * o.R * .34, ay = o.cy - o.R * (.9 + (k % 3) * .17);
+      const col = ag.status === "ok" ? (light ? "40 44 50" : "210 220 240") : "240 180 90";
+      c.globalAlpha = agentsA; c.strokeStyle = `rgb(${col} / .3)`; c.lineWidth = 1;
+      for (let q = 0; q < 3; q++) { const ang = -Math.PI / 2 + o.rot + ((k * 2 + q * 5) % 16) * Math.PI / 8, fr = .3 + q * .22;
+        c.beginPath(); c.moveTo(ax, ay); c.lineTo(o.cx + Math.cos(ang) * o.R * fr, o.cy + Math.sin(ang) * o.R * fr * o.tilt); c.stroke(); }
+      c.shadowColor = `rgb(${col})`; c.shadowBlur = glow * 1.6; c.fillStyle = `rgb(${col})`; c.beginPath(); c.arc(ax, ay, 3.5, 0, 7); c.fill(); c.shadowBlur = 0;
+      c.strokeStyle = `rgb(${col} / .6)`; c.beginPath(); c.ellipse(ax, ay, 11, 4, -.3, 0, 7); c.stroke();
+      if (W >= 680) { c.font = "12px " + getComputedStyle(root).getPropertyValue("--font"); c.fillStyle = `rgb(${col} / .8)`; c.textAlign = "center"; c.fillText(ag.name.replace(/^SEC /, ""), ax, ay - 14); }
+      c.globalAlpha = 1; });
+    const cur = f > .5 && next ? i + 1 : i;
+    $$(".ladder a").forEach((l, k) => l.setAttribute("aria-current", k === cur));
+  };
+  const onScroll = () => { if (!raf) raf = requestAnimationFrame(paint); };
+  const mo = new MutationObserver(onScroll);
+  return { title: "", html, stop: () => { alive = false; removeEventListener("scroll", onScroll); removeEventListener("resize", onScroll); mo.disconnect(); },
+    after: () => {
+      addEventListener("scroll", onScroll, { passive: true }); addEventListener("resize", onScroll);
+      mo.observe(root, { attributes: true, attributeFilter: ["data-mode"] });
+      requestAnimationFrame(paint);
+      const sy = +new URLSearchParams(location.search).get("scroll"); if (sy) later(() => scrollTo(0, sy * innerHeight));   // ?scroll=2: open at the third scene (screenshots)
+      $$(".ladder a").forEach(l => l.addEventListener("click", e => { e.preventDefault(); $$(".scene")[+l.dataset.scene].scrollIntoView({ behavior: REDUCE ? "auto" : "smooth" }); }));
+    } };
 });
 
 // ===================== Markets =====================
 page("today", "markets", () => ({ title: "Today", html: head(crumbOf("markets", "Today"), "Today",
   "New since you last looked, your pinned companies, where to look first, recent checks and the newest high findings.") }), ["big"]);
 
-const daysAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); };
 function panel(title, fig, sub, sentence, chart, src) {
   return `<div class="pnl dash-p"><h3>${title}</h3><div class="fig">${fig}${sub ? ` <small>${sub}</small>` : ""}</div><p>${sentence}</p>${chart || ""}<p class="src">${src}</p></div>`;
 }

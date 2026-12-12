@@ -102,3 +102,8 @@ header.top .tools .run-btn .run-dot { width: 7px; height: 7px; }
 .chart .series.down { stroke: var(--down); }
 .chart .series.alt { stroke: var(--muted); }
 .matrix span { font-variant-numeric: tabular-nums; }
+
+/* home: the scroll story. Copy on alternate sides, so the web shows on the other half */
+.scene .copy.right { margin-left: auto; }
+.scene .lede { color: var(--muted); font-size: 18px; max-width: 34em; }
+@media (max-width: 680px) { .scene { align-items: end; padding-bottom: var(--s7); } .scene .copy.right { margin-left: 0; } .ladder { display: none; } }
