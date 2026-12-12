@@ -48,6 +48,9 @@ def growth(now, then):
     return (now - then) / abs(then) * 100 if then else None
 
 
+ZERO_BASE = "not comparable (zero a year earlier)"   # a % change from zero has no value; say so, never make one up
+
+
 def moved(g):
     """'grew 12.0%' or 'fell 8.4%', never 'grew -8.4%'."""
     return f"grew {g:.1f}%" if g >= 0 else f"fell {abs(g):.1f}%"
@@ -86,6 +89,8 @@ def growth_vs_revenue(t, h, sector_of, label, rule, words):
     if not (r_then and o_then) or r_then[1] <= 0:
         return None, "not enough history"
     gr, go = growth(r_now[1], r_then[1]), growth(o_now[1], o_then[1])
+    if go is None:
+        return None, ZERO_BASE
     gap = go - gr
     lv = level(gap, GROWTH_GAP) if go >= GROWTH_MIN else None
     if not lv:
@@ -118,6 +123,8 @@ def share_count(t, h, sector_of):
     if not then:
         return None, "not enough history"
     chg = growth(now[1], then[1])
+    if chg is None:
+        return None, ZERO_BASE
     lv = level(abs(chg), SHARES)
     if not lv:
         return None, "checked"
@@ -148,6 +155,8 @@ def debt_vs_cash(t, h, sector_of):
     if not (d_then and c_then):
         return None, "not enough history"
     gd, gc = growth(d_now[1], d_then[1]), growth(c_now[1], c_then[1])
+    if gd is None or gc is None:
+        return None, ZERO_BASE
     lv = level(min(gd, -gc), DEBT_CASH)
     if not lv:
         return None, "checked"

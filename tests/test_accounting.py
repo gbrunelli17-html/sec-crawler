@@ -113,6 +113,17 @@ class Checks(unittest.TestCase):
         found, cov = run(history(**{"Long-term debt": [100] * 5 + [120, 140, 150, 160], "Cash": [100] * 5 + [110, 120, 130, 140]}))
         self.assertEqual((found, cov["Debt vs cash"]), ([], "checked"))
 
+    def test_zero_a_year_earlier_is_not_comparable_and_does_not_crash(self):
+        # a company with no long-term debt a year ago, then some (as META in early 2023): a % change from zero has
+        # no value, so the check says so instead of crashing or inventing a number
+        found, cov = run(history(**{"Long-term debt": [0] * 5 + [50, 60, 70, 80], "Cash": [100] * 5 + [90, 80, 70, 60]}))
+        self.assertEqual((found, cov["Debt vs cash"]), ([], "not comparable (zero a year earlier)"))
+        found, cov = run(history(**{"Long-term debt": [100] * 9, "Cash": [0] * 5 + [10, 10, 10, 10]}))
+        self.assertEqual((found, cov["Debt vs cash"]), ([], "not comparable (zero a year earlier)"))
+        found, cov = run(history(Revenue=FLAT, Receivables=[0] * 5 + [10, 20, 30, 40]))
+        self.assertEqual(found, [])
+        self.assertIn("not comparable (zero a year earlier)", cov.values())
+
     def test_margin_below_year_earlier_four_quarters_running(self):
         rev = [100] * 9
         op = [30, 30, 30, 30, 30, 28, 27, 26, 25]    # each of the last 4 quarters below the year before
