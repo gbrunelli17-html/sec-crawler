@@ -180,7 +180,7 @@ const HUBS = {
       ["Companies", "#companies", `${D.cos.length} companies on one web`, 18, 64], ["Compare", "#compare", "Two companies side by side", 80, 66]] },
   research: { title: "Research", line: "What each check found, and what came after.", tint: "200 190 245", corner: [.08, .95], seed: 8, vals: () => weekly,
     subs: [["Daily note", "#notes", "Each check's new findings", 20, 42], ["Findings library", "#library", `All ${D.findings.length} findings`, 50, 44], ["Event study", "#study", "What followed each kind", 80, 41],
-      ["Filing reader", "#reader", "Drop a filing, the spider reads it", 23, 66], ["Insider history", "#insiders", "Every saved buy and sale", 78, 66]] },
+      ["Filing reader", "#reader", "Drop a filing, the spider reads it", 23, 66], ["Chart of the day", "#chart", "One chart, one sentence", 50, 76], ["Insider history", "#insiders", "Every saved buy and sale", 78, 66]] },
   data: { title: "Data", line: "Where every number comes from, and how much of it is saved.", tint: "245 215 160", corner: [.1, .1], seed: 11, vals: () => weekly,
     subs: [["Sources", "#sources", "Each source and its terms", 20, 42], ["Coverage", "#coverage", "What each source saved", 50, 44], ["Filings", "#filings", "Everything the crawler read", 80, 41],
       ...(PRIVATE ? [["Prices", "#data/prices", "Days saved per company", 50, 70]] : [])] },
@@ -550,6 +550,19 @@ page("compare", "markets", () => ({ title: "Compare", html: head(crumbOf("market
   "Two companies side by side, from what's already saved." + (PRIVATE ? ' Their prices from 100 are in <a href="#lab/compare">the Lab</a>.' : "")) }), ["compare"]);
 
 // ===================== Research =====================
+// every check as a glowing point on SPY's line (or on a plain time axis), bigger with more new findings; click one to open it
+function noteLine(cs, pick) {
+  const days = [...cs].reverse(), first = days[0].day, lastD = days[days.length - 1].day;
+  const span = ST ? ST.days.map((d, i) => [d, ST.spy[i]]).filter(([d]) => d >= daysAgo(120)) : null;
+  const W = 1000, H = 150, x0 = span?.length ? span[0][0] : first, x1 = span?.length ? span[span.length - 1][0] : lastD;
+  const tx = d => 20 + (W - 40) * (new Date(d) - new Date(x0)) / ((new Date(x1) - new Date(x0)) || 1);
+  const sv = span?.map(p => p[1]).filter(v => v != null) || [], lo = Math.min(...sv), hi = Math.max(...sv);
+  const ty = d => { if (!span?.length) return H / 2; const near = span.reduce((a, p) => Math.abs(new Date(p[0]) - new Date(d)) < Math.abs(new Date(a[0]) - new Date(d)) ? p : a); return 20 + (H - 40) * (1 - (near[1] - lo) / ((hi - lo) || 1)); };
+  const path = span?.length ? `<path class="nl" d="${span.map((p, i) => (i ? "L" : "M") + tx(p[0]).toFixed(1) + " " + ty(p[0]).toFixed(1)).join("")}"/>` : `<line class="nl" x1="20" x2="${W - 20}" y1="${H / 2}" y2="${H / 2}"/>`;
+  const pts = days.map(c => `<a href="#notes/${c.day}"><circle class="np${c === pick ? " on" : ""}" cx="${tx(c.day).toFixed(1)}" cy="${ty(c.day).toFixed(1)}" r="${(3 + Math.min(9, Math.sqrt(c.new.length) * 1.6)).toFixed(1)}"><title>${c.day}: ${c.new.length} new</title></circle></a>`).join("");
+  return `<svg class="noteline" viewBox="0 0 ${W} ${H}" role="img" aria-label="Each check as a point${span ? " on SPY's line" : ""}">${path}${pts}</svg>
+    <p class="note">${span ? `SPY over the last four months (${PX}, private copy), each` : "Each"} check a point, bigger with more new findings. Click one to read it.</p>`;
+}
 page("notes", "research", id => {
   if (!PRIVATE) return { title: "Daily note", html: head(crumbOf("research", "Daily note"), "Daily note", "") + privateOnly("The daily note is written from the findings log, which stays on the private copy (it holds FINRA-based findings too).") };
   const cs = D.checks || [];
@@ -557,12 +570,53 @@ page("notes", "research", id => {
   const pick = cs.find(c => c.day === id) || cs[0];
   const months = {}; cs.forEach(c => (months[c.day.slice(0, 7)] = months[c.day.slice(0, 7)] || []).push(c));
   const html = head(crumbOf("research", "Daily note"), `${fmt.day(pick.day)}: ${pick.new.length} new`, `What the check on ${pick.day} found that wasn't there before. ${pick.new.filter(n => n.s === "high").length} high.`) +
+    noteLine(cs, pick) +
     findList(pick.new.map(n => ({ ...n, title: n.title || n.rule, why: n.why || "" }))) +
     `<div class="section-head"><h2 class="display d2">Every check</h2></div>` +
     Object.entries(months).map(([m, list]) => `<div class="month"><h4>${new Date(m + "-15T12:00:00Z").toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" })}</h4><ul class="rows">${list.map(c =>
       `<li class="click" data-go="#notes/${c.day}"><span class="d">${fmt.day(c.day)}</span><span class="t">${c.new.length} new finding${c.new.length === 1 ? "" : "s"}${c.new.length ? ": " + esc(c.new.slice(0, 3).map(n => n.t).join(", ")) : ""}</span><span class="arrow">→</span></li>`).join("")}</ul></div>`).join("");
   return { title: "Daily note", html };
 });
+// ---- chart of the day: one chart and one sentence, a different one each day, every one from the saved data
+function chartCandidates() {
+  const out = [];
+  // the company whose revenue changed most over its last four quarters
+  const g = D.cos.map(c => { const q = QS(c.t), a = ttm(q["Revenue"]), b = ttm(q["Revenue"], 4); return a != null && b > 0 ? { c, ch: a / b - 1, pts: q["Revenue"] } : null; }).filter(Boolean);
+  if (g.length) { const top = g.sort((x, y) => Math.abs(y.ch) - Math.abs(x.ch))[0];
+    out.push({ key: "revenue", title: `${top.c.t}'s revenue, quarter by quarter`, sentence: `Of the ${g.length} watched companies with comparable revenue, ${top.c.name}'s changed most over its last four quarters: ${top.ch >= 0 ? "up" : "down"} ${Math.abs(top.ch * 100).toFixed(1)}% on the four before.`,
+      html: () => qBars(top.pts, `${top.c.t} revenue`, derivedNote(top.c.t)), src: "SEC XBRL company facts.", link: `#company/${top.c.t}/income` }); }
+  // findings by week
+  if (weekly.length > 3) { const last = weekly[weekly.length - 1], avg = mean(weekly.slice(0, -1));
+    out.push({ key: "weekly", title: "Findings by week", sentence: `The latest week has ${last} finding${last === 1 ? "" : "s"} dated in it, against an average of ${avg.toFixed(1)} a week over the ${weekly.length - 1} weeks before.`,
+      html: () => `<div class="block">${bars(weekly, false, 160)}</div>`, src: "Findings, by the date of the event.", link: "#library" }); }
+  // the widest operating-margin spread inside one sector
+  const spreads = D.sectors.map(sec => { const vals = D.cos.filter(c => c.sector === sec).map(c => ({ t: c.t, v: SECT_MEASURES[2][1](QS(c.t)) })).filter(x => x.v != null && isFinite(x.v));
+    return vals.length >= 4 ? { sec, vals, gap: Math.max(...vals.map(x => x.v)) - Math.min(...vals.map(x => x.v)) } : null; }).filter(Boolean);
+  if (spreads.length) { const w = spreads.sort((a, b) => b.gap - a.gap)[0], hi = w.vals.reduce((a, b) => b.v > a.v ? b : a), lo = w.vals.reduce((a, b) => b.v < a.v ? b : a);
+    out.push({ key: "margins", title: `Operating margins in ${w.sec}`, sentence: `${w.sec} has the widest spread of operating margins among the watched sectors: from ${lo.v.toFixed(1)}% (${lo.t}) to ${hi.v.toFixed(1)}% (${hi.t}) over the last four quarters.`,
+      html: () => strip(w.vals.map(x => x.v), hi.v, "Operating margins", w.vals.length), src: "SEC XBRL company facts; the filled dot is the highest.", link: `#company/${hi.t}/peers` }); }
+  // insider buying and selling across the watchlist
+  const buys = D.cos.reduce((a, c) => a + c.buys, 0), sales = D.cos.reduce((a, c) => a + c.sales, 0);
+  if (buys + sales) { const most = [...D.cos].sort((a, b) => b.sales - a.sales)[0];
+    out.push({ key: "insiders", title: "Insider trades, last 12 months", sentence: `Across the watchlist, insiders made ${buys} open-market buys and ${sales} sales in saved Form 4s; ${most.name} had the most sales (${most.sales}).`,
+      html: () => `<div class="block">${bars(D.cos.filter(c => c.buys + c.sales).sort((a, b) => b.sales - a.sales).slice(0, 30).map(c => c.sales), false, 160)}<p class="note">Sales per company, most first (the 30 with the most).</p></div>`, src: "SEC Form 4; saved Form 4s are capped per company, so never a complete history.", link: "#insiders" }); }
+  // private: the largest one-year move against SPY
+  if (ST) { const m = D.cos.map(c => ({ c, r: ST.co[c.t]?.return_1y })).filter(x => x.r != null).sort((a, b) => Math.abs(b.r) - Math.abs(a.r))[0];
+    if (m) out.push({ key: "move", title: `${m.c.t} and SPY, from 100`, sentence: `${m.c.name} had the largest one-year total return of the watched companies, in either direction: ${pct(m.r)}, against ${pct(ST.co[m.c.t].spy_1y)} for SPY.`,
+      html: () => `<div class="chart-host" id="codChart"></div>`, after: () => lineChart($("#codChart"), { dates: ST.days, series: [{ name: m.c.t, values: rebase(ST.co[m.c.t].px), cls: "price" }, { name: "SPY", values: rebase(ST.spy), cls: "spy", dash: "4 3" }], labelEnds: true, height: 300 }),
+      src: `${PX} daily closes (private copy only).`, link: `#company/${m.c.t}/risk` }); }
+  return out;
+}
+page("chart", "research", key => {
+  const all = chartCandidates();
+  if (!all.length) return { title: "Chart of the day", html: head(crumbOf("research", "Chart of the day"), "Chart of the day", "") + missing("Not enough saved data for a chart yet.") };
+  const day = Math.floor(Date.now() / 864e5), pick = all.find(c => c.key === key) || all[day % all.length];
+  return { title: "Chart of the day", html: head(crumbOf("research", "Chart of the day"), pick.title, esc(pick.sentence)) + pick.html() +
+    `<p class="note"><a href="${pick.link}">More on this →</a></p>` + legal(pick.src) +
+    `<div class="section-head"><h2 class="display d2">The other charts</h2><span class="note">A different one comes up each day</span></div><ul class="rows">${all.filter(c => c !== pick).map(c =>
+      `<li class="click" data-go="#chart/${c.key}"><span class="t">${esc(c.title)}</span><span class="arrow">→</span></li>`).join("")}</ul>`, after: () => pick.after?.() };
+});
+
 page("library", "research", () => ({ title: "Findings library", html: head(crumbOf("research", "Findings library"), "Findings library",
   "Every finding: the strongest first, the overview charts above them, filters by strength, kind and sector.") }), ["findings"]);
 page("insiders", "research", () => ({ title: "Insider history", html: head(crumbOf("research", "Insider history"), "Insider history",
@@ -761,7 +815,7 @@ page("method", "about", () => ({ title: "Methodology", html: head("About / Metho
 
 // ===================== search palette and keys =====================
 function palette() {
-  const PAGES_LIST = { Home: "#home", Today: "#today", Dashboards: "#dashboards", Calendar: "#calendar", Companies: "#companies", Compare: "#compare", "Daily note": "#notes", "Findings library": "#library", "Event study": "#study", "Filing reader": "#reader", "Insider history": "#insiders",
+  const PAGES_LIST = { Home: "#home", Today: "#today", Dashboards: "#dashboards", Calendar: "#calendar", Companies: "#companies", Compare: "#compare", "Daily note": "#notes", "Findings library": "#library", "Event study": "#study", "Chart of the day": "#chart", "Filing reader": "#reader", "Insider history": "#insiders",
     Sources: "#sources", Coverage: "#coverage", Filings: "#filings", "Risk and correlation": "#lab/risk", "Drawdown and volatility": "#lab/drawdown", "Position size": "#lab/size", "Compare from 100": "#lab/compare", "Paper account": "#sim/paper", Replay: "#sim/replay", League: "#league", Crawler: "#crawler", Methodology: "#method", ...(PRIVATE ? { Prices: "#data/prices" } : {}) };
   const ITEMS = [...Object.entries(PAGES_LIST).map(([l, h]) => ({ g: "Pages", label: l, right: "", go: h })),
     ...D.cos.map(c => ({ g: "Companies", label: c.name, right: c.t, go: "#company/" + c.t })),

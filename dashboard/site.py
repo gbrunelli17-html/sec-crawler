@@ -106,7 +106,7 @@ __VENDOR__</head>
 <footer class="foot"><div class="wrap">
   <div class="foot-cols">
     <div><h5>Markets</h5><a href="#today">Today</a><a href="#dashboards">Dashboards</a><a href="#calendar">Calendar</a><a href="#companies">Companies</a><a href="#compare">Compare</a></div>
-    <div><h5>Research</h5><a href="#notes">Daily note</a><a href="#library">Findings library</a><a href="#study">Event study</a><a href="#insiders">Insider history</a><a href="#reader">Filing reader</a></div>
+    <div><h5>Research</h5><a href="#notes">Daily note</a><a href="#library">Findings library</a><a href="#study">Event study</a><a href="#chart">Chart of the day</a><a href="#insiders">Insider history</a><a href="#reader">Filing reader</a></div>
     <div><h5>Data</h5><a href="#data">Sources at a glance</a><a href="#coverage">Coverage</a><a href="#filings">Filings</a>__PRICES_LINK__</div>
     <div><h5>Tools</h5><a href="#lab/risk">Risk and correlation</a><a href="#lab/drawdown">Drawdown and volatility</a><a href="#lab/compare">Compare from 100</a>__SIM_LINKS__</div>
     <div><h5>About</h5><a href="#method">Methodology</a><a href="#sources">Sources</a><a href="#crawler">Crawler</a></div>

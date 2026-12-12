@@ -130,3 +130,9 @@ header.top .tools .run-btn .run-dot { width: 7px; height: 7px; }
 .strip .med { stroke: var(--muted); stroke-dasharray: 3 3; }
 .strip-legend { display: flex; justify-content: space-between; max-width: 760px; font-size: 12px; color: var(--faint); }
 .tabs { flex-wrap: wrap; }
+
+/* the daily note's line: SPY (or a plain axis) with each check as a glowing point, the open one amber */
+.noteline { width: 100%; height: auto; display: block; margin: var(--s4) 0 var(--s2); overflow: visible; }
+.noteline .nl { fill: none; stroke: var(--spy); stroke-width: 1.4; }
+.noteline .np { fill: var(--text); filter: drop-shadow(0 0 6px var(--text)); cursor: pointer; }
+.noteline .np.on { fill: var(--amber); filter: drop-shadow(0 0 8px var(--amber)); }
