@@ -24,7 +24,8 @@ import json
 RULE_VERSIONS = {"large_sale": 3,       # 2: compared with earlier sales only; 3: only trades in the last INSIDER_RECENT days
                  "planned_sale": 2,     # 2: compared with sales from before the notice only
                  "insider_cluster": 2,  # 2: only clusters in the last INSIDER_RECENT days
-                 "first_buy": 2}        # 2: only first buys in the last INSIDER_RECENT days
+                 "first_buy": 2,        # 2: only first buys in the last INSIDER_RECENT days
+                 "convergence": 2}      # 2: profit_vs_cash counts as a Financials kind (it was left out by mistake)
 
 ALREADY_THERE = "already there when logging started"
 NEW = "new"

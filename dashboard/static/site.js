@@ -13,6 +13,7 @@ const coBy = Object.fromEntries(D.cos.map(c => [c.t, c]));
 const ST = D.stats || null;   // private: licensed prices and the stats built on them
 // the price and news providers' names come with the private copy's data only (the public copy never names them)
 const PX = D.names?.px || "", NEWS2 = D.names?.news || "";
+const size = (v, d = 1) => v == null ? "–" : (v * 100).toFixed(d) + "%";   // a size (volatility, a fall), no sign
 const pct = (v, d = 1) => v == null ? "–" : (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v * 100).toFixed(d) + "%";
 const dirc = v => v == null ? "" : v > 0 ? "up" : v < 0 ? "down" : "";
 const missing = what => `<p class="note">${what}</p>`;
@@ -59,7 +60,7 @@ function lineChart(host, opts) {
     const ends = [];
     opts.series.forEach(s => {
       const dPath = s.values.map((v, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1)).join("");
-      svg.append(el("path", { d: dPath, class: "line " + s.cls, ...(s.dash ? { "stroke-dasharray": s.dash } : {}) }));
+      svg.append(el("path", { d: dPath, class: "series " + s.cls, ...(s.dash ? { "stroke-dasharray": s.dash } : {}) }));
       if (opts.labelEnds) { const t = el("text", { x: W - m.r + 8, y: y(s.values[n - 1]) + 4, class: "endlab" });
         t.textContent = s.name; svg.append(t); ends.push(t); }
     });
@@ -328,7 +329,7 @@ function riskTab(t) {
         <p class="src">Price change only, so it differs a little from the total returns below. Sector average: the ${peers.length} other ${esc(coBy[t].sector)} companies with prices.</p></div>
       <div class="block"><h3>Below its high</h3><div class="chart-host" id="uwChart"></div><p class="src">How far the close was under its highest close so far, each day of the last year.</p></div>
     </div><div><div class="block kf-block"><h3>Key figures</h3><div class="kf">
-      <div><span>Volatility, 30 days</span>${pct(s.vol_30)}</div><div><span>Volatility, 90 days</span>${pct(s.vol_90)}</div>
+      <div><span>Volatility, 30 days</span>${size(s.vol_30)}</div><div><span>Volatility, 90 days</span>${size(s.vol_90)}</div>
       <div><span>Beta against SPY</span>${s.beta == null ? "–" : s.beta.toFixed(2)}</div><div><span>Sharpe ratio, 1 year</span>${s.sharpe == null ? "–" : s.sharpe.toFixed(2)}</div>
       <div><span>Total return, 1 year</span><b class="${dirc(s.return_1y)}">${pct(s.return_1y)}</b></div><div><span>SPY, 1 year</span>${pct(s.spy_1y)}</div>
       <div><span>Deepest fall, 1 year</span>${dd ? pct(dd.dd) : "–"}</div><div><span>From its 1-year high</span>${pct(off)}</div></div>
@@ -462,10 +463,10 @@ page("lab/risk", "tools", () => {
     const vols = sel.map(t => { const xs = R[t].filter(v => v != null); return sd(xs) * Math.sqrt(252); });
     const bVol = basket.length > 20 ? sd(basket) * Math.sqrt(252) : null, avgVol = mean(vols);
     $("#riskOut").innerHTML = `<div class="two"><div><div class="matrix" style="grid-template-columns:56px repeat(${sel.length}, 1fr)"><span></span>${sel.map(t => `<span class="h">${t}</span>`).join("")}${sel.map((a, i) => `<span class="h">${a}</span>${sel.map((b, j) =>
-        `<span style="${M[i][j].c == null ? "" : `background:color-mix(in srgb, var(--up) ${Math.round(Math.max(0, M[i][j].c) * 85)}%, var(--bg))`}" title="${a} and ${b}: ${M[i][j].c == null ? "fewer than 120 shared days" : M[i][j].c.toFixed(2)}">${M[i][j].c == null ? "–" : M[i][j].c.toFixed(2)}</span>`).join("")}`).join("")}</div>
-        <p class="src">Correlation of daily total returns over the last year (one green scale: darker = moved more alike). Blank under 120 shared days. Correlation is not cause.</p></div>
-      <div><div class="kf"><div><span>Basket volatility (equal weights)</span>${pct(bVol)}</div><div><span>Average volatility on their own</span>${pct(avgVol)}</div>
-        <div><span>Spread across them lowers it by</span>${bVol == null ? "–" : pct(1 - bVol / avgVol)}</div><div><span>Days in common</span>${basket.length}</div></div>
+        `<span style="${M[i][j].c == null ? "" : `background:color-mix(in srgb, var(--silver) ${Math.round(Math.max(0, M[i][j].c) * 60)}%, var(--bg));color:${M[i][j].c > .55 ? "var(--bg)" : "var(--text)"}`}" title="${a} and ${b}: ${M[i][j].c == null ? "fewer than 120 shared days" : M[i][j].c.toFixed(2)}">${M[i][j].c == null ? "–" : M[i][j].c.toFixed(2)}</span>`).join("")}`).join("")}</div>
+        <p class="src">Correlation of daily total returns over the last year (one gray scale: lighter = moved more alike). Blank under 120 shared days. Correlation is not cause.</p></div>
+      <div><div class="kf"><div><span>Basket volatility (equal weights)</span>${size(bVol)}</div><div><span>Average volatility on their own</span>${size(avgVol)}</div>
+        <div><span>Spread across them lowers it by</span>${bVol == null ? "–" : size(1 - bVol / avgVol)}</div><div><span>Days in common</span>${basket.length}</div></div>
         <h4>Most alike</h4><ul class="rows">${flat.slice(0, 3).map(p => `<li><span class="t">${p[0]} and ${p[1]}</span><span class="n">${p[2].toFixed(2)}</span></li>`).join("")}</ul>
         <h4>Least alike</h4><ul class="rows">${flat.slice(-3).reverse().map(p => `<li><span class="t">${p[0]} and ${p[1]}</span><span class="n">${p[2].toFixed(2)}</span></li>`).join("")}</ul></div></div>
       <p class="legal">Describes the past year. Not investment advice.</p>`;
@@ -485,7 +486,7 @@ page("lab/drawdown", "tools", t => {
   return { title: "Drawdown and volatility", html: head(crumbOf("tools", "Drawdown and volatility"), "Drawdown and volatility", "How far a company fell from its high, and how much it swung, over the last year.") +
     `<div class="field"><label for="ddPick">Company</label><select id="ddPick">${statCos().map(c => `<option ${c.t === ddSel ? "selected" : ""}>${c.t}</option>`).join("")}</select></div>
     <div class="kf"><div><span>Deepest fall, 1 year</span>${s.drawdown_1y ? pct(s.drawdown_1y.dd) + ` (${s.drawdown_1y.peak} to ${s.drawdown_1y.trough})` : "–"}</div><div><span>Deepest fall, all saved days</span>${s.drawdown_all ? pct(s.drawdown_all.dd) + ` (${s.drawdown_all.peak} to ${s.drawdown_all.trough})` : "–"}</div>
-      <div><span>Volatility, 30 days</span>${pct(s.vol_30)}</div><div><span>Volatility, 90 days</span>${pct(s.vol_90)}</div></div>
+      <div><span>Volatility, 30 days</span>${size(s.vol_30)}</div><div><span>Volatility, 90 days</span>${size(s.vol_90)}</div></div>
     <div class="block"><h3>Below its high</h3><div class="chart-host" id="ddUw"></div></div>
     <div class="block"><h3>20-day volatility, yearly terms</h3><div class="chart-host" id="ddVol"></div></div>
     <p class="src">quant.py's total returns from ${PX} closes. <a href="#method">How these are worked out</a>.</p>`,
@@ -515,10 +516,10 @@ page("lab/compare", "tools", (a, b) => {
     `<div class="grid3"><div class="field"><label for="cA">First</label><select id="cA">${opt(cmpSel[0])}</select></div><div class="field"><label for="cB">Second</label><select id="cB">${opt(cmpSel[1])}</select></div></div>
      <div class="chart-host" id="cmpChart"></div>
      <table><thead><tr><th></th>${cmpSel.map(t => `<th class="n">${t}</th>`).join("")}<th class="n">SPY</th></tr></thead><tbody>${[["Total return, 1 year", "return_1y"], ["Volatility, 90 days", "vol_90"], ["Beta", "beta"], ["Sharpe (0% rate)", "sharpe"]].map(([l, k]) =>
-       `<tr><td>${l}</td>${cmpSel.map(t => { const v = ST.co[t]?.[k]; return `<td class="n">${v == null ? "–" : k === "beta" || k === "sharpe" ? v.toFixed(2) : pct(v)}</td>`; }).join("")}<td class="n">${k === "return_1y" ? pct(ST.co[cmpSel[0]]?.spy_1y) : k === "beta" ? "1.00" : "–"}</td></tr>`).join("")}</tbody></table>
+       `<tr><td>${l}</td>${cmpSel.map(t => { const v = ST.co[t]?.[k]; return `<td class="n">${v == null ? "–" : k === "beta" || k === "sharpe" ? v.toFixed(2) : k === "vol_90" ? size(v) : pct(v)}</td>`; }).join("")}<td class="n">${k === "return_1y" ? pct(ST.co[cmpSel[0]]?.spy_1y) : k === "beta" ? "1.00" : "–"}</td></tr>`).join("")}</tbody></table>
      <p class="src">${PX} closes (private copy only). Not investment advice.</p>`,
     after: () => { const go = () => location.hash = `#lab/compare/${$("#cA").value}/${$("#cB").value}`; $("#cA").onchange = go; $("#cB").onchange = go;
-      lineChart($("#cmpChart"), { dates: ST.days, series: [{ name: cmpSel[0], values: rebase(ST.co[cmpSel[0]].px), cls: "price" }, { name: cmpSel[1], values: rebase(ST.co[cmpSel[1]].px), cls: "paper" }, { name: "SPY", values: rebase(ST.spy), cls: "spy", dash: "4 3" }], labelEnds: true, height: 280 }); } };
+      lineChart($("#cmpChart"), { dates: ST.days, series: [{ name: cmpSel[0], values: rebase(ST.co[cmpSel[0]].px), cls: "price" }, { name: cmpSel[1], values: rebase(ST.co[cmpSel[1]].px), cls: "alt" }, { name: "SPY", values: rebase(ST.spy), cls: "spy", dash: "4 3" }], labelEnds: true, height: 280 }); } };
 });
 
 // ===================== Tools: simulated paper trading =====================

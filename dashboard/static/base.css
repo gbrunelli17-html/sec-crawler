@@ -168,7 +168,7 @@ tr.far td:first-child { box-shadow: inset 3px 0 0 var(--amber); padding-left: 14
 /* ---------- charts (shared lineChart) ---------- */
 .chart-host { position: relative; }
 .chart .grid { stroke: var(--rule); } .chart .axis { fill: var(--muted); font: 12px var(--font); }
-.chart .line { fill: none; stroke-width: 1.6; } .chart .endlab { fill: var(--text); font: 500 13px var(--font); }
+.chart .series { fill: none; stroke-width: 1.6; } .chart .endlab { fill: var(--text); font: 500 13px var(--font); }
 .price, .paper { stroke: var(--text); } .spy { stroke: var(--spy); } .bt { stroke: var(--muted); }
 .chart .hair { stroke: var(--rule2); }
 .ev-buy path { fill: var(--up); } .ev-sell path { fill: var(--down); } .ev-filing path { fill: none; stroke: var(--muted); stroke-width: 1.4; }

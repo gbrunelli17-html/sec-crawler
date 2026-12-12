@@ -50,8 +50,9 @@ def trading_days(store):
     return sorted(((store.get("closes") or {}).get("SPY") or {}))
 
 
-def live(now=None, say=print):
-    """One live run. Returns the summary."""
+def live(now=None, say=print, on_fills=None):
+    """One live run. Returns the summary. on_fills(new fills and closes) is called when there are any (the daily
+    run uses it for a Mac notification)."""
     now = now or datetime.now(timezone.utc)
     FOLDER.mkdir(parents=True, exist_ok=True)
     store = sec_crawler.load_cache(sec_crawler.PRICES_FILE)
@@ -86,6 +87,8 @@ def live(now=None, say=print):
     done = {(r["kind"], r["id"], r.get("day")) for r in logged}
     fills = [{**t, "simulated": True} for t in result["trades"] if (t["kind"], t["id"], t["day"]) not in done]
     append(trades_file, fills)
+    if fills and on_fills:
+        on_fills(fills)
     have = {r["day"] for r in read_lines(equity_file)}
     append(equity_file, [r for r in result["equity"] if r["day"] not in have])
     summ = engine.summary(result)
@@ -118,6 +121,29 @@ def backtest(say=print):
             "made": datetime.now(timezone.utc).isoformat(), "rules": strategy.RULES}
     (BACKTEST / "summary.json").write_text(json.dumps(summ, indent=1))
     return summ
+
+
+def daily(say=print):
+    """The daily routine's paper step (sec_crawler.py --daily, after the check): live paper, the week's summary in
+    data/paper/weekly/, and a notification for any new simulated fills. Each part catches its own failure."""
+    from findings import alerts
+    from paper import weekly
+    def tell(fills):
+        lines = weekly.fill_lines(fills)
+        if lines:
+            alerts.notify("Paper trading (simulated)", "; ".join(lines[:3]) + (f" and {len(lines) - 3} more" if len(lines) > 3 else ""))
+    try:
+        live(say=say, on_fills=tell)
+    except Exception as e:
+        say(f"Paper (simulated) didn't run: {str(e)[:150]}")
+    try:
+        state_file = FOLDER / "state.json"
+        if state_file.exists():
+            path = weekly.write_week(FOLDER, read_lines(FOLDER / "trades.jsonl"), read_lines(FOLDER / "equity.jsonl"),
+                                     json.loads(state_file.read_text()))
+            say(f"Paper (simulated): this week's summary in {path.relative_to(sec_crawler.HERE)}.")
+    except Exception as e:
+        say(f"Couldn't write the paper week's summary: {str(e)[:150]}")
 
 
 def main():

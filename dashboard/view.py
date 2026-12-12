@@ -42,6 +42,7 @@ RULE_TITLES = {
     "inventory_vs_revenue": "Inventory outgrowing revenue",
     "share_count": "Share count change",
     "debt_vs_cash": "Debt up, cash down",
+    "profit_vs_cash": "Profit up, operating cash down",
     "margins": "Margin below a year earlier",
     "impairment": "Large impairment charge",
     "first_buy": "First insider buy in saved history",

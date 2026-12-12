@@ -26,7 +26,7 @@ KIND = {
     "activist_stake": "Ownership", "stake_change": "Ownership",
     "risk_factor_changes": "Filing text", "red_flag": "Filing text",
     "revenue_profit_split": "Financials", "sector_outlier": "Financials", "receivables_vs_revenue": "Financials",
-    "inventory_vs_revenue": "Financials", "share_count": "Financials", "debt_vs_cash": "Financials", "margins": "Financials",
+    "inventory_vs_revenue": "Financials", "share_count": "Financials", "debt_vs_cash": "Financials", "profit_vs_cash": "Financials", "margins": "Financials",
     "impairment": "Financials", "market_extreme": "Financials",
     "8k_near_insider_trades": "8-K",
     "news_spike": "News",

@@ -78,5 +78,24 @@ class PaperTest(unittest.TestCase):
         self.assertEqual(sum(1 for t in r["trades"] if t["kind"] == "open"), int(S.MAX_SECTOR / S.SIZE))
 
 
+class WeeklyTest(unittest.TestCase):
+    def test_week_summary_says_simulated_and_never_buy(self):
+        import tempfile
+        from datetime import date
+        from pathlib import Path
+        from paper import weekly
+        eq = [{"day": "2026-12-04", "equity": 100000, "spy": 600}, {"day": "2026-12-08", "equity": 101000, "spy": 606}]
+        tr = [{"kind": "open", "day": "2026-12-08", "ticker": "AAA", "shares": 10, "price": 50.0, "why": "insider cluster"}]
+        with tempfile.TemporaryDirectory() as d:
+            path = weekly.write_week(Path(d), tr, eq, {"started": "2026-12-01", "summary": {"return": .01}, "positions": {"AAA": {}}},
+                                     today=date(2026, 12, 10))
+            text = path.read_text()
+        self.assertEqual(path.name, "2026-12-07.md")   # the week's Monday
+        self.assertIn("simulated", text.lower())
+        self.assertIn("+1.0%", text)                  # from last week's close to this week's last mark
+        self.assertNotRegex(text.lower(), r"\bbuy\b|\bsell\b")
+        self.assertEqual(weekly.fill_lines(tr), ["Simulated position opened in AAA (10 shares at $50.00)"])
+
+
 if __name__ == "__main__":
     unittest.main()

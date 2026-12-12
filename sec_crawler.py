@@ -1103,7 +1103,14 @@ from page import (add_text_scan_parts, amendment_note, detail_html, insider_tota
 if __name__ == "__main__" and "--daily" in sys.argv:
     # the scheduled run (schedule.py): one check, no browser window; its output goes to logs/daily.log
     print(f"\n==== Daily check, {datetime.now():%Y-%m-%d %H:%M} ====")
-    check(get_ciks(TICKERS))
+    check(get_ciks(TICKERS))   # filings, then prices and news, then the findings (each source catches its own failure)
+    try:   # then the simulated paper strategy (fake money, no orders), its weekly summary and a notification
+        import paper.__main__ as paper_run
+        paper_run.daily()
+        saved = json.loads(DATA_FILE.read_text())   # the page again, so the Paper page shows today's marks
+        write_dashboard(saved["filings"], {t: saved["companies"][t] for t in TICKERS if t in saved["companies"]})
+    except Exception as e:
+        print(f"The paper step didn't finish: {str(e)[:150]}")
     sys.exit()
 
 if __name__ == "__main__" and "--rebuild" in sys.argv:
