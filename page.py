@@ -404,10 +404,17 @@ def source_rows(public):
     """Each outside source for the Sources and Data pages: what it gives, how the last fetch went, what's saved,
     and its terms. Only statuses and counts: no FINRA, Tiingo or Finnhub numbers, and no FRED at all."""
     rows = []
+    every = {"SEC EDGAR filings": "Each check", "SEC insider data sets": "Quarterly (data sets), each check (Form 4s)",
+             "SEC XBRL frames": "Once a day", "SEC Form 13F data sets": "Quarterly", "GDELT company news": "Each check, a few companies at a time",
+             "Fed RSS": "Each check", "GDELT topics": "Each check", "Finnhub": "Each check", "EIA": "Each check (EIA updates weekly)",
+             "FINRA short volume": "Daily", "FINRA short interest": "Twice a month", "Tiingo prices": "Once, then gaps",
+             "Finnhub quotes": "After each session ends", "FRED": "Each time the page is viewed (with --serve)"}
     def add(name, what, status, detail="", saved="", terms="", private=False):
         if private and public:
             return
-        rows.append({"name": name, "what": what, "status": status, "detail": str(detail)[:160], "saved": saved, "terms": terms, "private": private})
+        rows.append({"name": name, "what": what, "status": status, "detail": str(detail)[:160], "saved": saved, "terms": terms,
+                     "private": private, "every": every.get(name, ""),
+                     "id": "".join(ch if ch.isalnum() else "-" for ch in name.lower()).strip("-")})
     saved = sc.load_cache(sc.DATA_FILE)
     fl = saved.get("filings", [])
     add("SEC EDGAR filings", "10-K, 10-Q, 8-K, Form 4, 144, 13G/13D for each watched company", "ok" if fl else "not fetched", "",

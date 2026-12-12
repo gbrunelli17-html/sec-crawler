@@ -124,11 +124,11 @@ header.top .tools .run-btn .run-dot { width: 7px; height: 7px; }
 /* against its peers: dots on one line, this company filled and larger, the middle a dashed tick */
 .peer-row { padding: var(--s4) 0; border-bottom: 1px solid var(--rule); }
 .peer-row h4 { margin: 0 0 var(--s2); font-weight: 500; } .peer-row h4 .num { margin-left: var(--s2); }
-.strip { width: 100%; max-width: 760px; height: auto; display: block; }
-.strip .pd { fill: color-mix(in srgb, var(--muted) 45%, transparent); }
-.strip .me { fill: var(--text); stroke: var(--bg); stroke-width: 2; }
-.strip .med { stroke: var(--muted); stroke-dasharray: 3 3; }
-.strip-legend { display: flex; justify-content: space-between; max-width: 760px; font-size: 12px; color: var(--faint); }
+.dots { width: 100%; max-width: 760px; height: auto; display: block; }
+.dots .pd { fill: color-mix(in srgb, var(--muted) 45%, transparent); }
+.dots .me { fill: var(--text); stroke: var(--bg); stroke-width: 2; }
+.dots .med { stroke: var(--muted); stroke-dasharray: 3 3; }
+.dots-legend { display: flex; justify-content: space-between; max-width: 760px; font-size: 12px; color: var(--faint); }
 .tabs { flex-wrap: wrap; }
 
 /* the daily note's line: SPY (or a plain axis) with each check as a glowing point, the open one amber */
@@ -136,3 +136,25 @@ header.top .tools .run-btn .run-dot { width: 7px; height: 7px; }
 .noteline .nl { fill: none; stroke: var(--spy); stroke-width: 1.4; }
 .noteline .np { fill: var(--text); filter: drop-shadow(0 0 6px var(--text)); cursor: pointer; }
 .noteline .np.on { fill: var(--amber); filter: drop-shadow(0 0 8px var(--amber)); }
+
+/* the Data hub: agents over a web lying flat, then the strip of each source's state */
+.agents { position: relative; height: 520px; margin: 0 calc(-1 * var(--s6)); }
+.agents canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.agent { position: absolute; transform: translateX(-50%); text-decoration: none; text-align: center; z-index: 2; padding-bottom: 26px; }
+.agent b { display: block; font-size: 12.5px; font-weight: 500; color: var(--muted); white-space: nowrap; text-shadow: 0 0 10px var(--bg); transform: translateY(-14px); }
+.agent:hover b, .agent:focus-visible b { color: var(--text); }
+.srcstrip { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); border-top: 1px solid var(--rule); }
+.srcstrip a { padding: var(--s4) var(--s3) var(--s4) 0; border-bottom: 1px solid var(--rule); text-decoration: none; color: var(--text); }
+.srcstrip .lab { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); }
+.srcstrip .lab i { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.srcstrip b { display: block; font-size: 22px; font-weight: 500; margin: 6px 0 2px; }
+.srcstrip small { display: block; color: var(--faint); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 680px) { .agents { height: 420px; margin: 0; } .agent b { display: none; } }
+
+/* calendar and companies */
+.next-ev { font-size: 28px; font-weight: 600; letter-spacing: -.02em; margin: 8px 0 4px; }
+.co-table .idx, td.idx { color: var(--faint); width: 2.5em; }
+#secF { margin: var(--s4) 0 var(--s3); }
+#week { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+#week button b { font-size: 26px; }
+@media (max-width: 760px) { #week { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
