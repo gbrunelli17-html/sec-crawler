@@ -81,6 +81,7 @@ function lineChart(host, opts) {
           sell: `M${cx} ${ly + 6}L${cx + 6} ${ly - 5}L${cx - 6} ${ly - 5}Z`,
           filing: `M${cx - 5} ${ly - 5}h10v10h-10Z`, news: null, finding: `M${cx} ${ly - 7}L${cx + 7} ${ly}L${cx} ${ly + 7}L${cx - 7} ${ly}Z` }[e.kind];
         g.append(shape ? el("path", { d: shape }) : el("circle", { cx, cy: ly, r: 5 }));
+        if (e.label) { const tt = el("title", {}); tt.textContent = e.label; g.append(tt); }
         svg.append(g);
       });
     }
@@ -517,6 +518,21 @@ function retOver(px, n) { const v = px.filter(x => x != null); return v.length >
 function underwater(px) {
   let peak = -Infinity; return px.map(v => { if (v == null) return 0; peak = Math.max(peak, v); return v / peak - 1; });
 }
+// the marks under a price chart: each event on the first trading day on or after it (a filing after the close shows
+// on the next session). Filings and insider trades from the SEC, findings from the rules, news by the day a story first appeared.
+function chartEvents(t) {
+  const days = ST.days, first = days[0], at = d => { let lo = 0, hi = days.length; while (lo < hi) { const m = (lo + hi) >> 1; days[m] < d ? lo = m + 1 : hi = m; } return lo < days.length ? lo : -1; };
+  const raw = [...(D.ev?.[t] || []).map(([d, kind, label]) => ({ d, kind, label: `${fmt.day(d)}: ${label}` })),
+    ...fdOf(t).map(f => ({ d: f.d, kind: "finding", label: `${fmt.day(f.d)}: ${f.title} (${f.s})` })),
+    ...(D.stories?.[t] || []).map(st => ({ d: st.first.slice(0, 10), kind: "news", label: `${fmt.day(st.first.slice(0, 10))}: ${st.title}` }))];
+  const out = [], seen = new Set();
+  raw.filter(e => e.d >= first).sort((a, b) => a.d.localeCompare(b.d)).forEach(e => { const i = at(e.d); const key = i + e.kind;
+    if (i < 0 || seen.has(key)) return; seen.add(key); out.push({ i, kind: e.kind, label: e.label }); });
+  return out;
+}
+const EV_LEGEND = `<div class="legend ev-legend"><span><svg width="12" height="12"><path class="ev-filing" d="M1 1h10v10h-10Z"/></svg>Filing (10-K, 10-Q, 8-K)</span>
+  <span><svg width="12" height="12"><path class="ev-buy" d="M6 0L12 11L0 11Z"/></svg>Insider buy</span><span><svg width="12" height="12"><path class="ev-sell" d="M6 12L12 1L0 1Z"/></svg>Insider sale</span>
+  <span><svg width="14" height="14"><path class="ev-finding" d="M7 0L14 7L7 14L0 7Z"/></svg>Finding</span><span><svg width="12" height="12"><circle class="ev-news" cx="6" cy="6" r="5"/></svg>News story</span></div>`;
 function riskTab(t) {
   if (!PRIVATE) return privateOnly("Prices are licensed for internal use only, so price and risk numbers show on the private copy only.");
   const s = ST?.co[t];
@@ -529,7 +545,7 @@ function riskTab(t) {
   const hi = Math.max(...s.px.filter(v => v != null)), off = s.close / hi - 1;
   const dd = s.drawdown_1y;
   return `<div class="two"><div>
-      <div class="block"><h3>${t} and SPY, from 100 a year ago</h3><div class="chart-host" id="pxChart"></div><p class="src">Daily closes from ${PX}, ${ST.days[0]} to ${ST.days[ST.days.length - 1]}. Splits and dividends are in the returns below; the chart is the closing price.</p></div>
+      <div class="block"><h3>${t} and SPY, from 100 a year ago</h3><div class="chart-host" id="pxChart"></div>${EV_LEGEND}<p class="src">Hover a mark to read it; same-day marks of one kind are one mark. Marks come from the saved filings and stories, which are capped per company, so an empty stretch means none saved, not none filed. Daily closes from ${PX}, ${ST.days[0]} to ${ST.days[ST.days.length - 1]}. Splits and dividends are in the returns below; the chart is the closing price.</p></div>
       <div class="block"><h3>Returns</h3><table><thead><tr><th></th><th class="n">${t}</th><th class="n">Sector average</th><th class="n">SPY</th></tr></thead><tbody>${rows.map(([lab, n]) =>
         `<tr><td>${lab}</td><td class="n ${dirc(retOver(s.px, n))}">${pct(retOver(s.px, n))}</td><td class="n ${dirc(avg(n))}">${pct(avg(n))}</td><td class="n ${dirc(retOver(ST.spy, n))}">${pct(retOver(ST.spy, n))}</td></tr>`).join("")}</tbody></table>
         <p class="src">Price change only, so it differs a little from the total returns below. Sector average: the ${peers.length} other ${esc(coBy[t].sector)} companies with prices.</p></div>
@@ -567,7 +583,7 @@ page("company", "markets", (t, tab = "overview") => {
   return { title: t, html, keepScroll: same, blocks: tab === "overview" ? ["ws"] : [], after: () => {
     if (tab === "overview" && window.wsSelect) window.wsSelect(t);
     if (tab === "risk" && s?.px && ST) {
-      lineChart($("#pxChart"), { dates: ST.days, series: [{ name: t, values: rebase(s.px), cls: "price" }, { name: "SPY", values: rebase(ST.spy), cls: "spy", dash: "4 3" }], labelEnds: true, height: 260, label: `${t} and SPY from 100` });
+      lineChart($("#pxChart"), { dates: ST.days, series: [{ name: t, values: rebase(s.px), cls: "price" }, { name: "SPY", values: rebase(ST.spy), cls: "spy", dash: "4 3" }], labelEnds: true, height: 290, label: `${t} and SPY from 100, with its filings, insider trades, findings and news below`, events: chartEvents(t) });
       lineChart($("#uwChart"), { dates: ST.days, series: [{ name: "Below high", values: underwater(s.px).map(v => v * 100), cls: "down" }], height: 150, label: `${t} below its high, %` });
     } } };
 });

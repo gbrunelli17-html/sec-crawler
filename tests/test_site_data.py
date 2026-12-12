@@ -21,5 +21,21 @@ class PlacementTest(unittest.TestCase):
         self.assertIsNone(site_data.placement({}, {"AAA": {"cik": "1"}}))
 
 
+class EventsTest(unittest.TestCase):
+    def test_filings_and_open_market_trades_since_a_date(self):
+        filings = [
+            {"ticker": "AAA", "form": "10-Q", "date": "2026-05-01"},
+            {"ticker": "AAA", "form": "8-K/A", "date": "2026-06-01"},
+            {"ticker": "AAA", "form": "144", "date": "2026-06-02"},                     # notices aren't marked
+            {"ticker": "AAA", "form": "10-K", "date": "2024-01-01"},                    # before the window
+            {"ticker": "AAA", "form": "4", "date": "2026-07-03", "insider": {"txs": [
+                {"code": "S", "date": "2026-07-01"}, {"code": "S", "date": "2026-07-01"},  # one mark per day and kind
+                {"code": "P", "date": "2026-07-02"}, {"code": "A", "date": "2026-07-02"}]}},  # grants aren't trades
+        ]
+        self.assertEqual(site_data.events(filings, "2025-12-01"),
+                         {"AAA": [["2026-05-01", "filing", "10-Q"], ["2026-06-01", "filing", "8-K/A"],
+                                  ["2026-07-01", "sell", "2 sales"], ["2026-07-02", "buy", "1 buy"]]})
+
+
 if __name__ == "__main__":
     unittest.main()

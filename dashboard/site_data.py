@@ -139,6 +139,28 @@ def stories(news, headlines, filings, tickers, public):
     return out
 
 
+MARKED_FORMS = ("10-K", "10-Q", "8-K")   # the reports and news-type filings; amendments (10-Q/A...) count as the form
+
+
+def events(filings, since):
+    """{ticker: [[date, kind, label]]}: what happened on which day, for the marks under a price chart.
+    Filings as filed; open-market insider trades by trade date, one mark per day and kind with the count."""
+    out, trades = {}, {}
+    for f in filings:
+        t, d = f.get("ticker"), str(f.get("date", ""))
+        if f.get("form", "").split("/")[0] in MARKED_FORMS and d >= since:
+            out.setdefault(t, []).append([d, "filing", f["form"]])
+        if f.get("form") == "4" and f.get("insider"):
+            for x in f["insider"].get("txs", []):
+                if x.get("code") in ("P", "S") and str(x.get("date", "")) >= since:
+                    key = (t, str(x["date"]), "buy" if x["code"] == "P" else "sell")
+                    trades[key] = trades.get(key, 0) + 1
+    for (t, d, kind), n in trades.items():
+        word = "buy" if kind == "buy" else "sale"
+        out.setdefault(t, []).append([d, kind, f"{n} {word}{'s' if n != 1 else ''}"])
+    return {t: sorted(v) for t, v in out.items()}
+
+
 def build(found, fstats, filings, companies_saved, sector_of, sector_order, outside, public, extra):
     """The whole object. extra: {"prices", "study", "paper_folder", "price_coverage", "sources", "checks"}."""
     data = {
@@ -161,6 +183,8 @@ def build(found, fstats, filings, companies_saved, sector_of, sector_order, outs
         data["study"] = extra.get("study")
         data["paper"] = paper(extra["paper_folder"]) if extra.get("paper_folder") else None
         data["priceCoverage"] = extra.get("price_coverage")
+        # dated filings and insider trades for the marks under each private price chart (the last year and a bit)
+        data["ev"] = events(filings, (date.today() - timedelta(days=380)).isoformat())
     return data
 
 

@@ -158,3 +158,8 @@ header.top .tools .run-btn .run-dot { width: 7px; height: 7px; }
 #week { grid-template-columns: repeat(8, minmax(0, 1fr)); }
 #week button b { font-size: 26px; }
 @media (max-width: 760px) { #week { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* the legend under a price chart's event lane: the same shapes and colours as the marks */
+.ev-legend { margin-top: var(--s2); font-size: 12.5px; }
+.ev-legend .ev-buy { fill: var(--up); } .ev-legend .ev-sell { fill: var(--down); } .ev-legend .ev-finding { fill: var(--text); }
+.ev-legend .ev-filing { fill: none; stroke: var(--muted); stroke-width: 1.4; } .ev-legend .ev-news { fill: none; stroke: var(--text); stroke-width: 1.4; }
+.chart .ev { cursor: default; }
