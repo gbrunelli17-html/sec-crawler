@@ -595,7 +595,9 @@ page("compare", "markets", () => ({ title: "Compare", html: head(crumbOf("market
 // every check as a glowing point on SPY's line (or on a plain time axis), bigger with more new findings; click one to open it
 function noteLine(cs, pick) {
   const days = [...cs].reverse(), first = days[0].day, lastD = days[days.length - 1].day;
-  const span = ST ? ST.days.map((d, i) => [d, ST.spy[i]]).filter(([d]) => d >= daysAgo(120)) : null;
+  // the line starts 30 days before the first saved check, so the checks spread out instead of piling up at the end
+  const from = (() => { const x = new Date(first + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() - 30); return x.toISOString().slice(0, 10); })();
+  const span = ST ? ST.days.map((d, i) => [d, ST.spy[i]]).filter(([d]) => d >= from) : null;
   const W = 1000, H = 150, x0 = span?.length ? span[0][0] : first, x1 = span?.length ? span[span.length - 1][0] : lastD;
   const tx = d => 20 + (W - 40) * (new Date(d) - new Date(x0)) / ((new Date(x1) - new Date(x0)) || 1);
   const sv = span?.map(p => p[1]).filter(v => v != null) || [], lo = Math.min(...sv), hi = Math.max(...sv);
@@ -603,7 +605,7 @@ function noteLine(cs, pick) {
   const path = span?.length ? `<path class="nl" d="${span.map((p, i) => (i ? "L" : "M") + tx(p[0]).toFixed(1) + " " + ty(p[0]).toFixed(1)).join("")}"/>` : `<line class="nl" x1="20" x2="${W - 20}" y1="${H / 2}" y2="${H / 2}"/>`;
   const pts = days.map(c => `<a href="#notes/${c.day}"><circle class="np${c === pick ? " on" : ""}" cx="${tx(c.day).toFixed(1)}" cy="${ty(c.day).toFixed(1)}" r="${(3 + Math.min(9, Math.sqrt(c.new.length) * 1.6)).toFixed(1)}"><title>${c.day}: ${c.new.length} new</title></circle></a>`).join("");
   return `<svg class="noteline" viewBox="0 0 ${W} ${H}" role="img" aria-label="Each check as a point${span ? " on SPY's line" : ""}">${path}${pts}</svg>
-    <p class="note">${span ? `SPY over the last four months (${PX}, private copy), each` : "Each"} check a point, bigger with more new findings. Click one to read it.</p>`;
+    <p class="note">${span ? `SPY from 30 days before the first saved check (${PX}, private copy), each` : "Each"} check a point, bigger with more new findings. Click one to read it.</p>`;
 }
 page("notes", "research", id => {
   if (!PRIVATE) return { title: "Daily note", html: head(crumbOf("research", "Daily note"), "Daily note", "") + privateOnly("The daily note is written from the findings log, which stays on the private copy (it holds FINRA-based findings too).") };

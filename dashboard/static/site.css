@@ -163,3 +163,5 @@ header.top .tools .run-btn .run-dot { width: 7px; height: 7px; }
 .ev-legend .ev-buy { fill: var(--up); } .ev-legend .ev-sell { fill: var(--down); } .ev-legend .ev-finding { fill: var(--text); }
 .ev-legend .ev-filing { fill: none; stroke: var(--muted); stroke-width: 1.4; } .ev-legend .ev-news { fill: none; stroke: var(--text); stroke-width: 1.4; }
 .chart .ev { cursor: default; }
+[data-mode=light] .noteline .np { filter: none; fill: var(--muted); }
+[data-mode=light] .noteline .np.on { filter: none; fill: var(--amber); }
